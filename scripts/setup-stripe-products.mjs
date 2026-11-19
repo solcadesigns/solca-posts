@@ -67,7 +67,7 @@ const PLANS = [
     id: 'solca_simulator_premium_v1',
     name: 'Simulador de Entrevistas Pharma · Premium',
     description:
-      '5 sesiones de simulador de entrevistas pharma para tu temporada de búsqueda activa. Cualquier etapa (llamada inicial, técnica o panel) · sube CV distinto por sesión · vacante completa · español, inglés o bilingüe. Reporte PDF por email al terminar cada sesión + panel personal con historial descargable. Incluye cupón 40% off en el Curso Solca CV+ATS+LinkedIn (código SIMULADOR40). Vigencia 240 días desde la compra. Pago único, sin suscripción.',
+      '5 sesiones · Pago único · 240 días de vigencia. Elige por sesión: llamada inicial con reclutador (5 preguntas), hiring manager o práctica general (10 cada una). Sube un CV distinto y pega la vacante completa por sesión. Español, inglés o bilingüe. PDF por correo al terminar y panel personal con historial descargable. Cupón SIMULADOR40: 40% en «De la ciencia a la industria», válido 90 días.',
     priceMxnCents: 34900, // v3 (10 sept 2026) · 5 sesiones + cupón · historial: 34900 (v1 8x), 44900 (v2 8x), 34900 (v3 5x)
     envVarName: 'STRIPE_PRICE_ID_PREMIUM',
   },

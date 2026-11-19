@@ -688,12 +688,12 @@ function ctaInstructions(
   // quita la invitación al curso del plan Premium; el resto de las reglas no cambia.
   if (desdeCurso) {
     const base = ctaInstructions(plan, sessionNumber, roleTitle, false).replace(
-      ' + invitación a Curso Solca CV+ATS+LinkedIn con cupón SIMULADOR40 (40% off) como siguiente paso',
+      ' + invitación al curso «De la ciencia a la industria: CV, LinkedIn y entrevistas en farma y CRO» con cupón SIMULADOR40 (40% off) como siguiente paso',
       '',
     );
     return `${base}
 
-REGLA PARA ALUMNOS DEL CURSO: esta persona ya tiene el Curso Solca de CV y entrevistas. En la recomendación final y en el CTA no menciones ni recomiendes ese curso ni ningún cupón o descuento del curso (SIMULADOR40, FEEDBACK35 u otro).`;
+REGLA PARA ALUMNOS DEL CURSO: esta persona ya tiene el curso «De la ciencia a la industria: CV, LinkedIn y entrevistas en farma y CRO». En la recomendación final y en el CTA no menciones ni recomiendes ese curso ni ningún cupón o descuento del curso (SIMULADOR40, FEEDBACK35 u otro).`;
   }
   const roleHint = roleTitle ?? 'el rol que practicaste';
 
@@ -749,7 +749,7 @@ En su lugar, pon valor genuino al cierre:
       // Migración 2 sept 2026: unifica 'intensivo' y 'pro' en 'premium'.
       // v3 (10 sept 2026): reducción de 8→5 sesiones + cupón SIMULADOR40 al comprar.
       if (sessionNumber >= 5) {
-        return `${performanceOverride}Plan premium, sesión ${sessionNumber} (última del paquete de 5): SÍ CTA libro contextual a ${roleHint} + invitación a Curso Solca CV+ATS+LinkedIn con cupón SIMULADOR40 (40% off) como siguiente paso.`;
+        return `${performanceOverride}Plan premium, sesión ${sessionNumber} (última del paquete de 5): SÍ CTA libro contextual a ${roleHint} + invitación al curso «De la ciencia a la industria: CV, LinkedIn y entrevistas en farma y CRO» con cupón SIMULADOR40 (40% off) como siguiente paso.`;
       }
       return `${performanceOverride}Plan premium, sesión ${sessionNumber} de 5: NO CTA libro.
 Solo valor genuino: recursos gratuitos enfocados en gaps acumulados, sugerencia de rol complementario a practicar próxima sesión.`;

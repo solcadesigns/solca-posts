@@ -163,9 +163,9 @@ interface RoleCta {
 
 const CV_COURSE_CTA: RoleCta = {
   type: 'libro',
-  title: 'Curso Solca · CV y entrevistas pharma',
+  title: 'De la ciencia a la industria',
   description:
-    'Curso completo para armar tu CV pharma, aplicar de forma efectiva y preparar entrevistas del sector. Incluye módulo de simulación de entrevistas. Ideal para reforzar la base antes de tu próxima ronda.',
+    'Curso en video con plantillas editables y ejercicios sobre CV, LinkedIn y entrevistas para farma y CRO. Para profesionales de ciencias de la salud y biológicas en transición a la industria.',
   url: 'https://go.hotmart.com/B104495115T?dp=1',
 };
 
