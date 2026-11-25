@@ -521,7 +521,7 @@ export function renderSeguimiento(tipo: TipoSeguimiento, opts: { nombre?: string
       ? {
           subject: '¿Cómo va tu búsqueda? Tres minutos',
           parrafos: [
-            'Hace un mes terminaste el curso De la ciencia a la industria. Queremos saber cómo va tu búsqueda, avances o no. Son seis preguntas y toman unos tres minutos.',
+            'Hace un mes terminaste el curso De la ciencia a la industria. Queremos saber cómo va tu búsqueda, avances o no. Son siete preguntas y toman unos tres minutos.',
           ],
           despues: 'Si cambiaste de objetivo o pausaste la búsqueda, también nos sirve saberlo.',
         }
