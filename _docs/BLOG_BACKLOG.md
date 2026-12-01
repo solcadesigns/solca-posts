@@ -10,7 +10,9 @@
 
 Decisión de Oscar (19 nov 2026): un blog por semana, versión larga de una pieza del sprint LinkedIn de esa semana, redactado por GPT-6.1 Sol con brief de Claude y las reglas del sprint. Instrucciones: `/Users/oscar/Documents/Claude/Scheduled/solca-blog-weekly-lunes/SKILL.md`. Texto fuente: `estrategia-linkedin/sprint-dic-2026/piezas/LEER-sprint-23nov-15ene-v2.md`.
 
-Criterio de elección por semana: se prefiere el Solca Insight; se usa otra pieza de la semana cuando el Insight depende de cifras que se capturan después del lunes (S4-V, S7-V, S8-V) o cuando su tema ya está cubierto por un post del blog. El destino y el `cta` son los de la pieza de origen (primer enlace).
+**Cambio de Oscar (1 dic 2026): durante este sprint el blog de cada semana es el texto tal cual del Solca Insight del viernes (S1-V a S8-V), con pubDate del mismo viernes; solo cambian el formato del blog (frontmatter, H2 en los pasos, portada) y la UTM del enlace (`utm_source=blog&utm_medium=post&utm_campaign=<slug>`). No se redacta nada nuevo ni se usa GPT-6.1 Sol. S1-V y S2-V quedaron hechos el 1 dic (`buscar-vacantes-de-entrada-buscador-solca`, `tres-ajustes-cv-cientifico-industria`). La tabla de abajo queda como historial.**
+
+Criterio de elección por semana (anterior al 1 dic): se prefiere el Solca Insight; se usa otra pieza de la semana cuando el Insight depende de cifras que se capturan después del lunes (S4-V, S7-V, S8-V) o cuando su tema ya está cubierto por un post del blog. El destino y el `cta` son los de la pieza de origen (primer enlace).
 
 | # | Draft (lun) | pubDate (vie) | Pieza de origen | Tema | Keyword tentativa | cta | Revisar canibalización con |
 |---|---|---|---|---|---|---|---|
