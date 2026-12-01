@@ -19,7 +19,7 @@ Esas dos líneas resumen qué revisar en cualquier vacante: si tu carrera entra 
 
 - El 1 de diciembre de 2026, [ClinicalTrials.gov](https://clinicaltrials.gov/api/v2/studies?filter.overallStatus=RECRUITING&query.locn=AREA%5BLocationCountry%5DMexico&countTotal=true) registraba 486 estudios en reclutamiento con al menos un sitio en México; 300 tenían a la industria como patrocinador principal.
 - [ICH E6(R3)](https://www.ema.europa.eu/en/documents/scientific-guideline/ich-e6-r3-guideline-good-clinical-practice-gcp-step-5_en.pdf), la guía internacional de Buenas Prácticas Clínicas, pide personas calificadas por formación, entrenamiento y experiencia, sin reservar el trabajo a una carrera (principio 5.1).
-- En México, el [artículo 260 de la Ley General de Salud](https://www.diputados.gob.mx/LeyesBiblio/pdf/LGS.pdf) no incluye biología entre las carreras que pueden ser responsable sanitario de una fábrica de medicamentos, como resume [COFEPRIS](https://www.gob.mx/cofepris/acciones-y-programas/licencias-sanitarias-emitidas-a-establecimientos-d-ei).
+- En México, el [artículo 260 de la Ley General de Salud](https://www.diputados.gob.mx/LeyesBiblio/pdf/LGS.pdf) no nombra biología entre las carreras que pueden ser responsable sanitario de una fábrica de medicamentos, como resume [COFEPRIS](https://www.gob.mx/cofepris/acciones-y-programas/licencias-sanitarias-emitidas-a-establecimientos-d-ei).
 
 ## En qué áreas de una farmacéutica trabaja un biólogo
 
@@ -37,7 +37,7 @@ Los títulos son ejemplos de vacantes publicadas en 2026; cada empresa nombra di
 
 ## Puestos de entrada para biólogos: laboratorio, calidad, investigación clínica y farmacovigilancia
 
-**Laboratorio.** Es la continuación directa de la carrera, con una diferencia: en farma cada resultado sigue un procedimiento escrito y queda documentado. Los programas de prácticas o de trainee permiten entrar sin experiencia.
+**Laboratorio.** Es la continuación directa de la carrera, con una diferencia: en farma cada resultado sigue un procedimiento escrito y queda documentado. Los programas de prácticas o de trainee suelen estar abiertos a estudiantes y recién egresados.
 
 **Calidad.** Control de calidad analiza materia prima y producto terminado; microbiología vigila las áreas de producción. Tu experiencia de laboratorio cuenta, y conviene sumar GMP. Qué pidieron estas vacantes en julio de 2026 está en [calidad, regulatorio y prácticas](https://solcaciencia.com/blog/calidad-regulatorio-practicas-entry-level-pharma-latam/).
 
@@ -61,36 +61,34 @@ El primer paso no tiene que ser CRA: coordinar estudios en un sitio o ser asiste
 
 ## Qué piden las vacantes de entrada: carrera, inglés, años y grado
 
-Practiquemos con una vacante de Medtronic en México, Associate Regulatory Affairs Specialist, publicada el 30 de noviembre de 2026.
+Practiquemos con una vacante de Medtronic en México, Associate Regulatory Affairs Specialist, publicada el 30 de noviembre de 2026 y consultada el 1 de diciembre.
 
-**Carrera.** Pide licenciatura en Químico Farmacéutico Biólogo, Ingeniería Biomédica, Medicina o Ingeniería Química. Biología no está. Cuando una vacante nombra carreras una por una y la tuya falta, el filtro es real. Cuando dice "ciencias de la vida", "life sciences" o "carrera afín", como la de CRA I, biología cabe.
+**Carrera.** Pedía licenciatura en Químico Farmacéutico Biólogo, Ingeniería Biomédica, Medicina o Ingeniería Química. Biología no está. Cuando una vacante nombra carreras una por una y la tuya falta, el filtro es real. Cuando dice "ciencias de la vida", "life sciences" o "carrera afín", como la de CRA I, biología cabe.
 
-**Inglés.** El nivel avanzado aparece en "Preferred Qualifications": es deseable, no requisito. El post sobre [vacantes en inglés](https://solcaciencia.com/blog/vacante-en-ingles-no-significa-requisito-ingles/) explica cuándo el idioma de la vacante anticipa el del trabajo.
+**Inglés.** El nivel avanzado aparecía en "Preferred Qualifications": deseable, no requisito. El post sobre [vacantes en inglés](https://solcaciencia.com/blog/vacante-en-ingles-no-significa-requisito-ingles/) explica cuándo el idioma de la vacante anticipa el del trabajo.
 
-**Años.** De 6 meses a 1 año en asuntos regulatorios de dispositivos médicos. Es poco tiempo, pero en el área.
+**Años.** Pedía de 6 meses a 1 año en asuntos regulatorios de dispositivos médicos.
 
-**Grado.** Licenciatura. Ni esta vacante ni la de CRA I piden posgrado.
-
-Un detalle: si buscas "biolog" dentro de una vacante en inglés, también encontrarás "biological fluids". Ve directo a la sección Education o Requisitos.
+**Grado.** Licenciatura. Ni esta vacante ni la de CRA I pedían posgrado.
 
 ## Biólogo sin experiencia: cómo leer una vacante "junior" que pide dos años
 
-Volvamos al CRA I de PPD (Job Id R-01369688, consultada el 1 de diciembre de 2026). Pide experiencia de monitoreo "comparable a 2 años" y agrega una alternativa: experiencia en ciencias de la salud con entrenamiento formal en terminología médica.
+Volvamos al CRA I de PPD (Job Id R-01369688, consultada el 1 de diciembre de 2026). Pide experiencia de monitoreo "comparable a 2 años" y menciona también experiencia en ciencias de la salud con entrenamiento formal en terminología médica.
 
 Tres cosas para decidir si aplicas:
 
-1. **"Comparable a" no es "mínimo".** Describe un nivel de conocimiento, no cuenta meses. Aun así, habla de monitoreo clínico.
-2. **La "o" abre una segunda ruta.** Si trabajaste en un entorno de salud y tienes entrenamiento documentado en terminología médica, entras por ahí. Sin ninguna de las dos, probablemente no es tu primera puerta.
+1. **"Comparable a 2 años" describe un nivel, no un conteo exacto.** La vacante pide experiencia mínima de monitoreo clínico; los dos años son la referencia, no un corte fijo.
+2. **Lee también la segunda parte.** La vacante menciona experiencia en ciencias de la salud con entrenamiento formal en terminología médica. Si es tu caso, vale la pena aplicar y explicarlo en tu CV. Si no tienes ninguna de las dos, probablemente no es tu primera puerta.
 3. **El título no define el nivel.** En el buscador de Solca, un título con "I", "junior" o "associate" aparece como de entrada aunque pida dos años; solo sale de ese nivel si pide cinco o más.
 
 Si no aplicas, no descartes la empresa: en diciembre de 2026, la misma CRO tenía publicadas para México vacantes de Country Approval Associate. Hay más criterios en [vacantes que piden cinco años](https://solcaciencia.com/blog/vacantes-pharma-piden-cinco-anos-experiencia-aplicar/) y más puertas en [trabajar en farma sin experiencia](https://solcaciencia.com/blog/trabajar-industria-farmaceutica-sin-experiencia-latam/).
 
 ## Cómo buscar vacantes para biólogos por rol y nivel
 
-El buscador de Solca reúne cada día lo que publican en sus portales oficiales farmacéuticas, CRO y empresas de tecnología médica en México, Brasil, Argentina, Colombia, Chile, Perú y España. Úsalo así:
+El buscador de Solca reúne cada día lo que publica en sus portales oficiales un grupo de farmacéuticas, CRO y empresas de tecnología médica en México, Brasil, Argentina, Colombia, Chile, Perú y España. Úsalo así:
 
 1. **Elige un rol** en la tabla de arriba: el más parecido a lo que hiciste en la carrera o la tesis.
-2. **Filtra tu país.** Si la sede está en otro país y el tuyo es ubicación adicional, la tarjeta lo indica.
+2. **Filtra tu país.**
 3. **Revisa tres niveles:** [Entrada / junior](https://solcaciencia.com/vacantes/?nivel=entrada&utm_source=blog&utm_medium=post&utm_campaign=trabajo-biologos-industria-farmaceutica&utm_content=nivel-entrada), [Prácticas y programas de egresados](https://solcaciencia.com/vacantes/?nivel=practicas&utm_source=blog&utm_medium=post&utm_campaign=trabajo-biologos-industria-farmaceutica&utm_content=nivel-practicas) y [Sin nivel en el título](https://solcaciencia.com/vacantes/?nivel=no_especificado&utm_source=blog&utm_medium=post&utm_campaign=trabajo-biologos-industria-farmaceutica&utm_content=nivel-sin-nivel). El último existe porque muchos títulos no dicen el nivel.
 4. **Busca por título, no por carrera.** La búsqueda lee solo el título: "analista", "trainee" o "associate" rinden más que "biólogo".
 5. **Abre la vacante en el portal de la empresa** y lee la sección de formación.
@@ -109,7 +107,7 @@ Los de entrada en laboratorio o control de calidad, y los programas de práctica
 
 ### ¿Un biólogo puede ser CRA o trabajar en farmacovigilancia?
 
-Sí. ICH E6(R3) pide que quien trabaja en un estudio clínico esté calificado por formación, entrenamiento y experiencia, sin reservar el puesto a una carrera. Aun así, vacantes de CRA como la de nivel I citada aquí piden experiencia de monitoreo; en farmacovigilancia, la sección de formación de cada vacante dice qué carreras acepta.
+Para CRA, sí: ICH E6(R3) pide que quien trabaja en un estudio clínico esté calificado por formación, entrenamiento y experiencia, sin reservar el puesto a una carrera, aunque vacantes como la de CRA I citada aquí piden experiencia de monitoreo. En farmacovigilancia depende de la vacante: su sección de formación dice qué carreras acepta.
 
 ### ¿Un biólogo puede ser responsable sanitario?
 
@@ -145,7 +143,7 @@ Depende de la vacante. Algunas lo piden como requisito y otras como deseable, en
       "name": "¿Un biólogo puede ser CRA o trabajar en farmacovigilancia?",
       "acceptedAnswer": {
         "@type": "Answer",
-        "text": "Sí. ICH E6(R3) pide que quien trabaja en un estudio clínico esté calificado por formación, entrenamiento y experiencia, sin reservar el puesto a una carrera. Aun así, vacantes de CRA como la de nivel I citada aquí piden experiencia de monitoreo; en farmacovigilancia, la sección de formación de cada vacante dice qué carreras acepta."
+        "text": "Para CRA, sí: ICH E6(R3) pide que quien trabaja en un estudio clínico esté calificado por formación, entrenamiento y experiencia, sin reservar el puesto a una carrera, aunque vacantes como la de CRA I citada aquí piden experiencia de monitoreo. En farmacovigilancia depende de la vacante: su sección de formación dice qué carreras acepta."
       }
     },
     {
