@@ -8,8 +8,9 @@
  *
  * Carga manual (primera carga o pruebas): GET /run?key=<RUN_KEY>[&fuente=iqvia]
  * Recalcular rol, nivel y descriptores tras cambiar reglas: GET /run?key=<RUN_KEY>&modo=reprocesar
+ * Probar una fuente (activa o pendiente) sin escribir en D1: GET /run?key=<RUN_KEY>&fuente=<id>&modo=probar
  */
-import { FUENTES, PAISES_OBJETIVO, principalPorUbicacion, type Fuente } from '../../src/lib/vacantes-fuentes';
+import { FUENTES, FUENTES_PENDIENTES, PAISES_OBJETIVO, principalPorUbicacion, type Fuente } from '../../src/lib/vacantes-fuentes';
 import {
   CLASIFICACION_VERSION,
   clasificarModalidad,
@@ -163,7 +164,7 @@ async function leerFuente(env: Env, f: Fuente, ahora: string, opt: Opciones): Pr
     // 0. robots.txt: si el portal prohíbe las rutas que usamos, la fuente se salta (y se registra).
     const { origen, rutas } = rutasDe(f);
     const robots = await robotsPermite(origen, rutas);
-    if (!robots.ok) throw new Error(`robots.txt lo prohíbe: ${robots.regla}`);
+    if (!robots.ok) throw new Error(robots.regla?.startsWith('sin confirmar') ? `robots.txt ${robots.regla}` : `robots.txt lo prohíbe: ${robots.regla}`);
 
     // 1. Listado completo de los países objetivo. Una lectura incompleta no cierra nada.
     const listado = await listar(f);
@@ -372,11 +373,61 @@ async function agruparDuplicadosSeguro(env: Env): Promise<number> {
   }
 }
 
+/**
+ * Prueba de una fuente sin tocar D1 (2 dic 2026): robots.txt, listado completo y hasta 5 fichas.
+ * Sirve para decidir si una fuente pendiente (FUENTES_PENDIENTES) ya se puede activar.
+ */
+async function probar(f: Fuente): Promise<Record<string, unknown>> {
+  const t0 = Date.now();
+  const { origen, rutas } = rutasDe(f);
+  const robots = await robotsPermite(origen, rutas);
+  if (!robots.ok) return { fuente: f.id, robots, ms: Date.now() - t0 };
+  try {
+    const listado = await listar(f);
+    const muestra: Array<Record<string, unknown>> = [];
+    const porPais: Record<string, number> = {};
+    for (const x of listado.items.slice(0, 5)) {
+      try {
+        const d = await detalle(f, x.ref);
+        if (!d) continue;
+        const desc = extraerDescriptores(d.descripcion, d.titulo || x.titulo);
+        const tipo = tipoEmpresaVacante(f, d.titulo || x.titulo, d.descripcion);
+        for (const p of d.paises) porPais[p] = (porPais[p] ?? 0) + 1;
+        muestra.push({
+          id: x.id, titulo: d.titulo, url: d.url, paises: d.paises, sede: d.principalIso, tipo,
+          rol: clasificarRolEmpresa(d.titulo || x.titulo, tipo), nivel: clasificarNivel(d.titulo || x.titulo, desc.anios_min),
+          descripcion: d.descripcion ? d.descripcion.length : 0,
+        });
+      } catch (err) {
+        muestra.push({ id: x.id, error: String(err).slice(0, 200) });
+      }
+    }
+    return { fuente: f.id, robots, completo: listado.completo, listadas: listado.items.length, paisesEnMuestra: porPais, muestra, ms: Date.now() - t0 };
+  } catch (err) {
+    return { fuente: f.id, robots, error: String(err).slice(0, 300), ms: Date.now() - t0 };
+  }
+}
+
 async function correr(env: Env, soloFuente: string | undefined, opt: Opciones): Promise<Resultado[]> {
   const ahora = new Date().toISOString();
   const fuentes = soloFuente ? FUENTES.filter((f) => f.id === soloFuente) : FUENTES;
   const out: Resultado[] = [];
-  for (const f of fuentes) out.push(await leerFuente(env, f, ahora, opt)); // una fuente a la vez: amable con los portales
+  for (const f of fuentes) {
+    // En el cron, si ya se agotó el tiempo de fichas, las fuentes que faltan no empiezan su listado (el tope de 15 min
+    // no perdona). Quedan parciales: no cierran nada y se leen al día siguiente.
+    if (opt.enCron && Date.now() > opt.limite) {
+      const r: Resultado = { fuente: f.id, estado: 'parcial', vistas: 0, nuevas: 0, cerradas: 0, error: 'sin tiempo en el cron; sigue mañana' };
+      try {
+        await env.DB.prepare('INSERT INTO vacantes_corridas (ts, fuente, estado, vistas, nuevas, cerradas, error) VALUES (?, ?, ?, 0, 0, 0, ?)')
+          .bind(ahora, f.id, r.estado, r.error).run();
+      } catch (err) {
+        console.error('bitácora falló', f.id, String(err));
+      }
+      out.push(r);
+      continue;
+    }
+    out.push(await leerFuente(env, f, ahora, opt)); // una fuente a la vez: amable con los portales
+  }
   try {
     await fotoDiaria(env, ahora);
   } catch (err) {
@@ -422,9 +473,23 @@ export default {
         await soltarCandado(env.DB, 'reprocesar', dueno);
       }
     }
+    const modo = url.searchParams.get('modo');
+    if (modo !== null && modo !== 'reprocesar' && modo !== 'probar') {
+      return new Response(JSON.stringify({ error: 'modo desconocido (usa reprocesar o probar)' }), { status: 400, headers: { 'Content-Type': 'application/json' } });
+    }
+    if (modo === 'probar') {
+      const id = url.searchParams.get('fuente');
+      const f = [...FUENTES, ...FUENTES_PENDIENTES].find((x) => x.id === id);
+      if (!f) return new Response(JSON.stringify({ error: 'fuente desconocida' }), { status: 404, headers: { 'Content-Type': 'application/json' } });
+      return new Response(JSON.stringify(await probar(f), null, 2), { headers: { 'Content-Type': 'application/json' } });
+    }
     // Carga manual por HTTP: sin límite de reloj (la primera carga de una fuente grande va por aquí).
     // ?aceptar=1 (solo con ?fuente=): acepta una caída que el control de calidad marcó como sospechosa.
     const fuente = url.searchParams.get('fuente') ?? undefined;
+    if (fuente !== undefined && !FUENTES.some((f) => f.id === fuente)) {
+      // Incluye las pendientes: solo se prueban con modo=probar, no se cargan.
+      return new Response(JSON.stringify({ error: 'fuente no activa; para una pendiente usa modo=probar' }), { status: 400, headers: { 'Content-Type': 'application/json' } });
+    }
     const aceptar = url.searchParams.get('aceptar') === '1' && fuente !== undefined;
     const r = await correr(env, fuente, { limite: Number.POSITIVE_INFINITY, enCron: false, aceptar });
     await agruparDuplicadosSeguro(env);

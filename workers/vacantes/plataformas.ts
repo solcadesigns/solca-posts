@@ -119,12 +119,19 @@ export function textoPlano(html: string): string {
  * - Grupos de varias líneas User-agent seguidas; se usa el grupo de "solcavacantes" si existe, si no el de "*".
  * - Comentarios con # se ignoran; "*" es comodín y "$" es fin de ruta.
  * - Gana la regla más larga que coincida (Allow o Disallow); empate: gana Allow.
- * - 404 = todo permitido; 5xx o falla de red = se salta la fuente (se asume prohibido).
+ * - 404 = todo permitido; 5xx, 429 (tras un reintento) o falla de red = se salta la fuente (se asume prohibido).
  */
 export async function robotsPermite(origen: string, rutas: string[]): Promise<{ ok: boolean; regla?: string }> {
   let txt = '';
   try {
-    const r = await fetch(`${origen}/robots.txt`, { headers: { 'User-Agent': UA } });
+    let r = await fetch(`${origen}/robots.txt`, { headers: { 'User-Agent': UA } });
+    // 429 es un límite de velocidad o un desafío de Cloudflare (página HTML, no el robots.txt): no se puede
+    // confirmar el permiso. Se reintenta una vez; si sigue, se trata como 5xx (2 dic 2026, caso Bayer).
+    if (r.status === 429) {
+      await espera(3000);
+      r = await fetch(`${origen}/robots.txt`, { headers: { 'User-Agent': UA } });
+    }
+    if (r.status === 429) return { ok: false, regla: 'sin confirmar: robots.txt respondió 429 (límite o desafío)' };
     if (r.status >= 500) return { ok: false, regla: `robots.txt respondió ${r.status}` };
     if (!r.ok) return { ok: true };
     txt = await r.text();
@@ -186,7 +193,8 @@ export function rutasDe(f: Fuente): { origen: string; rutas: string[] } {
     const u = new URL(f.base);
     return { origen: u.origin, rutas: [`${u.pathname}/search-results`, `${u.pathname}/search-results?qcountry=Mexico&from=0`, `${u.pathname}/job/0`] };
   }
-  return { origen: `https://${f.host}`, rutas: [`/wday/cxs/${f.tenant}/${f.site}/jobs`, `/wday/cxs/${f.tenant}/${f.site}/job/x`] };
+  const sitios = [f.site, ...(f.sitiosExtra ?? [])];
+  return { origen: `https://${f.host}`, rutas: sitios.flatMap((s) => [`/wday/cxs/${f.tenant}/${s}/jobs`, `/wday/cxs/${f.tenant}/${s}/job/x`]) };
 }
 
 // ──────────────────────────────── Workday
@@ -225,17 +233,39 @@ function facetasPais(facets: any[]): { param: string; ids: string[] } | 'ninguno
   return { param: pref, ids: found[pref] };
 }
 
+/**
+ * Listado de Workday. Con `sitiosExtra` (BD: un sitio por país; Parexel: egresados) recorre cada sitio y une por id:
+ * la misma requisición publicada en varios sitios queda una sola vez y su ficha se lee del primer sitio que la trae.
+ * Si cualquier sitio falla, la fuente entera falla (no se cierra nada); si un sitio queda incompleto, la fuente es parcial.
+ */
 async function listarWorkday(f: FuenteWorkday): Promise<Listado> {
-  const base = `https://${f.host}/wday/cxs/${f.tenant}/${f.site}`;
+  const vistos = new Map<string, ItemListado>();
+  let completo = true;
+  for (const site of [f.site, ...(f.sitiosExtra ?? [])]) {
+    const r = await listarSitioWorkday(f, site, site !== f.site);
+    if (!r.completo) completo = false;
+    for (const x of r.items) if (!vistos.has(x.id)) vistos.set(x.id, x);
+  }
+  return { items: [...vistos.values()], completo };
+}
+
+async function listarSitioWorkday(f: FuenteWorkday, site: string, extra: boolean): Promise<Listado> {
+  const base = `https://${f.host}/wday/cxs/${f.tenant}/${site}`;
   const first = await postJson(`${base}/jobs`, { appliedFacets: {}, limit: 1, offset: 0, searchText: '' });
-  const fac = facetasPais(first.facets);
-  if (!fac) throw new Error('sin facetas de país objetivo');
+  // Un sitio adicional por país (BD Perú) puede quedarse sin vacantes: sin facetas, pero no es un error.
+  // Riesgo aceptado: un 429 o un sitio renombrado lanzan error (no llegan aquí); solo un JSON válido con total 0 pasa.
+  if (extra && (first.total ?? 0) === 0 && !(first.jobPostings ?? []).length) return { items: [], completo: true };
+  // Sitio de un solo país (BD): sin filtro de faceta; la ficha decide el país y las de fuera se descartan.
+  const dePais = f.sitiosDePais?.includes(site) ?? false;
+  const fac = dePais ? { param: '', ids: [] as string[] } : facetasPais(first.facets);
+  if (!fac) throw new Error(`sin facetas de país objetivo${extra ? ` (sitio ${site})` : ''}`);
   if (fac === 'ninguno') return { items: [], completo: (first.total ?? 0) > 0 };
+  const filtro = dePais ? {} : { [fac.param]: fac.ids };
   const items: ItemListado[] = [];
   let total = Infinity;
   let leidas = 0;
   for (let p = 0; p < MAX_PAGES && p * PAGE < total; p++) {
-    const d = await postJson(`${base}/jobs`, { appliedFacets: { [fac.param]: fac.ids }, limit: PAGE, offset: p * PAGE, searchText: '' });
+    const d = await postJson(`${base}/jobs`, { appliedFacets: filtro, limit: PAGE, offset: p * PAGE, searchText: '' });
     if (p === 0) total = d.total ?? 0;
     const page: Array<{ title?: string; externalPath?: string; bulletFields?: string[]; locationsText?: string }> = d.jobPostings ?? [];
     if (!page.length) break;
@@ -246,7 +276,7 @@ async function listarWorkday(f: FuenteWorkday): Promise<Listado> {
       const req = x.bulletFields?.[0];
       items.push({
         id: `${f.id}:${req ?? x.externalPath}`, titulo: x.title, llave: req ? 'req' : 'ruta',
-        ref: { externalPath: x.externalPath, locationsText: x.locationsText ?? '' },
+        ref: { externalPath: x.externalPath, locationsText: x.locationsText ?? '', site },
       });
     }
   }
@@ -254,8 +284,9 @@ async function listarWorkday(f: FuenteWorkday): Promise<Listado> {
 }
 
 async function detalleWorkday(f: FuenteWorkday, ref: unknown): Promise<Detalle | null> {
-  const { externalPath, locationsText } = ref as { externalPath: string; locationsText: string };
-  const det = await getJson(`https://${f.host}/wday/cxs/${f.tenant}/${f.site}${externalPath}`);
+  const { externalPath, locationsText, site: sitioRef } = ref as { externalPath: string; locationsText: string; site?: string };
+  const site = sitioRef ?? f.site;
+  const det = await getJson(`https://${f.host}/wday/cxs/${f.tenant}/${site}${externalPath}`);
   const info = det.jobPostingInfo ?? {};
   const titulo: string = info.title ?? '';
   const adicionales: string[] = Array.isArray(info.additionalLocations) ? info.additionalLocations : [];
@@ -268,7 +299,7 @@ async function detalleWorkday(f: FuenteWorkday, ref: unknown): Promise<Detalle |
   ])];
   return {
     titulo,
-    url: typeof info.externalUrl === 'string' && info.externalUrl.startsWith('https://') ? info.externalUrl : `https://${f.host}/${f.site}${externalPath}`,
+    url: typeof info.externalUrl === 'string' && info.externalUrl.startsWith('https://') ? info.externalUrl : `https://${f.host}/${site}${externalPath}`,
     principalIso,
     paises,
     ubicacion: String(info.location ?? locationsText ?? '').slice(0, 300),

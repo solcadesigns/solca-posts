@@ -6,7 +6,8 @@
  * y Phenom (página de resultados con datos embebidos y ficha con JSON-LD JobPosting).
  * El lector revisa robots.txt de cada portal en cada corrida y salta la fuente si lo prohíbe.
  * Thermo Fisher / PPD se lee por su portal Phenom: su sitio Workday prohíbe /ThermoFisherCareers/ en robots.txt.
- * Excluidas por robots.txt: Parexel y Takeda (prohíben /search-jobs/), ZS (careers-zs.icims.com) y Accenture (/careers/jobsearch).
+ * Excluidas por robots.txt: Takeda (prohíbe /search-jobs/), ZS (careers-zs.icims.com) y Accenture (/careers/jobsearch).
+ * Parexel: su Radancy (jobs.parexel.com) prohíbe /search-jobs/; su Workday lo permite y está en FUENTES_PENDIENTES (2 dic 2026).
  *
  * Para agregar una fuente Workday: copia una línea y cambia host, tenant y site
  * (están en la URL de su portal: https://<host>/<site>).
@@ -26,6 +27,25 @@ export interface FuenteWorkday {
   host: string;
   tenant: string;
   site: string;
+  // Sitios adicionales del mismo tenant (2 dic 2026). BD publica un sitio por país y Parexel uno para egresados.
+  // El listado recorre todos y une por id (fuente:requisición): una vacante repetida entre sitios cuenta una vez.
+  // Un sitio adicional sin vacantes (total 0) es un listado vacío, no un error.
+  sitiosExtra?: string[];
+  // Sitios que ya son de un país (BD): se listan sin filtro de faceta y el país sale de la ficha. Así no dependen
+  // de reconocer ciudades en la faceta de ubicaciones (BD no tiene faceta de país; "Santiago" no se reconoce a propósito).
+  sitiosDePais?: string[];
+  // Empresa con negocios de distinto tipo (J&J, Abbott): ver tipoEmpresaVacante en vacantes-clasificar.ts.
+  tipoPorTexto?: TipoPorTexto;
+}
+
+/**
+ * Tipo por división (2 dic 2026). La vacante toma `tipo` si el TÍTULO coincide con `rx`; si no, el tipo de la fuente.
+ * Solo el título: el texto fijo con que abren las fichas de J&J y Abbott nombra todas sus divisiones
+ * ("Innovative Medicine and MedTech"; "diagnostics, medical devices, nutritionals…").
+ */
+export interface TipoPorTexto {
+  rx: RegExp;
+  tipo: TipoEmpresa;
 }
 
 /**
@@ -103,6 +123,44 @@ export const FUENTES: Fuente[] = [
   { plataforma: 'phenom', id: 'merckkgaa', alta: '2026-10-23', empresa: 'Merck KGaA (EMD)', tipo: 'farma', base: 'https://careers.emdgroup.com/us/en' },
   // Thermo Fisher (incluye PPD): su sitio Workday prohíbe la lectura en robots.txt, pero su portal público (Phenom) la permite.
   { plataforma: 'phenom', id: 'thermofisher', alta: '2026-10-23', empresa: 'Thermo Fisher (PPD)', tipo: 'cro', tipoNoClinico: 'proveedor', base: 'https://jobs.thermofisher.com/global/en' },
+  // 2 dic 2026, lote 1: probadas en local con listado y fichas (ver _docs/VACANTES_BUSCADOR.md, "Lote 1").
+  { plataforma: 'phenom', id: 'siemenshealthineers', alta: '2026-12-02', empresa: 'Siemens Healthineers', tipo: 'medtech', base: 'https://careers.siemens-healthineers.com/global/en' },
+  { plataforma: 'phenom', id: 'organon', alta: '2026-12-02', empresa: 'Organon', tipo: 'farma', base: 'https://jobs.organon.com/us/en' },
+];
+
+/**
+ * Lote 1 de Workday (2 dic 2026), configurado pero FUERA del cron y de los textos del sitio.
+ * Motivo: desde el 2 dic 2026 Workday responde 429 con una página de desafío de Cloudflare ("Security Check")
+ * a lectores automáticos. Ese día fallaron en producción 22 de las 23 fuentes Workday activas, y en local las 7 de
+ * este lote no se pudieron leer. Hasta que Workday vuelva a responder, no hay listado ni fichas probadas.
+ * No se intenta esquivar el desafío.
+ *
+ * Para activar una: pruébala con /run?key=<RUN_KEY>&fuente=<id>&modo=probar (no escribe en D1). Si lista y
+ * lee fichas, mueve su línea a FUENTES, cambia `alta: 'POR-DEFINIR'` por la fecha del despliegue (YYYY-MM-DD), despliega y haz la primera carga
+ * con /run?key=<RUN_KEY>&fuente=<id>. Bayer no está aquí: Oscar la dejó fuera (robots.txt sin confirmar).
+ * Evaluación: _docs/FUENTES-NUEVAS-BUSCADOR-2026-12.txt.
+ */
+// Por calibrar con la primera lectura real (no hubo datos el 2 dic). J&J pone la división al final del título
+// ("– Johnson & Johnson Innovative Medicine" / "MedTech"). Abbott casi nunca la nombra en el título: queda farma
+// salvo que el título diga diagnóstico o dispositivos. Si cambian después de activar, sube CLASIFICACION_VERSION.
+const TIPO_JNJ: TipoPorTexto = { rx: /(MedTech|DePuy|Synthes|Ethicon|Biosense Webster|Abiomed|Shockwave|Cerenovus|J&J Vision|Johnson & Johnson Vision)/i, tipo: 'medtech' };
+const TIPO_ABBOTT: TipoPorTexto = { rx: /(diagnostic|diagn[oó]stic|medical devices?|dispositivos m[eé]dicos|vascular|neuromodulation|structural heart|electrophysiology|heart failure|diabetes care|FreeStyle Libre)/i, tipo: 'medtech' };
+
+export const FUENTES_PENDIENTES: FuenteWorkday[] = [
+  // J&J y Abbott mezclan farma y tecnología médica o diagnóstico: el tipo va por división (tipoPorTexto).
+  { id: 'jnj', alta: 'POR-DEFINIR', empresa: 'Johnson & Johnson', tipo: 'farma', host: 'jj.wd5.myworkdayjobs.com', tenant: 'jj', site: 'JJ', tipoPorTexto: TIPO_JNJ },
+  { id: 'abbott', alta: 'POR-DEFINIR', empresa: 'Abbott', tipo: 'farma', host: 'abbott.wd5.myworkdayjobs.com', tenant: 'abbott', site: 'abbottcareers', tipoPorTexto: TIPO_ABBOTT },
+  // BD publica un sitio por país; el de EE. UU. no trae vacantes de la región. Se unen por requisición.
+  {
+    id: 'bd', alta: 'POR-DEFINIR', empresa: 'BD', tipo: 'medtech', host: 'bdx.wd1.myworkdayjobs.com', tenant: 'bdx', site: 'EXTERNAL_CAREER_SITE_MEXICO',
+    sitiosExtra: ['EXTERNAL_CAREER_SITE_BRAZIL', 'EXTERNAL_CAREER_SITE_ARGENTINA', 'EXTERNAL_CAREER_SITE_COLOMBIA', 'EXTERNAL_CAREER_SITE_CHILE', 'EXTERNAL_CAREER_SITE_PERU', 'EXTERNAL_CAREER_SITE_SPAIN'],
+    sitiosDePais: ['EXTERNAL_CAREER_SITE_MEXICO', 'EXTERNAL_CAREER_SITE_BRAZIL', 'EXTERNAL_CAREER_SITE_ARGENTINA', 'EXTERNAL_CAREER_SITE_COLOMBIA', 'EXTERNAL_CAREER_SITE_CHILE', 'EXTERNAL_CAREER_SITE_PERU', 'EXTERNAL_CAREER_SITE_SPAIN'],
+  },
+  { id: 'worldwide', alta: 'POR-DEFINIR', empresa: 'Worldwide Clinical Trials', tipo: 'cro', host: 'worldwide.wd1.myworkdayjobs.com', tenant: 'worldwide', site: 'External' },
+  // Parexel se excluyó el 23 oct por el robots.txt de jobs.parexel.com (Radancy). Su Workday sí permite estos sitios.
+  { id: 'parexel', alta: 'POR-DEFINIR', empresa: 'Parexel', tipo: 'cro', host: 'parexel.wd1.myworkdayjobs.com', tenant: 'parexel', site: 'Parexel_External_Careers', sitiosExtra: ['Parexel_University_Career_Site'] },
+  { id: 'stryker', alta: 'POR-DEFINIR', empresa: 'Stryker', tipo: 'medtech', host: 'stryker.wd1.myworkdayjobs.com', tenant: 'stryker', site: 'StrykerCareers' },
+  { id: 'ferring', alta: 'POR-DEFINIR', empresa: 'Ferring', tipo: 'farma', host: 'ferring.wd3.myworkdayjobs.com', tenant: 'ferring', site: 'Ferring' },
 ];
 
 /** Nombre del país como lo filtran los portales Phenom (parámetro qcountry). */

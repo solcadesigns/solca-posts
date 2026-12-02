@@ -1,0 +1,234 @@
+FUENTES NUEVAS PARA EL BUSCADOR DE VACANTES · solcaciencia.com/vacantes
+Investigación del 2 dic 2026. Consultas entre las 12:45 y las 13:17 hora del centro (CST, UTC-6).
+Solo investigación: no se tocó código, no hubo git ni deploy, no se usaron servicios de datos de pago.
+
+======================================================================
+1. CÓMO SE MIDIÓ
+======================================================================
+
+- Se consultó el endpoint público de cada portal, el mismo que usa su página de empleo. No se usaron agregadores.
+  - Workday: POST /wday/cxs/<tenant>/<site>/jobs, filtrando por la faceta de país.
+    Si no hay faceta de país (J&J, BD), se usaron las facetas de ubicación que nombran el país o sus ciudades.
+  - Phenom: /search-results?qcountry=<país>, contando solo las vacantes cuya ubicación nombra el país.
+  - SuccessFactors (Career Site Builder): /search/?optionsFacetsDD_country=<ISO>, comparado contra un país inexistente.
+    Si el filtro no existe (Boehringer, Grünenthal), se contó con el sitemap.xml del portal según la ciudad que trae la URL de cada vacante.
+  - Eightfold: /api/apply/v2/jobs, filtrando después por el texto de la ubicación.
+  - Gupy y HiringRoom: lista embebida en la página de la empresa.
+  - SmartRecruiters: API pública. Se usó solo para contar, aunque su robots.txt la prohíbe (ver tabla).
+- Columna "7p": vacantes cuya ubicación incluye alguno de los 7 países. Una vacante multipaís cuenta en cada país, así que el total puede sumar de más.
+- Columna "entrada": títulos con intern, internship, práctica(s), practicante, becario, estágio, estagiário, trainee, aprendiz, graduate, junior/jr, entry level, early career o summer.
+  Se excluyen los que dicen senior, manager, director, head, lead o principal, salvo que sean prácticas.
+  Es una regla sobre el título, igual que la del buscador. "Associate" y "Assistant" NO cuentan como entrada.
+  No se revisaron a mano: es un piso, no un censo.
+- robots.txt: se leyó el del host que se consultaría (no el del sitio corporativo), con la misma regla que usa el lector (workers/vacantes/plataformas.ts).
+- Esfuerzo:
+  - BAJO: plataforma que el worker ya lee (Workday, Phenom, Jibe, Jobvite); solo se agrega una línea en vacantes-fuentes.ts.
+  - MEDIO: plataforma nueva que comparten varias candidatas.
+  - ALTO: portal propio o protegido.
+
+======================================================================
+2. TABLA PRIORIZADA
+======================================================================
+
+Formato de país: MX/BR/AR/CO/CL/PE/ES. Total 7p y, entre paréntesis, vacantes de entrada.
+"Legible": hay listado público estable. "Permitido": robots.txt no prohíbe las rutas que se usarían.
+
+PRIORIDAD 1 · esfuerzo BAJO (agregar ya)
+
+ #  Empresa                    Tipo     Plataforma                      Portal (host/tenant/site)                                     Legible  Permitido  MX  BR  AR  CO  CL  PE  ES  | 7p  (entrada)  Consulta
+ 1  Johnson & Johnson          farma/   Workday (sin faceta de país;    jj.wd5.myworkdayjobs.com / jj / JJ                            sí       sí         26  23   5  31   9   3  27  | 124 (13)      02-dic 12:53
+                               medtech  se filtra por ubicación)
+ 2  Abbott                     farma/   Workday (portal visible:        abbott.wd5.myworkdayjobs.com / abbott / abbottcareers         sí       sí         18  28  10  14  23  14   9  | 116 (13)      02-dic 12:53
+                               medtech  Phenom en jobs.abbott)
+ 3  BD (Becton Dickinson)      medtech  Workday, un sitio por país      bdx.wd1.myworkdayjobs.com / bdx / EXTERNAL_CAREER_SITE_<PAÍS>  sí       sí         48  13   6   2   3   0  10  | 82  (3)       02-dic 12:53 y 13:16
+ 4  Worldwide Clinical Trials  CRO      Workday                         worldwide.wd1.myworkdayjobs.com / worldwide / External        sí       sí         13  20  24   3   0   0  13  | 73  (0)       02-dic 12:55
+ 5  Parexel                    CRO      Workday (el portal Radancy      parexel.wd1.myworkdayjobs.com / parexel /                     sí       sí          9  13  11   2   2   2  12  | 51  (1)       02-dic 12:52
+                                        está prohibido; el Workday no)  Parexel_External_Careers
+                                                                        + sitio Parexel_University_Career_Site                                              0   0   1   0   0   0   0  | 1   (0)
+ 6  Siemens Healthineers       medtech  Phenom                          careers.siemens-healthineers.com/global/en                    sí       sí          5   7   1   4   2   1  15  | 35  (9)       02-dic 13:16
+ 7  Stryker                    medtech  Workday                         stryker.wd1.myworkdayjobs.com / stryker / StrykerCareers      sí       sí          7   4   0   0   2   0  11  | 24  (2)       02-dic 12:53
+ 8  Bayer                      farma    Workday                         bayer.wd103.myworkdayjobs.com / bayer /                        sí       no se pudo  3   9   3   0   1   1   2  | 19  (0)       02-dic 12:53
+                                                                        Bayer_External_Career_Site                                             leer (ver 4)
+ 9  Organon                    farma    Phenom                          jobs.organon.com/us/en                                        sí       sí          5   2   0   0   0   0   3  | 10  (0)       02-dic 13:16
+10  Ferring                    farma    Workday (ya evaluada el 23 oct) ferring.wd3.myworkdayjobs.com / ferring / Ferring             sí       sí          0   0   2   0   0   0   1  | 3   (0)       02-dic 13:00
+
+PRIORIDAD 2 · esfuerzo MEDIO, grupo SuccessFactors Career Site Builder (una plataforma, seis empresas)
+
+11  Grifols                    farma    SuccessFactors CSB              jobsearch.grifols.com                                         sí       sí          0   2   0   0   0   0 108  | 110 (10)      02-dic 12:51
+12  Boehringer Ingelheim       farma    SuccessFactors CSB (sin filtro  jobs.boehringer-ingelheim.com                                 sí       sí         27  18  12   5   1   2  23  | 88  (7)       02-dic 12:58 (sitemap)
+                                        de país; conteo por sitemap)
+13  Servier                    farma    SuccessFactors CSB              jobs.servier.com                                              sí       sí          2   7   0   7   0   0   5  | 21  (1)       02-dic 12:51
+14  Grünenthal (y Andrómaco,   farma    SuccessFactors CSB (sin filtro  careers.grunenthal.com                                        sí       sí          1   0   0   0   8   0   0  | 9   (1)       02-dic 12:58 (sitemap)
+    su filial en Chile)                 de país)
+15  Novo Nordisk               farma    SuccessFactors CSB              careers.novonordisk.com                                       sí       sí          3   2   0   1   0   1   1  | 8   (0)       02-dic 12:51
+16  Chiesi                     farma    SuccessFactors CSB              careers.chiesi.com                                            sí       sí          0   4   0   0   0   0   4  | 8   (0)       02-dic 12:59
+
+PRIORIDAD 3 · esfuerzo MEDIO, plataformas regionales (sirven para sumar laboratorios locales)
+
+17  Eurofarma (BR)             farma    Gupy                            eurofarma.gupy.io                                             sí       sí          -  53   -   -   -   -   -  | 53  (6)       02-dic 13:05
+                               local
+18  Cristália (BR)             farma    Gupy                            cristalia.gupy.io                                             sí       sí          -  24   -   -   -   -   -  | 24  (11)      02-dic 13:05
+                               local
+19  Elea (AR)                  farma    HiringRoom                      elea.hiringroom.com/jobs                                      sí       sí (sin    vacantes en la página: 21, incluido un "Subir CV a base general";
+                               local                                                                                                           robots)    ubicaciones vistas: Argentina y una en Perú. Entrada: no contada (títulos no extraídos)
+20  Gador (AR)                 farma    HiringRoom                      gador.hiringroom.com/jobs                                     sí       sí (sin    vacantes en la página: 10, incluido un "Subir CV a base general"; todas Argentina.
+                               local                                                                                                           robots)    Entrada: no contada
+
+PRIORIDAD 4 · esfuerzo MEDIO, poco volumen o legibilidad dudosa
+
+21  Teva                       farma    Eightfold                       www.careers.teva (api/apply/v2/jobs, domain=tevapharm.com)    sí       sí          2   1   4   0   1   0  12  | 20  (0)       02-dic 12:55
+                                                                        Ojo: la búsqueda por ubicación de Eightfold usa radio; puede subcontar ciudades lejos de la capital.
+22  Novotech                   CRO      Oracle Recruiting Cloud         fa-euzi-saasfaprod1.fa.ocs.oraclecloud.com, sitio CX_1        sí       sí (sin    0 con sede en los 7 países; 4 de 84 nombran España como ubicación secundaria (02-dic 13:00)
+                                                                                                                                               robots)
+
+NO RECOMENDADAS AHORA (no permitido, no legible o sin portal identificado)
+
+23  PSI CRO                    CRO      SmartRecruiters                 careers.smartrecruiters.com/PSICRO                            sí (API) NO         9   9  10   3   2   1   2  | 36  (0)       02-dic 12:59
+                                        El robots.txt de api.smartrecruiters.com solo permite a LinkedInBot; para "*" dice Disallow: /. Se contó una vez para dimensionar; no se debe leer a diario.
+24  Ergomed (y PrimeVigilance) CRO      SmartRecruiters                 careers.smartrecruiters.com/Ergomed                           sí (API) NO         0   0   0   1   0   0  10  | 11  (0)       02-dic 13:00
+25  Takeda                     farma    Radancy + Avature               jobs.takeda.com / takeda.avature.net                          -        NO         Radancy prohíbe /search-jobs/ y el robots.txt de Avature dice Disallow: /. Sin conteo.
+26  AbbVie                     farma    Attrax (portal propio)          careers.abbvie.com/en/jobs                                    -        NO         robots.txt: Disallow: /jobs?* (la búsqueda va con parámetros). Sin conteo.
+27  Syneos Health              CRO      Portal propio (Drupal)          syneoshealth.com/clinical-corporate-careers                   NO       -          Responde 403 a lectores automáticos en el listado. No se encontró un Workday público. Sin conteo.
+28  Boston Scientific          medtech  Eightfold (PCSX) + SF antiguo   bostonscientific.eightfold.ai                                 NO       -          La API responde 403 "Not authorized for PCSX". Sin conteo.
+29  Menarini                   farma    Sin portal                      menarini.com/careers                                          -        -          Publica en LinkedIn. Fuera por regla (nunca LinkedIn).
+30  Sandoz                     farma    No identificada                 sandoz.com/careers/job-search                                 ?        ?          La página carga las vacantes con JavaScript. No se encontró el tenant de Workday (probablemente lo usa: migró en 2025). Sin conteo.
+
+YA CUBIERTAS O YA EVALUADAS (no se agregan)
+- PPD: incluida en Thermo Fisher (PPD), fuente activa.
+- Fortrea y Merck/MSD: fuentes activas.
+- Labcorp: evaluada el 23 oct (Phenom, 0 vacantes en los 7 países). No se recontó; su URL anterior responde 404.
+- Roche Diagnostics: Roche está activa con el sitio roche-ext. No se verificó por separado si ese sitio incluye todas las vacantes de Diagnostics.
+
+======================================================================
+3. LABORATORIOS LOCALES
+======================================================================
+
+No se encontró un ranking reciente y verificable de laboratorios nacionales por país.
+- Statista/Expansión (ventas 2023) solo muestra a Farmacéuticos Maypo como mexicana en el top 10: https://es.statista.com/estadisticas/1270609/empresas-del-sector-farmaceutico-ventas-mexico
+- Por eso la lista de abajo es de laboratorios conocidos, no un top confirmado. Para cada uno se revisó si tiene un portal de empleo legible.
+
+Con portal legible (incluidos arriba): Eurofarma y Cristália (Gupy, BR); Elea y Gador (HiringRoom, AR); Grifols (SuccessFactors, ES); Andrómaco (usa el portal de Grünenthal, CL).
+
+Con plataforma conocida, pero sin contar:
+- Faes Farma (ES): ePreselec, faesfarma.epreselec.com.
+- Normon (ES): SuccessFactors en su versión antigua (career2.successfactors.eu, company=NORMON).
+- Esteve (ES): SuccessFactors en su versión antigua (career5.successfactors.eu).
+  La versión antigua no tiene el mismo listado que el Career Site Builder; habría que evaluarla aparte.
+- Bagó (AR): portal propio, trabajaenbago.com.
+- Procaps (CO): sección propia /vacantes en procapslatam.com.
+- Medifarma (PE): página "trabaja con nosotros" sin ATS detectado.
+- União Química y Biolab (BR): aparecen en vagas.com.br. Es un agregador y bolsa: queda fuera por regla salvo que se confirme que es su ATS oficial.
+
+Sin portal de empleo identificado desde su sitio:
+- México: Silanes, Sanfer, Liomont, PiSA, Senosiain y Maypo. Las rutas probadas de bolsa de trabajo dieron 404 o 500, o el sitio no respondió.
+- Argentina: Roemmers.
+- Colombia: Tecnoquímicas (no respondió) y Lafrancol.
+- Chile: Laboratorio Chile (no respondió) y Saval.
+- Perú: Farmindustria (no respondió).
+- España: Ferrer y Cinfa (403).
+- Brasil: Aché, EMS, Hypera y Libbs. Su página de Gupy enlaza el dominio, pero el subdominio que se probó dio 404.
+
+Probable: varios de estos publican solo en LinkedIn, Computrabajo, OCC o Bumeran. Por regla no se pueden leer.
+
+======================================================================
+4. GRUPOS DE PLATAFORMAS NUEVAS QUE VALDRÍA LA PENA CONSTRUIR
+======================================================================
+
+A. SuccessFactors Career Site Builder. RECOMENDADO PRIMERO.
+   - Abre 6 empresas: Grifols, Boehringer, Servier, Grünenthal (+Andrómaco), Novo Nordisk y Chiesi.
+   - Vacantes hoy: unas 244 en los 7 países, 19 de entrada.
+   - Robots: las 6 permiten /search/, /job/ y sitemap.xml; solo prohíben /services/, /talentcommunity/, /applybutton/ y similares.
+   - Cómo leer:
+     - sitemap.xml para la lista completa: una petición, URLs con ciudad.
+     - /search/?optionsFacetsDD_country=XX donde exista ese filtro.
+     - La ficha /job/<slug>/<id>/ para el detalle.
+   - Trampa: si el filtro no existe o no hay resultados, el portal devuelve las 10 vacantes más recientes sin avisar. Hay que compararlo contra un país inexistente, como se hizo aquí.
+   - Falta: no se verificó si la ficha trae JSON-LD JobPosting; hay que revisarlo antes de construir.
+   - Mismo motor (versión antigua, no incluida): Normon, Esteve y Boston Scientific.
+
+B. Gupy (Brasil).
+   - Abre 2 confirmadas: Eurofarma y Cristália.
+   - Vacantes hoy: 77, todas en Brasil, 17 de entrada. Es el grupo con mayor peso de entrada (22 %).
+   - Robots: permite todo salvo /companies y /candidates.
+   - Cómo leer: la lista viene en __NEXT_DATA__ de <empresa>.gupy.io.
+   - Falta: no se confirmó si pagina.
+   - Puede crecer si se encuentran los subdominios de Aché, EMS, Hypera y Libbs.
+
+C. HiringRoom (Argentina).
+   - Abre 2: Elea y Gador.
+   - Vacantes hoy: 31 en la página, incluidos 2 bancos de CV.
+   - Robots: no hay robots.txt (404 = permitido según la regla del lector).
+   - Cómo leer: ficha en /jobs/get_vacancy/<id>.
+   - Falta: no se extrajeron títulos ni se midió la entrada.
+
+D. Eightfold.
+   - Abre 1 legible: Teva, 20 vacantes. Boston Scientific bloquea la API.
+   - No vale la pena por ahora.
+
+E. SmartRecruiters (PSI y Ergomed, 47 vacantes).
+   - Su robots.txt de API prohíbe la lectura.
+   - No construir salvo que se confirme por escrito con PSI o con SmartRecruiters que se permite.
+
+Ninguna empresa nueva requiere Jibe, Jobvite ni Phenom nuevos. Las de Phenom (Siemens Healthineers, Organon) y Workday son solo configuración.
+
+======================================================================
+5. RESUMEN DE IMPACTO
+======================================================================
+
+- Esfuerzo BAJO (10 empresas, 11 líneas de configuración más los 6 sitios de BD): 538 vacantes en los 7 países, de ellas 41 de entrada.
+  - Suma de la tabla: 124 + 116 + 82 + 73 + 51 + 1 + 35 + 24 + 19 + 10 + 3.
+  - Hay vacantes multipaís que cuentan en más de un país y regionales de BD repetidas entre sus sitios. Las ofertas distintas serán algo menos.
+- Grupo SuccessFactors: unas 244 más (19 de entrada).
+- Gupy: 77 más (17 de entrada).
+- Lo que más pesa para el público (CRO y entrada):
+  - Parexel y Worldwide suman 125 vacantes de CRO.
+  - J&J, Abbott y Siemens Healthineers concentran las prácticas: programas de interns 2027 en MX, CO, CL, PE y AR; estágios en BR; trainees.
+
+======================================================================
+6. NOTAS PARA LA CONFIGURACIÓN (cuando se haga)
+======================================================================
+
+- Parexel:
+  - Contradice la exclusión del 23 oct. Esa se basó en el robots.txt de jobs.parexel.com (Radancy).
+  - El robots.txt de parexel.wd1.myworkdayjobs.com dice Allow: /Parexel_External_Careers/ y /Parexel_University_Career_Site/, y solo Disallow: /refreshFacet/. Es el mismo caso que Lilly.
+- BD:
+  - Su sitio EXTERNAL_CAREER_SITE_USA no tiene vacantes de LATAM. Cada país tiene su sitio (MEXICO, BRAZIL, SPAIN, ARGENTINA, COLOMBIA, CHILE, PERU), y hay vacantes regionales repetidas entre sitios.
+  - Si se configura como 6 o 7 fuentes, el id `bd:<req>` se repetiría con prefijos distintos. Conviene un id de fuente común o deduplicar por requisición.
+- J&J y BD no tienen faceta de país. El lector actual sí toma facetas de ubicación (facetasPais acepta 'locations'), pero hay que probarlo.
+- Bayer:
+  - El robots.txt de bayer.wd103 devolvió una página de desafío de Cloudflare (429).
+  - El lector trataría eso como "permitido", porque solo bloquea con 5xx o falla de red.
+  - La API sí respondió desde aquí. Puede que desde Cloudflare Workers no responda: probar con /run?fuente= antes de darla por buena.
+- Abbott: el tope de "total" de Workday es 2000, pero el filtro por país funciona. Hay un segundo sitio, abbottcareers2, que no se revisó.
+
+======================================================================
+7. LO QUE NO SE PUDO VERIFICAR
+======================================================================
+
+- Sandoz: no se encontró qué plataforma lee su página de vacantes. Sin conteo.
+- Syneos Health: el listado responde 403 a lectores automáticos. No se encontró un Workday público. Sin conteo.
+- Boston Scientific: la API de Eightfold está cerrada (403). El SuccessFactors antiguo no se evaluó. Sin conteo.
+- Takeda y AbbVie: no se contaron porque su robots.txt lo prohíbe.
+- Menarini: publica en LinkedIn. Sin conteo.
+- Bayer: robots.txt no legible (desafío de Cloudflare). No se pudo confirmar el permiso.
+- Organon, Takeda y Sandoz en Workday: las pruebas de tenant dieron 404, 422 o se agotó el tiempo. No se confirmó que no existan.
+- Roche Diagnostics: no se verificó si el sitio roche-ext incluye todas sus vacantes.
+- Elea y Gador: no se midieron vacantes de entrada.
+- Gupy: no se confirmó si la lista embebida está completa o pagina.
+- Faes, Normon, Esteve, Bagó, Procaps y Medifarma: plataforma identificada, pero no se contó.
+- México, Argentina, Colombia, Chile y Perú (laboratorios locales grandes): no se encontró un ranking reciente con fuente. La selección de locales no está ordenada por tamaño.
+- Conteos por sitemap (Boehringer, Grünenthal):
+  - Dependen de la ciudad en la URL. Una vacante sin ciudad reconocible queda fuera.
+  - En Grünenthal, España dio 0, cuando la empresa tiene operación en Madrid: posible subconteo.
+- Eightfold (Teva): la búsqueda por ubicación usa radio. Puede subcontar.
+- Vacantes de entrada: regla de título sin revisión manual. Es un piso. No sirve como cifra pública sin el protocolo de VACANTES_BUSCADOR.md (muestra de 30 y precisión de 90 % o más).
+- Todo es una foto del 2 dic 2026. Los conteos cambian a diario.
+
+Fuentes de la identificación de plataformas (además de los propios portales consultados):
+- PSI en SmartRecruiters: https://careers.smartrecruiters.com/PSICRO
+- Ergomed en SmartRecruiters: https://careers.smartrecruiters.com/Ergomed
+- Chiesi en SuccessFactors: https://careers.chiesi.com/
+- Menarini publica en LinkedIn: https://www.menarini.com/careers
+- Parexel confirma Workday (correo parexel@myworkday.com): https://jobs.parexel.com/faqs
+
+Medición: cuando se agreguen, cada fuente nueva lleva su fecha de `alta` en vacantes-fuentes.ts, para que el panel fijo de tendencias no se infle. Su aporte se mide en `vacantes_diario` (activas por fuente y país) y en `vacancy_clicked` por empresa. Así se sabe cuántos clics trae cada fuente nueva frente a lo que costó agregarla.

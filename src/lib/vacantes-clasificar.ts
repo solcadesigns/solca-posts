@@ -101,10 +101,12 @@ const RX_SENAL_CRO = /(\bPPD\b|\bFSP\b|\bGCP\b|good clinical practice|clinical t
 // Solo en el título: la descripción de reactivos y equipos también menciona pacientes.
 const RX_SENAL_CRO_TITULO = /(med(ical)? info|patient)/i;
 export function tipoEmpresaVacante(
-  fuente: { tipo: string; tipoNoClinico?: string },
+  fuente: { tipo: string; tipoNoClinico?: string; tipoPorTexto?: { rx: RegExp; tipo: string } },
   titulo: string,
   descripcion: string | null | undefined,
 ): string {
+  // 2 dic 2026: J&J y Abbott. Solo el título: el texto fijo de sus fichas nombra todas sus divisiones.
+  if (fuente.tipoPorTexto) return fuente.tipoPorTexto.rx.test(titulo) ? fuente.tipoPorTexto.tipo : fuente.tipo;
   if (!fuente.tipoNoClinico) return fuente.tipo;
   if (ROLES_CLINICOS.has(clasificarRol(titulo)) || RX_SENAL_CRO_TITULO.test(titulo) || RX_SENAL_CRO.test(`${titulo} ${descripcion ?? ''}`)) return fuente.tipo;
   return fuente.tipoNoClinico;
