@@ -1,7 +1,8 @@
 ---
-title: "QFB recién egresado: 5 caminos reales a industria farmacéutica"
-description: "Cinco puertas de entrada a industria pharma para QFB recién egresados en LATAM sin experiencia previa. Requisitos, salario y ruta 2026."
+title: "QFB recién egresado: 5 puertas de entrada a farma sin experiencia"
+description: "Cinco puertas de entrada a la industria farmacéutica para QFB recién egresados en LATAM: qué piden, qué aprendes en cada una y cuatro preguntas para elegir."
 pubDate: 2026-07-13
+updatedDate: 2026-12-02
 heroImage: "/blog/qfb-recien-egresado-caminos-industria-farmaceutica.png"
 category: "carreras-pharma"
 tags: ["QFB", "Recién Egresado", "Sin Experiencia", "Junior Pharma", "Industria Farmacéutica", "México"]
