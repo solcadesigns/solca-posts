@@ -772,12 +772,14 @@ export function filasBusquedaSF(html: string): Array<{ num: string; ruta: string
  * país no tiene vacantes o el filtro no existe, el portal devuelve en silencio las 10 vacantes más recientes.
  * Completo si se vieron tantas vacantes distintas como el total que anuncia la página.
  */
-async function listarBusquedaSF(f: FuenteSuccessFactors): Promise<Listado> {
+async function listarBusquedaSF(f: FuenteSuccessFactors, limite: number): Promise<Listado> {
   const vistos = new Set<string>();
   const items = new Map<string, ItemListado>();
   let total: number | null = null;
   let startrow = 0;
   for (let pagina = 0; pagina < SF_MAX_PAGINAS; pagina++) {
+    // Reloj del cron: si se acabó, la lectura queda parcial (no cierra nada) y el resto va mañana.
+    if (pagina > 0 && Date.now() > limite) return { items: [...items.values()], completo: false };
     const html = await getTextoSF(`${f.base}${SF_RUTA_BUSQUEDA}${startrow}`);
     if (pagina === 0) {
       total = totalBusquedaSF(html);
@@ -806,7 +808,8 @@ async function listarBusquedaSF(f: FuenteSuccessFactors): Promise<Listado> {
     // Fin: se vio el total, o la página solo repite vacantes ya vistas (más allá del final el portal repite resultados).
     if (vistos.size >= (total ?? 0) || nuevas === 0) break;
   }
-  return { items: [...items.values()], completo: vistos.size >= (total ?? 0) };
+  // Un total de 0 no basta para cerrar: puede ser una falla pasajera del portal. Se lista vacío pero parcial.
+  return { items: [...items.values()], completo: (total ?? 0) > 0 && vistos.size >= (total ?? 0) };
 }
 
 /** ¿La URL de una vacante del sitemap nombra un país objetivo? Ciudad del slug ("Ciudad-de-Mexico") o país truncado al final ("-Méxi"). */
@@ -852,8 +855,10 @@ async function listarSitemapSF(f: FuenteSuccessFactors): Promise<Listado> {
   return { items: [...items.values()], completo: true };
 }
 
-function listarSF(f: FuenteSuccessFactors): Promise<Listado> {
-  return f.listado === 'sitemap' ? listarSitemapSF(f) : listarBusquedaSF(f);
+function listarSF(f: FuenteSuccessFactors, limite: number): Promise<Listado> {
+  // Cada lectura de la fuente empieza sin el 429 de una ejecución anterior del mismo isolate (carga manual y cron).
+  sfLimitados.delete(new URL(f.base).origin);
+  return f.listado === 'sitemap' ? listarSitemapSF(f) : listarBusquedaSF(f, limite);
 }
 
 /** Contenido de la etiqueta que abre en `i` (balanceando etiquetas del mismo nombre). */
@@ -953,12 +958,13 @@ async function detalleSF(f: FuenteSuccessFactors, ref: unknown): Promise<Detalle
 
 // ──────────────────────────────── despacho
 
-export function listar(f: Fuente): Promise<Listado> {
+/** `limite`: Date.now() a partir del cual un listado largo (SuccessFactors por búsqueda) se corta y queda parcial. */
+export function listar(f: Fuente, limite = Number.POSITIVE_INFINITY): Promise<Listado> {
   switch (f.plataforma) {
     case 'phenom': return listarPhenom(f);
     case 'jibe': return listarJibe(f);
     case 'jobvite': return listarJobvite(f);
-    case 'successfactors': return listarSF(f);
+    case 'successfactors': return listarSF(f, limite);
     default: return listarWorkday(f);
   }
 }

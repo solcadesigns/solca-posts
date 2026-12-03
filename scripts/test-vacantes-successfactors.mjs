@@ -93,10 +93,17 @@ await prueba('búsqueda: plantilla sin contador de resultados = error', async ()
   simular({ [Q + '0']: fx('busqueda-sin-contador.html') });
   await assert.rejects(m.listar(fuenteB), /plantilla desconocida/);
 });
-await prueba('búsqueda: total 0 = listado vacío y completo', async () => {
+await prueba('búsqueda: total 0 = listado vacío pero parcial (un cero pasajero no cierra nada)', async () => {
   simular({ [Q + '0']: '<span class="paginationLabel">Results <b>0 – 0</b> of <b>0</b></span>' });
   const l = await m.listar(fuenteB);
-  assert.deepEqual([l.items.length, l.completo], [0, true]);
+  assert.deepEqual([l.items.length, l.completo], [0, false]);
+});
+await prueba('búsqueda: con el reloj vencido no pide más páginas y queda parcial', async () => {
+  simular(paginas);
+  const l = await m.listar(fuenteB, Date.now() - 1);
+  assert.equal(pedidas.length, 1);
+  assert.equal(l.completo, false);
+  assert.equal(l.items.length, 1); // lo leído en la primera página se conserva
 });
 
 // ── País
@@ -218,6 +225,12 @@ await prueba('429 en una ficha: las fichas siguientes del mismo portal no salen 
   await assert.rejects(m.detalle(fuenteB, ref), /429 previo/);
   await assert.rejects(m.detalle(fuenteB, ref), /429 previo/);
   assert.equal(pedidas.length, 1);
+});
+await prueba('un 429 de una corrida anterior no bloquea la siguiente lectura de la fuente', async () => {
+  simular(() => html('lento', 429));
+  await assert.rejects(m.detalle(fuenteB, { ruta: '/job/x/1/', titulo: 't', ubicacion: '', fecha: null }), /HTTP 429/);
+  simular(paginas);
+  assert.equal((await m.listar(fuenteB)).completo, true);
 });
 await prueba('429 de un portal no tumba a otra fuente', async () => {
   simular((u, k) => (u.host === 'portal.example' ? html('x', 429) : paginas[k]));

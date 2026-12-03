@@ -167,8 +167,12 @@ async function leerFuente(env: Env, f: Fuente, ahora: string, opt: Opciones): Pr
     if (!robots.ok) throw new Error(robots.regla?.startsWith('sin confirmar') ? `robots.txt ${robots.regla}` : `robots.txt lo prohíbe: ${robots.regla}`);
 
     // 1. Listado completo de los países objetivo. Una lectura incompleta no cierra nada.
-    const listado = await listar(f);
-    if (!listado.completo) res.estado = 'parcial';
+    // El listado tiene 90 s más que las fichas: después ya no cabe en los 15 min del cron (SuccessFactors pagina 36 veces).
+    const listado = await listar(f, opt.limite + 90 * 1000);
+    if (!listado.completo) {
+      res.estado = 'parcial';
+      res.error = 'listado incompleto: no se cierra nada';
+    }
     const vistos = new Map(listado.items.map((x) => [x.id, x]));
     res.vistas = vistos.size;
 
