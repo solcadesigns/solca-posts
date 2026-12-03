@@ -74,6 +74,13 @@ Para responder preguntas repetidas ("¿por qué no está X?"). Una fila por empr
 | Menarini | 2 dic 2026 | LinkedIn | Excluida | Publica en LinkedIn; regla: nunca LinkedIn. | `menarini.com/careers`. |
 | ZS, Accenture | 24 oct 2026 | iCIMS / propio | Excluidas | `robots.txt` prohíbe la búsqueda. | `robots.txt` de `careers-zs.icims.com` y de accenture.com. |
 | Labcorp | 23 oct 2026 | Phenom | Sin agregar | 0 vacantes en los 7 países. | Conteo del 23 oct. |
+| Grifols | 3 dic 2026 | SuccessFactors CSB (`jobsearch.grifols.com`), listado por `/search/` | **Agregada** (farma de hemoderivados) | `robots.txt` permite `/search/` y `/job/`. Sus términos (los de grifols.com; el portal de empleo no enlaza otros) no prohíben la lectura automática, pero dicen que los enlaces de terceros solo pueden ir a la página de inicio salvo autorización escrita y prohíben reproducir el contenido. El buscador enlaza a cada vacante: **decisión de Oscar** si eso basta para sacarla. | `robots.txt` (200) el 3 dic; términos: https://www.grifols.com/en/terms-of-use, apartado 7.2. |
+| Boehringer Ingelheim | 3 dic 2026 | SuccessFactors CSB (`jobs.boehringer-ingelheim.com`), listado por `/sitemap.xml` | **Agregada** | `robots.txt` permite `/sitemap.xml` y `/job/`. Su búsqueda solo muestra las vacantes del idioma activo (en_US: 640 de 875), por eso se lee el sitemap. Términos de uso: el sitio corporativo respondió 403 al lector; no se pudieron leer y no se insistió. | `robots.txt` (200) el 3 dic; `jobRecordsFound` por idioma: en_US 640, de_DE 74, es_ES 62, pt_BR 24; sitemap 875. |
+| Grünenthal (y Andrómaco) | 3 dic 2026 | SuccessFactors CSB (`careers.grunenthal.com`), listado por `/search/` | **Agregada** | `robots.txt` permite las rutas. Según la evaluación del 2 dic, Andrómaco (su filial en Chile) publica en este mismo portal: sus vacantes son las de Santiago. Las 8 fichas de Chile revisadas no nombran "Andrómaco", así que la empresa se muestra como Grünenthal y no hay una fuente aparte. Sus términos prohíben la reproducción no autorizada (cláusula general de derechos de autor), no la lectura automática. | `robots.txt` (200); términos: https://careers.grunenthal.com/content/TermsofUse/?locale=en_GB |
+| Novo Nordisk | 3 dic 2026 | SuccessFactors CSB (`careers.novonordisk.com`), listado por `/search/` | **Agregada** | `robots.txt` permite las rutas. Su aviso legal (el que enlaza el portal) permite descargar el contenido "solo para uso personal y no comercial" y prohíbe reproducirlo. No prohíbe la lectura automática; el buscador muestra título, ubicación y enlace, pero la descripción se usa también en el cotejo de CV. **Decisión de Oscar** si eso basta para sacarla. | `robots.txt` (200); aviso: https://www.novonordisk.com/utils/disclaimer.html |
+| Chiesi | 3 dic 2026 | SuccessFactors CSB (`careers.chiesi.com`), listado por `/search/` | **Agregada** | `robots.txt` permite las rutas. Sus términos autorizan usar el contenido para información interna y no prohíben la lectura automática. | `robots.txt` (200); términos: https://www.chiesi.com/en/website-terms-of-use.html |
+| Servier | 3 dic 2026 | SuccessFactors CSB (`jobs.servier.com`) | **Excluida** | Su `robots.txt` permite las rutas, pero sus términos de uso piden usar el sitio sin "un robot u otro medio automatizado" para acceder a su contenido. Regla 2: los términos mandan aunque el `robots.txt` lo permita. Tenía 21 vacantes en los 7 países el 2 dic. | Términos: https://jobs.servier.com/content/Terms-of-Use-Servier/?locale=en_US |
+| Normon, Esteve, Boston Scientific | 3 dic 2026 | SuccessFactors en su versión antigua (`career2/career5.successfactors.eu`) | Sin evaluar | No es el Career Site Builder: no tiene `/search/` ni sitemap con el mismo formato. Habría que evaluarla aparte. | Evaluación del 2 dic. |
 
 ## Lote 1 (2 dic 2026)
 
@@ -119,6 +126,82 @@ Aprobadas por Oscar: J&J, Abbott, BD, Worldwide Clinical Trials, Parexel, Siemen
 - CPU: menos de 1 s por fuente Phenom en local; la corrida completa queda muy por debajo del tope de 300,000 ms (`limits.cpu_ms`) y de los 30 millones de ms incluidos al mes.
 - D1: la primera carga del lote completo escribe unas 5,000 filas (vacante, ciclo, descriptores y etiquetas); el plan incluye 50 millones al mes.
 - No hace falta repartir la corrida en lotes. Si el lote Workday se activa y el cron pasa de 10 min, la salida es un segundo cron (por ejemplo 11:30 UTC) que lea la mitad de las fuentes.
+
+
+## Lector de SuccessFactors (3 dic 2026)
+
+SAP SuccessFactors Career Site Builder (CSB) es el portal de empleo de Grifols, Boehringer Ingelheim, Grünenthal, Novo Nordisk y Chiesi. Código: `listarSF` y `detalleSF` en `workers/vacantes/plataformas.ts`; configuración `FuenteSuccessFactors` en `src/lib/vacantes-fuentes.ts`. Pruebas offline: `node scripts/test-vacantes-successfactors.mjs` (respuestas de ejemplo en `scripts/fixtures/successfactors/`).
+
+**Qué expone un portal CSB (revisado en los 6 portales el 3 dic 2026):**
+- `robots.txt` igual en los 6: prohíbe `/services/`, `/talentcommunity/`, `/applybutton/`, `/preapply/` y similares; permite `/search/`, `/job/` y `/sitemap.xml`. No pide crawl-delay. Los endpoints JSON del portal y el RSS viven en `/services/`: **no se usan**.
+- `/sitemap.xml`: todas las vacantes del portal, de todos los idiomas, en una petición. Cada URL es `/job/<ciudad>-<título>[-<país truncado>]/<número>/`. No trae el país (salvo el sufijo de Boehringer) y su `lastmod` es una fecha fija, no la de publicación.
+- `/search/?q=&startrow=N`: páginas HTML de 25 filas (100 en Novo Nordisk) con título, ubicación y fecha. **Trampa 1:** si el filtro de país (`optionsFacetsDD_country`) no existe o el país no tiene vacantes, devuelve en silencio las 10 más recientes; por eso el lector no lo usa. **Trampa 2:** la búsqueda muestra solo las vacantes del idioma activo (`locale`). En 4 portales eso es todo (el total de la búsqueda es igual al sitemap); en Boehringer no (640 de 875).
+- Ficha `/job/<slug>/<número>/`: sin JSON-LD. Trae microdatos schema.org (`itemprop="title"`, `description`, `datePosted`, y una dirección) y campos `data-careersite-propertyid`. Cada portal llena la ubicación distinto: Grifols `streetAddress` "Sant Cugat del Valles, ES"; Novo Nordisk `jobGeoLocation` "Mexico City, Mexico City, MX"; Chiesi "São Paulo, BR"; Boehringer `addressLocality` "Ciudad de Mexico" y el país truncado en `addressRegion` ("Méxi", "Bras", "Spai"), con basura en `addressCountry` ("Ca", "Di"); Grünenthal solo la ciudad ("Santiago") y el país en `customfield1` ("Chile").
+- Dos plantillas de búsqueda: tabla (`tr.data-row`, contador "Results 1 – 25 of 895") en Grifols, Grünenthal, Novo Nordisk y Chiesi; mosaico (`job-tile`, `jobRecordsFound`) en Boehringer y Servier. El lector solo lee la tabla; Boehringer va por sitemap.
+
+**Cómo lee el lector:**
+- `listado: 'busqueda'`: recorre `/search/` sin filtro, ordenado por fecha, avanzando `startrow` por el número de filas de cada página, hasta ver tantas vacantes distintas como el total del contador. Se queda solo con las filas cuya ubicación es de los 7 países y pide su ficha. Lectura completa = vio el total; si una página viene vacía o solo repite vacantes, corta y queda `parcial` (no cierra nada). Tope: 80 páginas.
+- `listado: 'sitemap'` (Boehringer): una petición. Entran las URL que nombran un país objetivo: ciudad reconocida por `paisesEnTexto` o última palabra que sea el inicio de un nombre de país de 4 letras o más ("Méxi", "Bras", "Espa", "Perú"). La ficha confirma el país; si no es de los 7, el worker la descarta y no la vuelve a pedir. Sitemap sin vacantes, o índice de sitemaps con hijos de otro origen, es error. El 3 dic, de 875 URL solo una tenía un sufijo no reconocible ("…-U_S_", Puerto Rico).
+- País de la sede, en orden: campo `country`; campos propios de la fuente (`camposPais`); ubicación (último segmento de dos mayúsculas = código ISO, así "Recife, PE, BR" es Brasil y "Denver, CO, US" no es Colombia; si no hay código, un nombre de país); país truncado de `addressRegion`. `addressCountry` de dos letras no se usa. Los países de la vacante suman además lo que reconozca `paisesEnTexto` en la ubicación. Mismas reglas de 7 países y sede que las demás plataformas (`es_principal` = sede en los 7).
+- Id: `fuente:número`, el número de la URL de la publicación. Es estable mientras la vacante siga publicada. No es el número de requisición del ATS: si una empresa publica la misma requisición en dos idiomas (Boehringer), son dos ids; `agruparSimilares` solo las une si título y descripción coinciden.
+- Título, descripción (texto del campo `description`, sin `<script>` ni `<style>`), fecha (`datePosted`; si falta, la del listado) y URL original (la ficha). En el listado por sitemap el título va vacío: el de la ficha manda, así el worker no lo toma por un cambio de título cada día.
+- **Ritmo:** una petición a la vez por fuente, pausa de 1 s antes de cada una (listado y fichas), tiempo máximo de 25 s por petición. Un reintento solo ante 5xx o falla de red (3 s después). **Un 429 no se reintenta:** la fuente falla (si fue en el listado) o, si fue en una ficha, las fichas siguientes de ese portal fallan sin salir a la red y el worker corta la fuente a las 5 fallas seguidas. Nada de esto se comparte con Workday ni con otra fuente: el bloqueo es por origen y una fuente que falla no toca a las demás (cada una corre en su propio `try`). En el cron, como Phenom, máximo 120 fichas nuevas por fuente.
+
+**Prueba local del 3 dic 2026** (11:14 a 11:18, hora del centro; funciones reales del worker: `robotsPermite`, `listar`, `detalle`, clasificación y duplicados; sin D1). Todas las fichas respondieron 200 y tienen país objetivo; las URL originales son las fichas leídas, así que abren.
+
+| Fuente | Listado | Listadas | MX | BR | AR | CO | CL | PE | ES | 2 dic (7p) | Peticiones (robots + listado / fichas) | Tiempo (listado / total) | Grupos de duplicados |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| Grifols | búsqueda, 36 páginas | 107 | 0 | 3 | 0 | 0 | 0 | 0 | 104 | 110 (BR 2, ES 108) | 37 / 107 | 55 s / 213 s | 86 (plazas repetidas de operario) |
+| Boehringer Ingelheim | sitemap | 100 | 33 | 25 | 11 | 5 | 1 | 2 | 23 | 88 (27, 18, 12, 5, 1, 2, 23) | 2 / 100 | 3 s / 147 s | 100 |
+| Grünenthal | búsqueda, 3 páginas | 10 | 1 | 1 | 0 | 0 | 8 | 0 | 0 | 9 (MX 1, CL 8) | 4 / 10 | 6 s / 21 s | 10 |
+| Novo Nordisk | búsqueda, 5 páginas | 7 | 3 | 2 | 0 | 0 | 0 | 1 | 1 | 8 (CO 1 más) | 6 / 7 | 9 s / 20 s | 7 |
+| Chiesi | búsqueda, 6 páginas | 8 | 0 | 4 | 0 | 0 | 0 | 0 | 4 | 8 | 7 / 8 | 8 s / 18 s | 8 |
+| **Total** | | **232** | 37 | 35 | 11 | 5 | 9 | 3 | 132 | 223 sin Servier | 56 / 232 | | |
+
+- Diferencias con el 2 dic: Boehringer sube de 88 a 100 porque el conteo del 2 dic dependía de reconocer la ciudad en la URL; el sufijo de país la reconoce mejor. Novo Nordisk ya no tiene la de Colombia. Grünenthal suma una de Brasil ("Others, Brasil").
+- Las 232 tienen sede en los 7 países (ninguna es solo ubicación adicional). Todas traen fecha; una trae menos de 200 caracteres de descripción.
+- CPU local (Node, incluido el análisis del HTML): 1.7 s Grifols, 1.1 s Boehringer, menos de 0.4 s las demás, por corrida completa con primera carga.
+
+**Clasificación** (r9, sin cambios). De 232: operaciones 68, otro 58 (25 %), TI 20, calidad 18, ventas 16, corporativo 14, laboratorio 9, MSL 9. Nivel sin especificar 130. Muestra de 10 (2 por fuente):
+
+| Fuente | Título | Rol | Nivel | ¿Bien? |
+|---|---|---|---|---|
+| Grifols | AUXILIAR Control Físico-Químico | otro | entrada | Rol mal: es laboratorio de control de calidad |
+| Grifols | Operario/a Fraccionamiento | operaciones | sin especificar | Bien |
+| Boehringer | Animal Health Asesor(a) de Negocios Ventas - Veracruz | ventas | sin especificar | Bien (salud animal: no es farma humana, no hay tipo para eso) |
+| Boehringer | Analista Sistemas de Automação Senior | otro | senior | Rol mal: automatización industrial (operaciones o ingeniería) |
+| Grünenthal | Director Quality Transformation & Site Excellence | calidad | gerencia | Bien |
+| Grünenthal | QC Excellence Manager | calidad | gerencia | Bien |
+| Novo Nordisk | Analista de Procurement (Contratos) - Afirmativa … - 2 anos | operaciones | entrada | Rol bien; nivel dudoso: "2 anos" es la duración del programa, no la experiencia |
+| Novo Nordisk | Especialista Legal & Compliance | corporativo | sin especificar | Bien |
+| Chiesi | Técnico de Segurança do Trabalho Pleno | otro | sin especificar | Rol mal (seguridad industrial, operaciones); nivel: "Pleno" es intermedio en Brasil y no se reconoce |
+| Chiesi | Medical Sales Representative Segovia/Avila - Temporal | ventas | sin especificar | Bien |
+
+Fuera de la muestra: "Ingeniero/a de Procesos (Temporal)" de Boehringer sale en `datos_ti` (debería ser operaciones) y "MSL … I Recife" sale `entrada` por el "I" del nivel de la escalera.
+
+**Notas para una r10** (no se cambiaron reglas):
+- `otro` → laboratorio o calidad: "Auxiliar de control (físico-químico, analítico, en proceso)", "Lab Assistant", "Complaints Specialist".
+- `otro` → operaciones: "Material Planning", "Integrated Business Planning", "Comércio Exterior", "Automation Specialist / Sistemas de Automação", "Segurança do Trabalho" (EHS), "Water Utilities", "Spare Parts … Supervisor", "CAPEX".
+- `otro` → corporativo: "HRBP", "Trainee HRBP", "Real Estate Manager", "Organizational Development".
+- `datos_ti` no debe tomar "Ingeniero/a de Procesos".
+- Nivel: reconocer "Pleno" (intermedio, BR); no leer "N anos/años" del título como experiencia cuando es duración de contrato; "MSL I" no es de entrada.
+- Tipo de empresa: Boehringer publica Salud Animal ("Animal Health", "Livestock"); hoy queda `farma`. Si se quiere separar, un `tipoPorTexto` sobre el título.
+- "Estágio em Farmácia" queda en `otro`.
+
+**Costo de la corrida diaria con las 5 fuentes** (plan Workers Paid; límites en `/Users/oscar/proyectos/_herramientas/cloudflare-plan-y-limites.md`):
+- Peticiones: 5 `robots.txt` + 51 de listado (Grifols 36, Novo Nordisk 5, Chiesi 6, Grünenthal 3, Boehringer 1) + las fichas nuevas de los 7 países. Con unas 230 activas, se esperan menos de 15 fichas nuevas al día (no medido: depende de la rotación). Unas 70 peticiones al día, contra 10,000 subrequests por invocación. Sumado a las ~240 de hoy (o ~320 con el lote Workday): unas 310 a 390.
+- Tiempo: listado medido 55 + 3 + 6 + 9 + 8 = unos 81 s; cada ficha unos 1.5 a 2 s. Un día normal: menos de 2 min. Entra en el corte de 12 min del cron (las fuentes van al final de `FUENTES`; si no queda tiempo, se saltan ese día sin cerrar nada). Ojo: el corte de 12 min se revisa antes de empezar cada listado; un listado de Grifols que empiece al minuto 11:59 termina hacia el 13, dentro de los 15 del cron.
+- Primera carga: 232 fichas, unos 7 min en total si se hace a mano fuente por fuente (Grifols unos 4 min, Boehringer unos 2.5). En el cron cabría solo en parte (120 por fuente), por eso se hace a mano con `/run?fuente=`.
+- CPU: menos de 2 s por fuente en local con la primera carga; un día normal, menos de 1 s en total. Muy por debajo del tope de 300,000 ms y de los 30 millones de ms incluidos al mes.
+- D1: la primera carga escribe unas 2,500 filas (vacante, ciclo, descriptores y etiquetas); después, decenas al día. El plan incluye 50 millones al mes.
+
+**Cómo agregar una empresa nueva de SuccessFactors:**
+1. Confirma que es Career Site Builder: la ficha es `/job/<slug>/<número>/` y existe `/sitemap.xml` con esas URL. (La versión antigua, `career*.successfactors.eu`, no sirve con este lector.)
+2. Lee `https://<host>/robots.txt` y prueba las rutas de `rutasDe` (`/search/?q=…&startrow=0` o `/sitemap.xml`, y `/job/x/1/`). Lee los términos de uso que enlaza el portal: si prohíben robots o medios automatizados, no entra (caso Servier).
+3. Elige el listado: compara el total de `/search/?q=` (contador "Results … of N" o `jobRecordsFound`) con el número de URL `/job/` del sitemap. Si coinciden y la búsqueda es de tabla (`tr.data-row`), `listado: 'busqueda'`. Si la búsqueda tiene menos (filtra por idioma) o es de mosaico, `listado: 'sitemap'`, pero solo si las URL nombran el país (sufijo truncado o ciudades reconocibles); si no, no hay forma ligera de leerla.
+4. Abre 3 fichas de los 7 países y busca dónde viene el país (`streetAddress`, `jobGeoLocation`, campo `country`, `addressRegion`). Si solo viene en un campo propio, agrégalo en `camposPais` (Grünenthal: `customfield1`).
+5. Agrega la línea en `FUENTES` con `plataforma: 'successfactors'`, `base` sin diagonal final, `listado`, `tipo` y `alta` = fecha del despliegue.
+6. Prueba sin D1: en local con `node scripts/test-vacantes-successfactors.mjs` y, ya desplegado, `/run?key=<RUN_KEY>&fuente=<id>&modo=probar`. Primera carga a mano: `/run?key=<RUN_KEY>&fuente=<id>`.
 
 
 ## Reglas
@@ -254,6 +337,6 @@ Pruebas: `node scripts/test-vacantes-clasificar.mjs` (casos reales y adversarios
 
 ## Pendiente para el 27 nov
 
-- Sumar fuentes que no usan Workday: Parexel, Syneos, PPD (Thermo Fisher), Takeda, AbbVie, Novo Nordisk, Lilly y laboratorios locales (Liomont, Sanfer, Silanes, Eurofarma, EMS, Aché, Bagó, Tecnoquímicas, Procaps, Grifols, Esteve, Ferrer, Rovi).
+- Sumar fuentes que no usan Workday: Parexel, Syneos, PPD (Thermo Fisher), Takeda, AbbVie, Novo Nordisk, Lilly y laboratorios locales (Liomont, Sanfer, Silanes, Eurofarma, EMS, Aché, Bagó, Tecnoquímicas, Procaps, Grifols, Esteve, Ferrer, Rovi). Estado al 3 dic 2026: ver "Fuentes evaluadas y excluidas" (Novo Nordisk y Grifols entraron por SuccessFactors; Thermo Fisher y Lilly ya estaban; Takeda, AbbVie y Syneos excluidas).
 - Revisar con datos reales la tasa de `otro` en la clasificación y ajustar reglas.
 - Enlazar `/vacantes` desde la página principal y la navegación global.

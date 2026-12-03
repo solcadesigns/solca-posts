@@ -8,16 +8,20 @@
  *   filtrada por país con qcountry, y ficha /job/<id> con JSON-LD JobPosting (schema.org).
  * - Jibe: /api/jobs?country=<país>&limit=100 con la descripción completa en el listado.
  * - Jobvite: lista HTML /<empresa>/jobs en una página y ficha /<empresa>/job/<id> con JSON-LD JobPosting.
+ * - SuccessFactors (Career Site Builder): /search/ paginada o /sitemap.xml, y ficha /job/<slug>/<id>/ con microdatos
+ *   schema.org (sin JSON-LD). Una petición a la vez, pausa de 1 s, y un 429 detiene la fuente sin reintentar.
  */
 import {
   PAISES_OBJETIVO,
   PAIS_EN,
+  PAIS_NOMBRE,
   paisesEnTexto,
   type Fuente,
   type FuenteWorkday,
   type FuentePhenom,
   type FuenteJibe,
   type FuenteJobvite,
+  type FuenteSuccessFactors,
   type PaisObjetivo,
 } from '../../src/lib/vacantes-fuentes';
 
@@ -188,6 +192,11 @@ export function rutasDe(f: Fuente): { origen: string; rutas: string[] } {
   if (f.plataforma === 'jobvite') {
     const u = new URL(f.base);
     return { origen: u.origin, rutas: [`${u.pathname}/jobs`, `${u.pathname}/job/x`] };
+  }
+  if (f.plataforma === 'successfactors') {
+    // Rutas exactas que pide el lector: la lista (búsqueda o sitemap) y una ficha.
+    const lista = f.listado === 'sitemap' ? '/sitemap.xml' : SF_RUTA_BUSQUEDA + '0';
+    return { origen: new URL(f.base).origin, rutas: [lista, '/job/x/1/'] };
   }
   if (f.plataforma === 'phenom') {
     const u = new URL(f.base);
@@ -601,6 +610,347 @@ async function detalleJobvite(f: FuenteJobvite, ref: unknown): Promise<Detalle |
   };
 }
 
+// ──────────────────────────────── SuccessFactors Career Site Builder (Grifols, Boehringer, Grünenthal, Novo Nordisk, Chiesi)
+
+/**
+ * Ritmo con los portales SuccessFactors: pausa antes de cada petición (listado y fichas; sus robots.txt no piden
+ * crawl-delay) y espera antes del único reintento ante 5xx o falla de red. Las pruebas offline lo ponen en 0.
+ */
+export const SF_RITMO = { pausaMs: 1000, reintentoMs: 3000 };
+/** Tope de páginas de búsqueda por fuente (Grifols: 36 de 25 filas el 3 dic 2026). Más allá, la lectura queda parcial. */
+const SF_MAX_PAGINAS = 80;
+/** Orden fijo por fecha: la paginación sin orden explícito puede cambiar entre páginas. */
+export const SF_RUTA_BUSQUEDA = '/search/?q=&sortColumn=referencedate&sortDirection=desc&startrow=';
+
+/**
+ * Orígenes que respondieron 429 en esta ejecución del worker. Tras el primero no se pide nada más a ese portal:
+ * las fichas que faltan fallan sin salir a la red y la fuente se corta (FALLAS_SEGUIDAS_MAX en index.ts).
+ * No se reintenta un 429 ni se cambia nada para pasarlo. Solo afecta a la fuente de ese origen.
+ */
+const sfLimitados = new Set<string>();
+
+/** Para las pruebas: olvida los 429 vistos. */
+export function sfReiniciarLimites(): void {
+  sfLimitados.clear();
+}
+
+/** HTML de un portal SuccessFactors: pausa previa, tiempo máximo, un reintento solo ante 5xx o falla de red. 429 = alto. */
+async function getTextoSF(url: string): Promise<string> {
+  const origen = new URL(url).origin;
+  if (sfLimitados.has(origen)) throw new Error(`HTTP 429 previo en ${origen}: no se piden más páginas hoy`);
+  for (let intento = 0; intento < 2; intento++) {
+    await espera(intento === 0 ? SF_RITMO.pausaMs : SF_RITMO.reintentoMs);
+    let r: Response;
+    try {
+      r = await fetch(url, { headers: { Accept: 'text/html,application/xml', 'User-Agent': UA }, signal: AbortSignal.timeout(25000) });
+    } catch (err) {
+      if (intento === 0) continue;
+      throw new Error(`sin respuesta ${url}: ${String(err).slice(0, 80)}`);
+    }
+    if (r.ok) return r.text();
+    if (r.status === 429) {
+      sfLimitados.add(origen);
+      throw new Error(`HTTP 429 ${url}`);
+    }
+    if (intento === 0 && r.status >= 500) continue;
+    throw new Error(`HTTP ${r.status} ${url}`);
+  }
+  throw new Error(`HTTP sin respuesta ${url}`);
+}
+
+const MESES: Record<string, string> = {
+  jan: '01', feb: '02', mar: '03', apr: '04', may: '05', jun: '06', jul: '07', aug: '08', sep: '09', oct: '10', nov: '11', dec: '12',
+};
+
+/** "Thu Dec 03 02:01:00 UTC 2026", "Dec 3, 2026" o "3 Dec 2026" → 2026-12-03. Otro formato → null. */
+export function fechaSF(t: string | null | undefined): string | null {
+  const s = (t ?? '').trim();
+  let m = s.match(/^\w{3} (\w{3}) (\d{1,2}) [\d:]+ \w+ (\d{4})$/);
+  if (m && MESES[m[1].toLowerCase()]) return `${m[3]}-${MESES[m[1].toLowerCase()]}-${m[2].padStart(2, '0')}`;
+  m = s.match(/^(\w{3}) (\d{1,2}), (\d{4})$/);
+  if (m && MESES[m[1].toLowerCase()]) return `${m[3]}-${MESES[m[1].toLowerCase()]}-${m[2].padStart(2, '0')}`;
+  m = s.match(/^(\d{1,2}) (\w{3}) (\d{4})$/);
+  if (m && MESES[m[2].toLowerCase()]) return `${m[3]}-${MESES[m[2].toLowerCase()]}-${m[1].padStart(2, '0')}`;
+  return null;
+}
+
+const sinAcentos = (t: string) => t.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
+
+/** Nombres de los 7 países en inglés, español y portugués, sin acentos (para prefijos truncados). */
+const NOMBRES_OBJETIVO: Array<[string, PaisObjetivo]> = [
+  ['mexico', 'mx'], ['brazil', 'br'], ['brasil', 'br'], ['argentina', 'ar'], ['colombia', 'co'], ['chile', 'cl'],
+  ['peru', 'pe'], ['spain', 'es'], ['espana', 'es'], ['espanha', 'es'],
+];
+
+/**
+ * País objetivo de un nombre truncado a 4 o más letras ("Méxi", "Bras", "Spai", "Espa", "Perú"). Boehringer pone así el
+ * país en addressRegion y al final de la URL. Debe ser una palabra sola: "Santiago" o "Bogotá" no son prefijos de país.
+ */
+export function paisPorPrefijo(t: string | null | undefined): PaisObjetivo | null {
+  const s = sinAcentos((t ?? '').trim());
+  if (s.length < 4 || !/^[a-z]+$/.test(s)) return null;
+  return NOMBRES_OBJETIVO.find(([n]) => n.startsWith(s))?.[1] ?? null;
+}
+
+/**
+ * País de la sede a partir de una ubicación de SuccessFactors. Formatos vistos el 3 dic 2026:
+ * "Sant Cugat del Valles, ES" (Grifols), "Mexico City, Mexico City, MX" (Novo Nordisk), "Ciudad de Mexico, MX, 11000"
+ * (Servier), "São Paulo, BR" (Chiesi), "Santiago, Chile" (Grünenthal).
+ * Regla: el último segmento de exactamente dos mayúsculas es el código ISO del país (los estados van antes:
+ * "Recife, PE, BR" es Brasil, no Perú). Sin código, un segmento que sea un nombre de país conocido.
+ * Riesgo aceptado: "Recife, PE" sin país al final se leería como Perú; no se vio en estos portales.
+ */
+export function isoUbicacionSF(ubicacion: string | null | undefined): string | null {
+  const segs = (ubicacion ?? '').split(',').map((x) => x.trim()).filter(Boolean);
+  if (segs.length >= 2) {
+    for (let i = segs.length - 1; i >= 1; i--) if (/^[A-Z]{2}$/.test(segs[i])) return segs[i].toLowerCase();
+  }
+  for (let i = segs.length - 1; i >= 0; i--) {
+    const iso = isoDe(segs[i]);
+    if (iso) return iso;
+  }
+  return null;
+}
+
+/** Países objetivo de una ubicación: la sede (código o nombre) y las pistas de paisesEnTexto. */
+export function paisesUbicacionSF(ubicacion: string | null | undefined): PaisObjetivo[] {
+  const iso = isoUbicacionSF(ubicacion);
+  return [...new Set<PaisObjetivo>([
+    ...(iso && (PAISES_OBJETIVO as readonly string[]).includes(iso) ? [iso as PaisObjetivo] : []),
+    ...paisesEnTexto(ubicacion),
+  ])];
+}
+
+interface JobSF {
+  ruta: string;          // /job/<slug>/<id>/
+  titulo: string;        // vacío en el listado por sitemap (el título sale de la ficha)
+  ubicacion: string;     // vacía en el listado por sitemap
+  fecha: string | null;
+}
+
+/** Ruta /job/<slug>/<id>/ y su número. El número es el id de la publicación en el portal: es estable mientras siga publicada. */
+function rutaJobSF(href: string): { ruta: string; num: string } | null {
+  let ruta = decodificarEntidades(href.trim());
+  if (/^https?:/i.test(ruta)) ruta = new URL(ruta).pathname;
+  const m = ruta.match(/^\/job\/[^?#]*?\/(\d{5,})\/?$/);
+  return m ? { ruta: ruta.endsWith('/') ? ruta : ruta + '/', num: m[1] } : null;
+}
+
+/** Total de resultados de la tabla de búsqueda: el último número en negritas de "Results 1 – 25 of 895". */
+function totalBusquedaSF(html: string): number | null {
+  const m = html.match(/class="paginationLabel"[^>]*>([\s\S]*?)<\/span>/);
+  if (!m) return null;
+  const nums = [...m[1].matchAll(/<b>\s*([\d.,\s]+?)\s*<\/b>/g)].map((x) => Number(x[1].replace(/[.,\s]/g, '')));
+  const n = nums.at(-1);
+  return n !== undefined && Number.isFinite(n) ? n : null;
+}
+
+/** Filas de la tabla de búsqueda (plantilla "data-row"). */
+export function filasBusquedaSF(html: string): Array<{ num: string; ruta: string; titulo: string; ubicacion: string; fecha: string | null }> {
+  const out: Array<{ num: string; ruta: string; titulo: string; ubicacion: string; fecha: string | null }> = [];
+  for (const fila of html.split(/<tr class="data-row/).slice(1)) {
+    const cuerpo = fila.split(/<\/tr>/)[0];
+    const a = cuerpo.match(/<a[^>]*class="jobTitle-link"[^>]*href="([^"]+)"[^>]*>([\s\S]*?)<\/a>/) ?? cuerpo.match(/<a[^>]*href="([^"]+)"[^>]*class="jobTitle-link"[^>]*>([\s\S]*?)<\/a>/);
+    if (!a) continue;
+    const r = rutaJobSF(a[1]);
+    if (!r) continue;
+    const loc = cuerpo.match(/<span class="jobLocation">([\s\S]*?)<\/span>/);
+    const fecha = cuerpo.match(/<span class="jobDate[^"]*">([\s\S]*?)<\/span>/);
+    out.push({
+      num: r.num,
+      ruta: r.ruta,
+      titulo: decodificarEntidades(textoPlano(a[2])).replace(/\s+/g, ' ').trim(),
+      ubicacion: decodificarEntidades(textoPlano(loc?.[1] ?? '')).replace(/\s+/g, ' ').trim(),
+      fecha: fechaSF(textoPlano(fecha?.[1] ?? '').replace(/\s+/g, ' ')),
+    });
+  }
+  return out;
+}
+
+/**
+ * Listado por /search/ sin filtro, todas las páginas. No se usa el filtro de país (optionsFacetsDD_country): cuando el
+ * país no tiene vacantes o el filtro no existe, el portal devuelve en silencio las 10 vacantes más recientes.
+ * Completo si se vieron tantas vacantes distintas como el total que anuncia la página.
+ */
+async function listarBusquedaSF(f: FuenteSuccessFactors): Promise<Listado> {
+  const vistos = new Set<string>();
+  const items = new Map<string, ItemListado>();
+  let total: number | null = null;
+  let startrow = 0;
+  for (let pagina = 0; pagina < SF_MAX_PAGINAS; pagina++) {
+    const html = await getTextoSF(`${f.base}${SF_RUTA_BUSQUEDA}${startrow}`);
+    if (pagina === 0) {
+      total = totalBusquedaSF(html);
+      // Sin el contador de resultados la página no es la plantilla de tabla conocida: error, no se cierra nada.
+      if (total === null) throw new Error('búsqueda sin contador de resultados (plantilla desconocida)');
+      if (total === 0) break;
+    }
+    const filas = filasBusquedaSF(html);
+    if (!filas.length) {
+      if (pagina === 0) throw new Error('búsqueda sin filas de vacantes (plantilla desconocida)');
+      break;
+    }
+    let nuevas = 0;
+    for (const x of filas) {
+      if (vistos.has(x.num)) continue;
+      vistos.add(x.num);
+      nuevas++;
+      if (!x.titulo || RX_PRUEBA.test(x.titulo)) continue;
+      if (!paisesUbicacionSF(x.ubicacion).length) continue;
+      items.set(`${f.id}:${x.num}`, {
+        id: `${f.id}:${x.num}`, titulo: x.titulo, llave: 'req',
+        ref: { ruta: x.ruta, titulo: x.titulo, ubicacion: x.ubicacion, fecha: x.fecha } satisfies JobSF,
+      });
+    }
+    startrow += filas.length;
+    // Fin: se vio el total, o la página solo repite vacantes ya vistas (más allá del final el portal repite resultados).
+    if (vistos.size >= (total ?? 0) || nuevas === 0) break;
+  }
+  return { items: [...items.values()], completo: vistos.size >= (total ?? 0) };
+}
+
+/** ¿La URL de una vacante del sitemap nombra un país objetivo? Ciudad del slug ("Ciudad-de-Mexico") o país truncado al final ("-Méxi"). */
+export function paisesSlugSF(ruta: string): PaisObjetivo[] {
+  let slug = ruta.replace(/^\/job\//, '').replace(/\/\d+\/?$/, '');
+  try {
+    slug = decodeURIComponent(slug);
+  } catch {
+    /* slug con % suelto: se usa tal cual */
+  }
+  const palabras = slug.split('-').filter(Boolean);
+  const porPrefijo = paisPorPrefijo(palabras.at(-1));
+  return [...new Set<PaisObjetivo>([...(porPrefijo ? [porPrefijo] : []), ...paisesEnTexto(palabras.join(' '))])];
+}
+
+/**
+ * Listado por /sitemap.xml (Boehringer): una petición trae todas las vacantes de todos los idiomas. Solo entran las que
+ * nombran un país objetivo en la URL; la ficha lo confirma. Si es un índice de sitemaps, se leen sus hijos del mismo origen.
+ */
+async function listarSitemapSF(f: FuenteSuccessFactors): Promise<Listado> {
+  const origen = new URL(f.base).origin;
+  let xml = await getTextoSF(`${f.base}/sitemap.xml`);
+  if (/<sitemapindex/i.test(xml)) {
+    const hijos = [...xml.matchAll(/<loc>\s*([^<\s]+)\s*<\/loc>/g)].map((m) => decodificarEntidades(m[1]));
+    // Solo hijos del mismo portal (robots.txt revisado) y un número razonable; si no, el formato cambió: error.
+    if (!hijos.length || hijos.length > 20 || hijos.some((u) => !u.startsWith(origen + '/'))) throw new Error(`índice de sitemaps no reconocido (${hijos.length} hijos)`);
+    const partes: string[] = [];
+    for (const u of hijos) partes.push(await getTextoSF(u));
+    xml = partes.join('\n');
+  }
+  const items = new Map<string, ItemListado>();
+  let vacantes = 0;
+  for (const m of xml.matchAll(/<loc>\s*([^<\s]+)\s*<\/loc>/g)) {
+    const r = rutaJobSF(m[1]);
+    if (!r) continue;
+    vacantes++;
+    if (!paisesSlugSF(r.ruta).length || RX_PRUEBA.test(r.ruta.replace(/-/g, ' '))) continue;
+    // Sin título en el listado: el título de la ficha manda (un título armado con el slug parecería un cambio cada día).
+    items.set(`${f.id}:${r.num}`, { id: `${f.id}:${r.num}`, titulo: '', llave: 'req', ref: { ruta: r.ruta, titulo: '', ubicacion: '', fecha: null } satisfies JobSF });
+  }
+  // Un sitemap sin vacantes es un cambio de formato o una página de error: no se cierra nada.
+  if (!vacantes) throw new Error('sitemap.xml sin vacantes');
+  return { items: [...items.values()], completo: true };
+}
+
+function listarSF(f: FuenteSuccessFactors): Promise<Listado> {
+  return f.listado === 'sitemap' ? listarSitemapSF(f) : listarBusquedaSF(f);
+}
+
+/** Contenido de la etiqueta que abre en `i` (balanceando etiquetas del mismo nombre). */
+function contenidoEtiqueta(html: string, i: number): string | null {
+  const tag = html.slice(i).match(/^<([a-z0-9]+)/i)?.[1]?.toLowerCase();
+  if (!tag) return null;
+  const inicio = html.indexOf('>', i) + 1;
+  if (inicio <= 0) return null;
+  const rx = new RegExp(`<(/?)${tag}\\b[^>]*>`, 'gi');
+  rx.lastIndex = inicio;
+  let prof = 1;
+  for (let m = rx.exec(html); m; m = rx.exec(html)) {
+    if (m[0].endsWith('/>')) continue;
+    prof += m[1] ? -1 : 1;
+    if (prof === 0) return html.slice(inicio, m.index);
+  }
+  return null;
+}
+
+/** Texto de los campos data-careersite-propertyid="<campo>" de la ficha (puede haber varios: escritorio y móvil). */
+function campoSF(html: string, campo: string): string | null {
+  for (const m of html.matchAll(new RegExp(`<[a-z]+[^>]*data-careersite-propertyid="${campo}"[^>]*>`, 'gi'))) {
+    const c = contenidoEtiqueta(html, m.index!);
+    // Algunos portales meten un <script> que rellena el campo, o un <style> (Novo Nordisk en "location"): no son el valor.
+    const t = c ? decodificarEntidades(textoPlano(c.replace(/<script[\s\S]*?<\/script>|<style[\s\S]*?<\/style>/gi, ''))).replace(/\s+/g, ' ').trim() : '';
+    if (t) return t;
+  }
+  return null;
+}
+
+function metaSF(html: string, prop: string): string | null {
+  const m = html.match(new RegExp(`<meta[^>]*itemprop="${prop}"[^>]*content="([^"]*)"`, 'i')) ?? html.match(new RegExp(`<meta[^>]*content="([^"]*)"[^>]*itemprop="${prop}"`, 'i'));
+  return m ? decodificarEntidades(m[1]).trim() || null : null;
+}
+
+/**
+ * País de la sede en la ficha, en este orden: campo "country"; campos propios de la fuente (camposPais); ubicación
+ * (streetAddress, campo "location", jobGeoLocation, la ubicación del listado); addressRegion truncado (Boehringer:
+ * "Méxi"); nombre completo en addressCountry. addressCountry de dos letras no se usa: Boehringer pone ahí
+ * basura ("Ca", "Di") y "CA" sería Canadá.
+ */
+export function paisFichaSF(html: string, f: FuenteSuccessFactors, ubicacionListado = ''): { principalIso: string | null; paises: PaisObjetivo[]; ubicacion: string } {
+  const pais = campoSF(html, 'country');
+  const propios = (f.camposPais ?? []).map((c) => campoSF(html, c)).filter((x): x is string => Boolean(x));
+  const geo = html.match(/<span class="jobGeoLocation">([\s\S]*?)<\/span>/)?.[1];
+  const ubicaciones = [
+    metaSF(html, 'streetAddress'),
+    campoSF(html, 'location'),
+    geo ? textoPlano(geo).replace(/\s+/g, ' ').trim() : null,
+    ubicacionListado,
+  ].filter((x): x is string => Boolean(x));
+  const localidad = metaSF(html, 'addressLocality');
+  const region = metaSF(html, 'addressRegion');
+  const paisMeta = metaSF(html, 'addressCountry');
+  const ciudad = campoSF(html, 'city');
+  let principalIso: string | null = null;
+  if (pais) principalIso = /^[A-Z]{2}$/.test(pais) ? pais.toLowerCase() : isoDe(pais) ?? paisesEnTexto(pais)[0] ?? null;
+  for (const p of propios) principalIso ??= isoDe(p) ?? paisesEnTexto(p)[0] ?? null;
+  for (const u of ubicaciones) principalIso ??= isoUbicacionSF(u);
+  principalIso ??= paisPorPrefijo(region) ?? isoDe(region);
+  if (paisMeta && paisMeta.length > 2) principalIso ??= isoDe(paisMeta);
+  const textos = [...ubicaciones, ...propios, pais, localidad, ciudad].filter((x): x is string => Boolean(x));
+  const paises = [...new Set<PaisObjetivo>([
+    ...(principalIso && (PAISES_OBJETIVO as readonly string[]).includes(principalIso) ? [principalIso as PaisObjetivo] : []),
+    ...textos.flatMap((t) => paisesEnTexto(t)),
+  ])];
+  // Sin ubicación completa (Boehringer, Grünenthal): ciudad y país; el país truncado ("Méxi") se muestra con su nombre.
+  const nombrePais = principalIso && (PAISES_OBJETIVO as readonly string[]).includes(principalIso) ? PAIS_NOMBRE[principalIso as PaisObjetivo] : region;
+  const ubicacion = ubicaciones[0] ?? [ciudad ?? localidad, pais ?? propios[0] ?? nombrePais].filter(Boolean).join(', ');
+  return { principalIso, paises, ubicacion };
+}
+
+async function detalleSF(f: FuenteSuccessFactors, ref: unknown): Promise<Detalle | null> {
+  const j = ref as JobSF;
+  const url = `${new URL(f.base).origin}${j.ruta}`;
+  const html = await getTextoSF(url);
+  // Una ficha sin título ni descripción no es una vacante (página de error o vacante retirada que redirige).
+  const titulo = campoSF(html, 'title') ?? j.titulo;
+  const descHtml = (() => {
+    const m = html.match(/<[a-z]+[^>]*data-careersite-propertyid="description"[^>]*>/i);
+    return m ? contenidoEtiqueta(html, m.index!) : null;
+  })();
+  if (!titulo && !descHtml) throw new Error(`ficha sin datos ${url}`);
+  const { principalIso, paises, ubicacion } = paisFichaSF(html, f, j.ubicacion);
+  return {
+    titulo,
+    url,
+    principalIso,
+    paises,
+    ubicacion: ubicacion.slice(0, 300),
+    nUbicaciones: 1,
+    modalidad: ubicacion || null,
+    fecha: fechaSF(metaSF(html, 'datePosted')) ?? j.fecha ?? fechaSF(campoSF(html, 'date')),
+    descripcion: descHtml ? decodificarEntidades(textoPlano(descHtml.replace(/<script[\s\S]*?<\/script>|<style[\s\S]*?<\/style>/gi, ''))) || null : null,
+  };
+}
+
 // ──────────────────────────────── despacho
 
 export function listar(f: Fuente): Promise<Listado> {
@@ -608,6 +958,7 @@ export function listar(f: Fuente): Promise<Listado> {
     case 'phenom': return listarPhenom(f);
     case 'jibe': return listarJibe(f);
     case 'jobvite': return listarJobvite(f);
+    case 'successfactors': return listarSF(f);
     default: return listarWorkday(f);
   }
 }
@@ -617,6 +968,7 @@ export function detalle(f: Fuente, ref: unknown): Promise<Detalle | null> {
     case 'phenom': return detallePhenom(f, ref);
     case 'jibe': return detalleJibe(f, ref);
     case 'jobvite': return detalleJobvite(f, ref);
+    case 'successfactors': return detalleSF(f, ref);
     default: return detalleWorkday(f, ref);
   }
 }

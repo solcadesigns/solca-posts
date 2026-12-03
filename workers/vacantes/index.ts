@@ -29,7 +29,7 @@ interface Env {
 }
 
 const MAX_NEW_DETAILS = 400; // detalles nuevos por fuente y corrida; el resto entra al día siguiente
-const MAX_NEW_DETAILS_PHENOM_CRON = 120; // Phenom va de una ficha en una (~2 s): en el cron se limita para caber en 15 min
+const MAX_NEW_DETAILS_PHENOM_CRON = 120; // Phenom y SuccessFactors van de una ficha en una (~2 s): en el cron se limita para caber en 15 min
 const CONCURRENCY = 5;
 const FALLAS_SEGUIDAS_MAX = 5; // tras 5 fichas fallidas seguidas se corta la fuente (portal caído o bloqueando)
 
@@ -222,7 +222,7 @@ async function leerFuente(env: Env, f: Fuente, ahora: string, opt: Opciones): Pr
 
     // 4. Las nuevas: leer el detalle, clasificar e insertar.
     const porLeer = [...vistos.entries()].filter(([id]) => !conocidas.has(id) && !descartadas.has(id));
-    const tope = opt.enCron && f.plataforma === 'phenom' ? MAX_NEW_DETAILS_PHENOM_CRON : MAX_NEW_DETAILS;
+    const tope = opt.enCron && (f.plataforma === 'phenom' || f.plataforma === 'successfactors') ? MAX_NEW_DETAILS_PHENOM_CRON : MAX_NEW_DETAILS;
     const nuevas = porLeer.slice(0, tope);
     if (nuevas.length < porLeer.length) res.estado = 'parcial';
     const ins = env.DB.prepare(
@@ -241,8 +241,9 @@ async function leerFuente(env: Env, f: Fuente, ahora: string, opt: Opciones): Pr
     const vaciar = async () => {
       if (pendientes.length >= 50) await env.DB.batch(pendientes.splice(0, pendientes.length));
     };
-    // Phenom limita la velocidad: una ficha a la vez con pausa. Workday tolera 5 en paralelo.
-    await enParalelo(nuevas, f.plataforma === 'phenom' || f.plataforma === 'jobvite' ? 1 : CONCURRENCY, async ([id, x]) => {
+    // Phenom limita la velocidad: una ficha a la vez con pausa (también Jobvite y SuccessFactors). Workday tolera 5 en paralelo.
+    const enSerie = f.plataforma === 'phenom' || f.plataforma === 'jobvite' || f.plataforma === 'successfactors';
+    await enParalelo(nuevas, enSerie ? 1 : CONCURRENCY, async ([id, x]) => {
       if (cortado || Date.now() > opt.limite) {
         cortado = true;
         return;

@@ -8,6 +8,8 @@
  * Thermo Fisher / PPD se lee por su portal Phenom: su sitio Workday prohíbe /ThermoFisherCareers/ en robots.txt.
  * Excluidas por robots.txt: Takeda (prohíbe /search-jobs/), ZS (careers-zs.icims.com) y Accenture (/careers/jobsearch).
  * Parexel: su Radancy (jobs.parexel.com) prohíbe /search-jobs/; su Workday lo permite y está en FUENTES_PENDIENTES (2 dic 2026).
+ * SuccessFactors (3 dic 2026): Grifols, Boehringer Ingelheim, Grünenthal (con Andrómaco), Novo Nordisk y Chiesi.
+ * Servier queda fuera: sus términos de uso prohíben usar un robot u otro medio automatizado para acceder al sitio.
  *
  * Para agregar una fuente Workday: copia una línea y cambia host, tenant y site
  * (están en la URL de su portal: https://<host>/<site>).
@@ -86,7 +88,29 @@ export interface FuenteJobvite {
   base: string;
 }
 
-export type Fuente = FuenteWorkday | FuentePhenom | FuenteJibe | FuenteJobvite;
+/**
+ * Portales SAP SuccessFactors Career Site Builder (3 dic 2026). `base` es el origen del portal, sin diagonal final
+ * (ej. https://jobsearch.grifols.com). Detalle en _docs/VACANTES_BUSCADOR.md, "Lector de SuccessFactors".
+ * - listado 'busqueda': páginas /search/ (tabla con título, ubicación y fecha) sin filtro; el país sale de la ubicación
+ *   de cada fila y solo se pide la ficha de las vacantes de los 7 países. Sirve cuando la búsqueda muestra todas las
+ *   vacantes del portal (el total de /search/ es igual al número de vacantes del sitemap.xml).
+ * - listado 'sitemap': /sitemap.xml (una petición con todas las vacantes, de todos los idiomas). Para portales cuya
+ *   búsqueda filtra por idioma (Boehringer). Se piden solo las fichas cuya URL nombra un país objetivo.
+ * `camposPais`: campos de la ficha (data-careersite-propertyid) que traen el país cuando la ubicación no lo dice
+ * (Grünenthal: customfield1 = "Chile").
+ */
+export interface FuenteSuccessFactors {
+  plataforma: 'successfactors';
+  id: string;
+  alta: string;
+  empresa: string;
+  tipo: TipoEmpresa;
+  base: string;
+  listado: 'busqueda' | 'sitemap';
+  camposPais?: string[];
+}
+
+export type Fuente = FuenteWorkday | FuentePhenom | FuenteJibe | FuenteJobvite | FuenteSuccessFactors;
 
 export const FUENTES: Fuente[] = [
   { id: 'iqvia', alta: '2026-10-22', empresa: 'IQVIA', tipo: 'cro', host: 'iqvia.wd1.myworkdayjobs.com', tenant: 'iqvia', site: 'IQVIA' },
@@ -126,6 +150,15 @@ export const FUENTES: Fuente[] = [
   // 2 dic 2026, lote 1: probadas en local con listado y fichas (ver _docs/VACANTES_BUSCADOR.md, "Lote 1").
   { plataforma: 'phenom', id: 'siemenshealthineers', alta: '2026-12-02', empresa: 'Siemens Healthineers', tipo: 'medtech', base: 'https://careers.siemens-healthineers.com/global/en' },
   { plataforma: 'phenom', id: 'organon', alta: '2026-12-02', empresa: 'Organon', tipo: 'farma', base: 'https://jobs.organon.com/us/en' },
+  // 3 dic 2026: SAP SuccessFactors (Career Site Builder), probadas en local (ver _docs/VACANTES_BUSCADOR.md, "Lector de SuccessFactors").
+  // Al final: una ficha a la vez con pausa de 1 s. Grifols es farma de hemoderivados (plasma).
+  { plataforma: 'successfactors', id: 'grifols', alta: '2026-12-03', empresa: 'Grifols', tipo: 'farma', base: 'https://jobsearch.grifols.com', listado: 'busqueda' },
+  // Su búsqueda muestra solo las vacantes del idioma activo (en_US: 640 de 875): se lee el sitemap.
+  { plataforma: 'successfactors', id: 'boehringer', alta: '2026-12-03', empresa: 'Boehringer Ingelheim', tipo: 'farma', base: 'https://jobs.boehringer-ingelheim.com', listado: 'sitemap' },
+  // Andrómaco (Chile) publica en este portal (evaluación del 2 dic); sus fichas no la nombran. La ficha solo trae la ciudad; el país va en customfield1.
+  { plataforma: 'successfactors', id: 'grunenthal', alta: '2026-12-03', empresa: 'Grünenthal', tipo: 'farma', base: 'https://careers.grunenthal.com', listado: 'busqueda', camposPais: ['customfield1'] },
+  { plataforma: 'successfactors', id: 'novonordisk', alta: '2026-12-03', empresa: 'Novo Nordisk', tipo: 'farma', base: 'https://careers.novonordisk.com', listado: 'busqueda' },
+  { plataforma: 'successfactors', id: 'chiesi', alta: '2026-12-03', empresa: 'Chiesi', tipo: 'farma', base: 'https://careers.chiesi.com', listado: 'busqueda' },
 ];
 
 /**
