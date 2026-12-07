@@ -1,7 +1,7 @@
 ---
 /**
  * /vacantes · buscador de vacantes pharma de LATAM y España (22 oct 2026).
- * Lee la tabla D1 `vacantes` que llena el worker solca-vacantes cada día.
+ * Lee la tabla D1 `vacantes` que llena el worker solca-vacantes.
  * Filtros por URL (funcionan sin JavaScript). Medición: /api/vacantes-evento.
  * Diseño: _docs/VACANTES_BUSCADOR.md.
  */
@@ -61,11 +61,10 @@ const db = env.SIMULATOR_METRICS_DB as D1Database | undefined;
 let vacantes: Vacante[] = [];
 let total = 0;
 let resumen = { activas: 0, empresas: 0, paises: 0 };
-let actualizado: string | null = null;
 let errorCarga = false;
 if (db) {
   try {
-    const [lista, cuenta, res, corrida] = await db.batch([
+    const [lista, cuenta, res] = await db.batch([
       db.prepare(
         `SELECT id, empresa, titulo, url, pais, paises, pais_principal_iso, tipo_publicacion, ubicacion, modalidad, rol, nivel, fecha_publicacion, primera_vez, tipo_empresa
          FROM vacantes WHERE ${whereSql}
@@ -74,12 +73,10 @@ if (db) {
       ).bind(...args, POR_PAGINA, (pagina - 1) * POR_PAGINA),
       db.prepare(`SELECT COUNT(*) AS n FROM vacantes WHERE ${whereSql}`).bind(...args),
       db.prepare('SELECT COUNT(*) AS activas, COUNT(DISTINCT fuente) AS empresas, COUNT(DISTINCT pais) AS paises FROM vacantes WHERE activa = 1'),
-      db.prepare("SELECT MAX(ts) AS ts FROM vacantes_corridas WHERE estado != 'error'"),
     ]);
     vacantes = (lista.results ?? []) as Vacante[];
     total = ((cuenta.results?.[0] as { n?: number })?.n) ?? 0;
     resumen = (res.results?.[0] as typeof resumen) ?? resumen;
-    actualizado = ((corrida.results?.[0] as { ts?: string })?.ts) ?? null;
   } catch (err) {
     console.error('vacantes query failed', err);
     errorCarga = true;
@@ -159,16 +156,13 @@ function qs(over: Record<string, string>): string {
 }
 const filtros = { q, pais: paisOk, rol: rolOk, nivel: nivelOk, empresa: empresaOk, dias: diasOk, tipo: tipoOk };
 const hayFiltros = Object.values(filtros).some(Boolean);
-const actualizadoTxt = actualizado
-  ? new Date(actualizado).toLocaleDateString('es-MX', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'America/Mexico_City' })
-  : null;
 import { navLinks, esActual } from '../lib/nav';
 ---
 
 <BaseLayout
   ogImage="/og/vacantes.png"
   title="Vacantes pharma en América Latina y España · Solca"
-  description="Vacantes de industria farmacéutica, CROs y medtech en México, Brasil, Argentina, Colombia, Chile, Perú y España, tomadas cada día de los portales oficiales de las empresas. Filtra por país, rol y nivel."
+  description="Vacantes de industria farmacéutica, CROs y medtech en México, Brasil, Argentina, Colombia, Chile, Perú y España, tomadas de los portales oficiales de las empresas. Filtra por país, rol y nivel."
 >
 
 <nav class="nav">
@@ -182,7 +176,7 @@ import { navLinks, esActual } from '../lib/nav';
 
 <section class="vac-hero">
   <div class="container">
-    <div class="eyebrow eyebrow-light"><span class="dot"></span><span>Actualizado cada día</span></div>
+    <div class="eyebrow eyebrow-light"><span class="dot"></span><span>Buscador de vacantes</span></div>
     <h1>Vacantes pharma en América Latina y España</h1>
     <p class="vac-lead">
       Tomadas directamente de los portales de empleo de {FUENTES.length} farmacéuticas, CROs, empresas de tecnología médica y consultoras de ciencias de la vida.
@@ -190,9 +184,9 @@ import { navLinks, esActual } from '../lib/nav';
     </p>
     <div class="vac-stats" data-nosnippet>
       <span><strong>{resumen.activas.toLocaleString('es-MX')}</strong> vacantes abiertas</span>
-      <span><strong>{resumen.empresas}</strong> empresas con vacantes hoy</span>
+      <span><strong>{resumen.empresas}</strong> empresas con vacantes</span>
       <span><strong>{resumen.paises}</strong> países</span>
-      {actualizadoTxt && <span>Actualizado el {actualizadoTxt}</span>}
+      <span>Se actualizan constantemente</span>
     </div>
   </div>
 </section>
@@ -310,8 +304,8 @@ import { navLinks, esActual } from '../lib/nav';
     <section class="vac-nota">
       <h2>Cómo funciona</h2>
       <ul>
-        <li>Cada mañana leemos los portales de empleo oficiales de {FUENTES.map((f) => f.empresa).join(', ')}.</li>
-        <li>Solo mostramos vacantes con al menos una ubicación en México, Brasil, Argentina, Colombia, Chile, Perú o España. Cuando una vacante deja de aparecer en el portal en dos lecturas completas seguidas, la quitamos.</li>
+        <li>Tomamos las vacantes de los portales de empleo oficiales de {FUENTES.map((f) => f.empresa).join(', ')}.</li>
+        <li>Solo mostramos vacantes con al menos una ubicación en México, Brasil, Argentina, Colombia, Chile, Perú o España. Cuando una vacante deja de aparecer en el portal, la quitamos.</li>
         <li>El rol y el nivel se asignan automáticamente a partir del título, así que pueden tener errores. Revisa siempre la oferta original.</li>
         <li>No somos intermediarios: la postulación se hace en el sitio de cada empresa.</li>
       </ul>

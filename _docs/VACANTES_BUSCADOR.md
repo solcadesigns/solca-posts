@@ -4,7 +4,7 @@ Arranque: 22 oct 2026. Lanzamiento parcial: vie 30 oct 2026 (newsletter de vacan
 
 ## Qué es
 
-Un buscador de vacantes de industria farmacéutica, CROs y medtech en México, Brasil, Argentina, Colombia, Chile, Perú y España. Se actualiza cada día desde los portales oficiales de empleo de cada empresa.
+Un buscador de vacantes de industria farmacéutica, CROs y medtech en México, Brasil, Argentina, Colombia, Chile, Perú y España. Se actualiza desde los portales oficiales de empleo de cada empresa: las fuentes Workday, los lunes; las demás, a diario (ver "Ritmo de lectura").
 
 Cada vacante enlaza a la oferta original. Según el rol, también lleva al Simulador de Entrevistas, con el módulo del rol ya elegido, y al analizador de CV.
 
@@ -18,7 +18,7 @@ Inspiración: https://bertamunoz02.github.io/busqueda_empleo/. Su repositorio no
 |---|---|
 | Fuentes (15 en la v1, todas Workday) | `src/lib/vacantes-fuentes.ts` |
 | Clasificación por rol y nivel (reglas sobre el título, sin IA) | `src/lib/vacantes-clasificar.ts` |
-| Lector diario (worker `solca-vacantes`, cron 11:00 UTC) | `workers/vacantes/index.ts`, `workers/vacantes/wrangler.jsonc` |
+| Lector (worker `solca-vacantes`, cron 11:00 UTC) | `workers/vacantes/index.ts`, `workers/vacantes/wrangler.jsonc` |
 | Tablas D1 `vacantes`, `vacantes_corridas`, `vacantes_eventos` | `migrations/0004_vacantes.sql` |
 | Página | `src/pages/vacantes.astro` |
 | Medición | `src/pages/api/vacantes-evento.ts`, `page_viewed` con `page='vacantes'`, sección `vacantes` de `/api/weekly-report` |
@@ -122,7 +122,7 @@ Aprobadas por Oscar: J&J, Abbott, BD, Worldwide Clinical Trials, Parexel, Siemen
 **Costo estimado de la corrida diaria** (plan Workers Paid; límites en `/Users/oscar/proyectos/_herramientas/cloudflare-plan-y-limites.md`):
 - Hoy (27 fuentes; corrida del 1 dic: 1,453 vacantes vistas, 39 nuevas): unas 180 peticiones de listado (robots, páginas de 20 en Workday y de 10 en Phenom, 7 consultas de Jibe) más las fichas nuevas, unas 220 al día. Estimado a partir de `vacantes_corridas`, no medido en el worker.
 - Lote 1 completo: unas 70 peticiones de listado más (Siemens 10 y Organon 9 medidas; las Workday estimadas, BD con 7 sitios) y unas 25 fichas nuevas al día; la primera carga, unas 530 fichas. Total diario estimado: unas 320, contra 10,000 subrequests por invocación. Solo con Siemens y Organon: unas 240.
-- Tiempo: los listados de Workday tardan menos de 1 s por página y las fichas van de 5 en 5; Siemens y Organon suman unos 16 s de listado y su primera carga unos 50 s. En un día normal entra en los 12 min del cron. El día que Workday vuelva habrá varios días de vacantes nuevas acumuladas (hasta 400 fichas por fuente): las fuentes del final (Phenom) pueden quedar sin tiempo y saltarse ese día sin cerrar nada. La primera carga de cada fuente, y esa recuperación, conviene hacerlas a mano (`/run?fuente=`), sin límite de reloj.
+- Tiempo: los listados de Workday tardan menos de 1 s por página y las fichas van de 5 en 5; Siemens y Organon suman unos 16 s de listado y su primera carga unos 50 s. En un día normal entra en los 12 min del cron. El día que Workday vuelva habrá varios días de vacantes nuevas acumuladas (hasta 400 fichas por fuente): las fuentes del final (Phenom) pueden quedar sin tiempo y saltarse ese día sin cerrar nada. La primera carga de cada fuente conviene hacerla a mano (`/run?fuente=`), sin límite de reloj. La recuperación de Workday la hace el cron del lunes 14 dic (ver "Ritmo de lectura").
 - CPU: menos de 1 s por fuente Phenom en local; la corrida completa queda muy por debajo del tope de 300,000 ms (`limits.cpu_ms`) y de los 30 millones de ms incluidos al mes.
 - D1: la primera carga del lote completo escribe unas 5,000 filas (vacante, ciclo, descriptores y etiquetas); el plan incluye 50 millones al mes.
 - No hace falta repartir la corrida en lotes. Si el lote Workday se activa y el cron pasa de 10 min, la salida es un segundo cron (por ejemplo 11:30 UTC) que lea la mitad de las fuentes.
@@ -230,7 +230,17 @@ Textos públicos: con las 5 nuevas, `FUENTES.length` = 34 empresas distintas (fa
 - **Workday sin vacantes en los 7 países (23 nov 2026):** Workday solo lista en la faceta de país los países con vacantes. Si la faceta de país existe (3 o más valores, al menos uno legible en inglés, como "United States") y ninguno es objetivo, el listado sale vacío y completo, y se cierran las vacantes que quedaban. Antes lanzaba "sin facetas de país objetivo" y dejaba abiertas vacantes ya cerradas (BMS, 19 al 23 nov: 2 vacantes de BR y CO). Si falta la faceta de país o viene en otro idioma o formato, sigue siendo error (así no se cierra todo por un cambio del portal).
 - **Agregar fuente Workday:** una línea en `vacantes-fuentes.ts`, con host, tenant y site tomados de la URL del portal. Si la empresa tiene un sitio por país, usa `sitiosExtra`.
 - **Probar una fuente sin escribir en D1:** `/run?key=<RUN_KEY>&fuente=<id>&modo=probar` (también sirve para las de `FUENTES_PENDIENTES`).
-- **Workday 429 (2 dic 2026):** ese día 22 de las 23 fuentes Workday fallaron con `HTTP 429` (desafío de Cloudflare). El lector no cierra nada cuando una fuente falla, así que sus vacantes siguen activas con `ultima_vez` del 1 dic. Si persiste, esas vacantes envejecen sin cerrarse: revisar `vacantes_corridas` a diario.
+- **Workday 429 (2 dic 2026):** ese día 22 de las 23 fuentes Workday fallaron con `HTTP 429` (desafío de Cloudflare). El lector no cierra nada cuando una fuente falla, así que sus vacantes siguen activas con `ultima_vez` del 1 dic. Al 7 dic, 16 seguían sin lectura buena desde el 1 dic y 6 eran intermitentes.
+
+### Ritmo de lectura (decisión de Oscar, 7 dic 2026)
+
+- **Workday (23 fuentes):** en pausa hasta el lunes 14 dic 2026; desde entonces, una lectura por semana, los lunes a las 5:00 CDMX. Sin reintento entre semana. No está comprobado que la frecuencia cause el 429; es una prueba.
+- **Las demás (11 fuentes):** a diario.
+- Reglas en `src/lib/vacantes-fuentes.ts` (`LECTURA_SEMANAL_DESDE`, `esSemanal`, `tocaLeer`, `topeCierre`). Prueba: `node scripts/test-vacantes-ritmo.mjs`.
+- La carga manual sin `&fuente` respeta el calendario. Con `&fuente=<id>` lee esa fuente aunque no le toque: no la uses con Workday durante la pausa.
+- Si la lectura del 14 dic falla, el hueco llega a 20 días y alguna fuente chica (Viatris, Regeneron) puede pasar el tope de 60 % y quedar `sospechosa` cada lunes: revisa su portal y usa `&aceptar=1`.
+- La pausa empieza al desplegar el worker `solca-vacantes`, no al subir el código.
+- En el sitio solo se dice que las vacantes se actualizan constantemente; no se explica el calendario.
 
 ## Descriptores para análisis de contenido (desde 22 oct 2026)
 
@@ -260,9 +270,9 @@ Son resultados de reglas: antes de publicar una cifra, valida una muestra a mano
 - **Qué es el dato.** Es un censo de lo que publican estas empresas en sus portales, no del mercado laboral completo. El contenido tiene que decirlo así.
 - **Panel fijo para tendencias.** Cada fuente tiene fecha de `alta` en `vacantes-fuentes.ts`. Al comparar periodos, usa solo las fuentes con alta anterior al primer periodo; sumar fuentes infla las cifras sin que el mercado cambie.
 - **Métricas por periodo (mes, trimestre, año), cortadas por país, rol, nivel, empresa y tipo de empresa:**
-  - vacantes abiertas al cierre del periodo (de `primera_vez` y `fecha_cierre`);
-  - nuevas y cerradas;
-  - días publicada (mediana, de `fecha_cierre` menos `primera_vez`);
+  - vacantes abiertas en el último corte semanal del periodo;
+  - nuevas y cerradas, por semana;
+  - tiempo publicada, como intervalo (las tres, con las reglas de "Análisis de largo plazo con dos ritmos de lectura");
   - porcentaje de puestos de entrada, de remotos, de los que piden inglés avanzado y de los que piden doctorado;
   - herramientas y áreas terapéuticas más pedidas;
   - cambio contra el periodo anterior y contra el mismo periodo del año previo.
@@ -296,7 +306,8 @@ Las correcciones están en las reglas r7/d3 y en la migración 0007.
 
 **Controles automáticos en el lector:**
 - Si una fuente cae a la mitad o menos de la mediana de sus últimas 7 corridas, la corrida queda `sospechosa` y no cierra nada.
-- Lo mismo si pretende cerrar más del 30 % de las activas de una fuente en un día.
+- Lo mismo si pretende cerrar más del 30 % de las activas de una fuente, o más del 60 % si pasaron más de 3 días desde su última lectura buena. Si el portal confirma la caída: `/run?key=<RUN_KEY>&fuente=<id>&aceptar=1`.
+- Una vacante se cierra si la lectura es completa, no aparece y lleva más de 30 horas sin verse: dos lecturas en las fuentes diarias, una en las semanales.
 - Las lecturas incompletas quedan `parcial`.
 - El reporte semanal muestra `vacantes.calidad` y las corridas sospechosas.
 
@@ -304,6 +315,32 @@ Las correcciones están en las reglas r7/d3 y en la migración 0007.
 - El rol se clasifica solo con el título. Por ejemplo, IQVIA tiene un "MSL" que en la descripción es delegado comercial.
 - La modalidad solo existe en 5 fuentes: **no publiques "% remotos"** salvo con las fuentes que la reportan.
 - BMS solo aporta 1 o 2 vacantes porque no tiene faceta de país; hay que configurarla.
+
+### Análisis de largo plazo con dos ritmos de lectura (desde el 7 dic 2026)
+
+La unidad común es la **semana**, para todas las fuentes, también las diarias y también hacia atrás. No compares días.
+
+1. **Corte semanal:** la foto del lunes en `vacantes_diario`. `vacantes_diario` repite la última cifra conocida de una fuente aunque ese día no se haya leído, así que cada fuente entra solo si tiene una corrida `ok` ese lunes:
+   ```sql
+   SELECT c.fecha, c.fuente, d.pais, d.rol, d.nivel, COALESCE(d.activas, 0) AS activas,
+          COALESCE(d.activas_principal, 0) AS activas_principal, d.reglas
+   FROM (SELECT DISTINCT substr(ts, 1, 10) AS fecha, fuente FROM vacantes_corridas
+         WHERE estado = 'ok' AND strftime('%w', substr(ts, 1, 10)) = '1') c
+   LEFT JOIN vacantes_diario d ON d.fecha = c.fecha AND d.fuente = c.fuente;
+   ```
+   Una fuente leída sin vacantes sale con 0; una fuente sin lectura no sale.
+2. **Panel fijo:** para comparar dos semanas, usa solo las fuentes con lectura buena en las dos. Di cuántas son.
+3. **Hueco del 2 al 13 dic 2026:** las fuentes Workday sin lectura buena no tienen dato en esas semanas. No se interpola ni se cuenta como estabilidad. Si el 14 dic falla, el hueco se alarga hasta su primera lectura buena.
+4. **Aperturas:** en todas las fuentes y en toda la historia, cuenta solo las vacantes que estuvieron visibles algún lunes, y asígnalas al primer lunes en que se vieron:
+   ```sql
+   SELECT date(substr(primera_vez, 1, 10), 'weekday 1') AS semana, fuente, COUNT(*) AS aperturas
+   FROM vacantes
+   WHERE cohorte_inicial = 0 AND date(substr(primera_vez, 1, 10), 'weekday 1') <= substr(ultima_vez, 1, 10)
+   GROUP BY 1, 2;
+   ```
+   Sin ese filtro, el cambio de ritmo parecería una caída: 113 de 1,139 altas de Workday anteriores al 24 nov (10 %) nunca estuvieron visibles un lunes. El primer corte tras el hueco junta varias semanas: exclúyelo o repártelo con `fecha_publicacion`.
+5. **Cierres:** el cierre real está entre `fecha_cierre` (último día vista) y `cerrada_en` (detección). En las semanales ese intervalo es de unos 7 días, y de 13 o más en el primer corte. Cuenta por semana de `cerrada_en`, siempre con `activa = 0` (al reabrir, `cerrada_en` no se borra), con el mismo filtro de "visible algún lunes", y excluye el primer corte tras el hueco.
+6. **Días publicada:** da el intervalo (mínimo con `fecha_cierre`, máximo con `cerrada_en`) o compara en semanas. No compares la duración de fuentes diarias y semanales en días.
 
 ### Protocolo antes de publicar una cifra
 

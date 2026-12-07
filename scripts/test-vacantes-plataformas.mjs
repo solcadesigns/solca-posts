@@ -34,6 +34,21 @@ const faceta = (ids) => [{ facetParameter: 'Location_Country', descriptor: 'Coun
 const job = (req, titulo) => ({ title: titulo, externalPath: `/job/x/${req}`, bulletFields: [req], locationsText: 'Mexico City' });
 
 // ── Workday con varios sitios
+// Paginación que repite una fila y omite otra: lectura incompleta (7 dic 2026).
+await prueba('fila repetida entre páginas deja el listado incompleto', async () => {
+  const original = globalThis.fetch;
+  const correr = async (segunda) => {
+    globalThis.fetch = async (_u, o) => {
+      const b = JSON.parse(o.body);
+      const todas = Array.from({ length: 20 }, (_, i) => job(`P${i}`, `Puesto ${i}`));
+      return json({ total: 21, facets: faceta([['mx1', 'Mexico'], ['us1', 'United States'], ['de1', 'Germany']]), jobPostings: b.offset === 0 ? todas.slice(0, b.limit) : [segunda] });
+    };
+    try { return await m.listar({ id: 'x', alta: '2026-12-07', empresa: 'X', tipo: 'farma', host: 'h', tenant: 't', site: 'S' }); } finally { globalThis.fetch = original; }
+  };
+  assert.equal((await correr(job('P19', 'Puesto 19'))).completo, false);
+  assert.equal((await correr(job('P20', 'Puesto 20'))).completo, true);
+});
+
 const fuenteBD = { id: 'bd', alta: '2026-12-02', empresa: 'BD', tipo: 'medtech', host: 'h', tenant: 't', site: 'MX', sitiosExtra: ['BR', 'PE'] };
 const sitios = {
   MX: { facets: faceta([['mx1', 'Mexico'], ['us1', 'United States'], ['de1', 'Germany']]), jobs: [job('R1', 'Sales Rep'), job('R2', 'Regional QA Manager LATAM')] },

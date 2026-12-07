@@ -85,7 +85,7 @@ Si no aplicas, no descartes la empresa: en diciembre de 2026, la misma CRO tení
 
 ## Cómo buscar vacantes para biólogos por rol y nivel
 
-El buscador de Solca reúne cada día lo que publica en sus portales oficiales un grupo de farmacéuticas, CRO y empresas de tecnología médica en México, Brasil, Argentina, Colombia, Chile, Perú y España. Úsalo así:
+El buscador de Solca reúne lo que publica en sus portales oficiales un grupo de farmacéuticas, CRO y empresas de tecnología médica en México, Brasil, Argentina, Colombia, Chile, Perú y España. Úsalo así:
 
 1. **Elige un rol** en la tabla de arriba: el más parecido a lo que hiciste en la carrera o la tesis.
 2. **Filtra tu país.**

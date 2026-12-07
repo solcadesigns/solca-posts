@@ -25,6 +25,7 @@ import type { APIRoute } from 'astro';
 import { DRIP_STEPS } from '../../lib/drip';
 import { CLASIFICACION_VERSION } from '../../lib/vacantes-clasificar';
 import { DESCRIPTORES_VERSION } from '../../lib/vacantes-descriptores';
+import { FUENTES, LECTURA_SEMANAL_DESDE, esSemanal } from '../../lib/vacantes-fuentes';
 import { SQL_REGLAS_PENDIENTES } from '../../lib/vacantes-candado';
 import { LeadAttribution, type AtribucionReport } from '../../lib/report-atribucion';
 import { contarSesionesPrueba, filtroSesionesReales } from '../../lib/simulator-test-sessions';
@@ -1198,6 +1199,13 @@ interface VacantesStats {
   clics_por_pais_7d: Record<string, number>;
   herramientas_7d: Record<string, number>;
   por_campaign_7d: Array<{ utm_campaign: string; vistas: number; clics: number }>;
+  // Fuentes Workday: pausa hasta `desde` y después lectura los lunes (7 dic 2026).
+  lectura_semanal: {
+    desde: string;
+    fuentes: number;
+    ultima_corrida_por_estado: Record<string, number>;
+    sin_lectura_buena_7d: Array<{ fuente: string; ultima_ok: string | null; ultimo_estado: string | null }>;
+  };
   // Calidad de datos (auditoría 22 oct 2026). Revisar antes de citar cualquier cifra.
   calidad: Record<string, number>;
 }
@@ -1209,7 +1217,6 @@ interface VacantesStats {
 const MEDICION_LANZAMIENTO_DESDE = '2026-10-29T06:00:00.000Z';
 
 async function buildVacantes(db: D1Database, sinceIso: string): Promise<VacantesStats> {
-  const sinceDay = sinceIso.slice(0, 10);
   // Eventos de uso (vistas, filtros, clics): solo desde el lanzamiento.
   const sinceEventos = sinceIso > MEDICION_LANZAMIENTO_DESDE ? sinceIso : MEDICION_LANZAMIENTO_DESDE;
   const toMap = (rows: Array<{ k: string | null; n: number }> | undefined) =>
@@ -1218,7 +1225,8 @@ async function buildVacantes(db: D1Database, sinceIso: string): Promise<Vacantes
     db.prepare('SELECT COUNT(*) AS n FROM vacantes WHERE activa = 1'),
     // Nuevas sin la cohorte inicial (lo que ya estaba publicado en la primera lectura de cada fuente).
     db.prepare('SELECT COUNT(*) AS n FROM vacantes WHERE primera_vez >= ? AND cohorte_inicial = 0').bind(sinceIso),
-    db.prepare('SELECT COUNT(*) AS n FROM vacantes WHERE fecha_cierre >= ?').bind(sinceDay),
+    // Por fecha de detección: con lectura semanal, fecha_cierre (último día vista) puede caer antes de la ventana.
+    db.prepare('SELECT COUNT(*) AS n FROM vacantes WHERE activa = 0 AND cerrada_en >= ?').bind(sinceIso),
     // Por país con todas las ubicaciones (una vacante multi-país cuenta en cada país), igual que el filtro de la página.
     db.prepare(
       `SELECT p.k AS k, COUNT(*) AS n FROM vacantes v
@@ -1271,8 +1279,30 @@ async function buildVacantes(db: D1Database, sinceIso: string): Promise<Vacantes
     .prepare("SELECT COUNT(*) AS n FROM vacantes_corridas WHERE ts >= ? AND estado = 'sospechosa'")
     .bind(sinceIso)
     .first<{ n: number }>();
+  // Estado de la última corrida de cada fuente semanal y cuáles llevan más de una semana sin lectura buena.
+  const corridas = await db
+    .prepare(
+      `SELECT c.fuente, c.estado, (SELECT MAX(ts) FROM vacantes_corridas o WHERE o.fuente = c.fuente AND o.estado = 'ok') AS ultima_ok
+       FROM vacantes_corridas c JOIN (SELECT fuente, MAX(ts) AS ts FROM vacantes_corridas GROUP BY fuente) u
+         ON u.fuente = c.fuente AND u.ts = c.ts`,
+    )
+    .all<{ fuente: string; estado: string; ultima_ok: string | null }>();
+  const porFuente = new Map(((corridas.results ?? []) as Array<{ fuente: string; estado: string; ultima_ok: string | null }>).map((r) => [r.fuente, r]));
+  const semanales = FUENTES.filter(esSemanal).map((f) => ({
+    fuente: f.id,
+    ultima_ok: porFuente.get(f.id)?.ultima_ok ?? null,
+    ultimo_estado: porFuente.get(f.id)?.estado ?? null,
+  }));
+  const porEstado: Record<string, number> = {};
+  for (const s of semanales) porEstado[s.ultimo_estado ?? 'sin_corrida'] = (porEstado[s.ultimo_estado ?? 'sin_corrida'] ?? 0) + 1;
   type KN = Array<{ k: string | null; n: number }>;
   return {
+    lectura_semanal: {
+      desde: LECTURA_SEMANAL_DESDE,
+      fuentes: semanales.length,
+      ultima_corrida_por_estado: porEstado,
+      sin_lectura_buena_7d: semanales.filter((s) => !s.ultima_ok || s.ultima_ok < sinceIso),
+    },
     activas: n(tot),
     nuevas_7d: n(nuevas),
     cerradas_7d: n(cerradas),

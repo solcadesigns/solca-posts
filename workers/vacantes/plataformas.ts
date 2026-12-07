@@ -273,12 +273,19 @@ async function listarSitioWorkday(f: FuenteWorkday, site: string, extra: boolean
   const items: ItemListado[] = [];
   let total = Infinity;
   let leidas = 0;
+  const rutas = new Set<string>();
   for (let p = 0; p < MAX_PAGES && p * PAGE < total; p++) {
     const d = await postJson(`${base}/jobs`, { appliedFacets: filtro, limit: PAGE, offset: p * PAGE, searchText: '' });
     if (p === 0) total = d.total ?? 0;
     const page: Array<{ title?: string; externalPath?: string; bulletFields?: string[]; locationsText?: string }> = d.jobPostings ?? [];
     if (!page.length) break;
-    leidas += page.length;
+    // Una fila repetida entre páginas no cuenta: si la paginación repite una y omite otra, la lectura queda parcial y no
+    // cierra nada (con lectura semanal basta una ausencia para cerrar).
+    for (const x of page) {
+      if (x.externalPath && rutas.has(x.externalPath)) continue;
+      if (x.externalPath) rutas.add(x.externalPath);
+      leidas++;
+    }
     // Workday a veces devuelve entradas incompletas (solo bulletFields): no se pueden leer.
     for (const x of page) {
       if (!x.externalPath || !x.title || RX_PRUEBA.test(x.title)) continue;

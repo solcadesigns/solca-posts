@@ -162,6 +162,33 @@ export const FUENTES: Fuente[] = [
 ];
 
 /**
+ * Ritmo de lectura (7 dic 2026, decisión de Oscar). Workday responde 429 desde el 2 dic: sus fuentes descansan
+ * hasta el lunes 14 dic y desde entonces se leen una vez por semana, los lunes. Las demás se leen a diario.
+ * No hay reintento entre semana. El cron corre a las 11:00 UTC (5:00 en CDMX): el día UTC y el de CDMX coinciden.
+ */
+export const LECTURA_SEMANAL_DESDE = '2026-12-14';
+
+export function esSemanal(f: Fuente): boolean {
+  return f.plataforma === undefined || f.plataforma === 'workday';
+}
+
+/** ¿Toca leer esta fuente en la corrida de `ahora` (ISO)? */
+export function tocaLeer(f: Fuente, ahora: string): boolean {
+  if (!esSemanal(f)) return true;
+  return ahora.slice(0, 10) >= LECTURA_SEMANAL_DESDE && new Date(ahora).getUTCDay() === 1;
+}
+
+/**
+ * Proporción máxima de vacantes activas que una lectura puede cerrar sin revisión. En un día, 30 %.
+ * Si pasaron más de 3 días desde la última lectura buena, 60 %: del 23 al 29 nov 2026 Amgen y Pfizer
+ * cerraron cerca de 45 % en una semana normal.
+ */
+export function topeCierre(ultimaOk: string | null, ahora: string): number {
+  if (!ultimaOk) return 0.3;
+  return Date.parse(ahora) - Date.parse(ultimaOk) > 3 * 86400000 ? 0.6 : 0.3;
+}
+
+/**
  * Lote 1 de Workday (2 dic 2026), configurado pero FUERA del cron y de los textos del sitio.
  * Motivo: desde el 2 dic 2026 Workday responde 429 con una página de desafío de Cloudflare ("Security Check")
  * a lectores automáticos. Ese día fallaron en producción 22 de las 23 fuentes Workday activas, y en local las 7 de

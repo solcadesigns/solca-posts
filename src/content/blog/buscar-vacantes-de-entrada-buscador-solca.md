@@ -13,7 +13,7 @@ Para buscar puestos de entrada, no basta con filtrar por “junior”. Algunas o
 
 Estos cuatro pasos te ayudan a usar el buscador de Solca para localizar vacantes, revisar qué piden y ajustar tu CV antes de postular.
 
-El buscador reúne ofertas de farmacéuticas, organizaciones de investigación por contrato (CROs) y empresas de tecnología médica. Las toma cada día de los portales de empleo oficiales de las empresas, no de LinkedIn ni de agregadores. Cada vacante enlaza a la oferta original.
+El buscador reúne ofertas de farmacéuticas, organizaciones de investigación por contrato (CROs) y empresas de tecnología médica. Las toma de los portales de empleo oficiales de las empresas, no de LinkedIn ni de agregadores. Cada vacante enlaza a la oferta original.
 
 ## 1. Elige tu país y empieza por los niveles de entrada
 

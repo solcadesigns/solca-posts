@@ -1,16 +1,17 @@
 /**
- * Worker solca-vacantes · lector diario de vacantes LATAM/España (22 oct 2026).
+ * Worker solca-vacantes · lector de vacantes LATAM/España (22 oct 2026).
  *
- * Una vez al día (cron) lee los portales oficiales de las fuentes en
- * src/lib/vacantes-fuentes.ts, guarda en D1 (tabla `vacantes`) las vacantes de
+ * Una vez al día (cron) lee los portales oficiales de las fuentes que tocan ese día (Workday los lunes,
+ * el resto a diario; ver tocaLeer en src/lib/vacantes-fuentes.ts), guarda en D1 (tabla `vacantes`) las vacantes de
  * MX, BR, AR, CO, CL, PE y ES, y marca como cerradas las que ya no aparecen.
  * No usa IA: cero tokens. Diseño: _docs/VACANTES_BUSCADOR.md.
  *
  * Carga manual (primera carga o pruebas): GET /run?key=<RUN_KEY>[&fuente=iqvia]
+ * Sin &fuente respeta el calendario; con &fuente lee esa fuente aunque no le toque.
  * Recalcular rol, nivel y descriptores tras cambiar reglas: GET /run?key=<RUN_KEY>&modo=reprocesar
  * Probar una fuente (activa o pendiente) sin escribir en D1: GET /run?key=<RUN_KEY>&fuente=<id>&modo=probar
  */
-import { FUENTES, FUENTES_PENDIENTES, PAISES_OBJETIVO, principalPorUbicacion, type Fuente } from '../../src/lib/vacantes-fuentes';
+import { FUENTES, FUENTES_PENDIENTES, PAISES_OBJETIVO, principalPorUbicacion, tocaLeer, topeCierre, type Fuente } from '../../src/lib/vacantes-fuentes';
 import {
   CLASIFICACION_VERSION,
   clasificarModalidad,
@@ -28,7 +29,7 @@ interface Env {
   RUN_KEY?: string;
 }
 
-const MAX_NEW_DETAILS = 400; // detalles nuevos por fuente y corrida; el resto entra al día siguiente
+const MAX_NEW_DETAILS = 400; // detalles nuevos por fuente y corrida; el resto entra en la siguiente lectura de la fuente
 const MAX_NEW_DETAILS_PHENOM_CRON = 120; // Phenom y SuccessFactors van de una ficha en una (~2 s): en el cron se limita para caber en 15 min
 const CONCURRENCY = 5;
 const FALLAS_SEGUIDAS_MAX = 5; // tras 5 fichas fallidas seguidas se corta la fuente (portal caído o bloqueando)
@@ -179,10 +180,11 @@ async function leerFuente(env: Env, f: Fuente, ahora: string, opt: Opciones): Pr
     // Controles de calidad: primera lectura de la fuente (cohorte inicial) y caídas bruscas.
     // La mediana se toma desde la última caída aceptada a mano, para que el nuevo nivel sea la referencia.
     const previas = await env.DB.prepare(
-      `SELECT vistas FROM vacantes_corridas WHERE fuente = ?1 AND estado = 'ok'
+      `SELECT vistas, ts FROM vacantes_corridas WHERE fuente = ?1 AND estado = 'ok'
          AND ts >= COALESCE((SELECT MAX(ts) FROM vacantes_corridas WHERE fuente = ?1 AND estado = 'ok' AND error LIKE 'aceptada%'), '')
        ORDER BY ts DESC LIMIT 7`,
-    ).bind(f.id).all<{ vistas: number }>();
+    ).bind(f.id).all<{ vistas: number; ts: string }>();
+    const ultimaOk = ((previas.results ?? []) as Array<{ ts: string }>)[0]?.ts ?? null;
     const historico = ((previas.results ?? []) as Array<{ vistas: number }>).map((r) => r.vistas).sort((a, b) => a - b);
     const primeraLectura = historico.length === 0;
     if (historico.length >= 3) {
@@ -302,8 +304,8 @@ async function leerFuente(env: Env, f: Fuente, ahora: string, opt: Opciones): Pr
     res.nuevas = insertadas;
 
     // 5. Cerrar las que ya no aparecen. Solo si la lectura fue completa (una falla no cierra nada) y si
-    // tampoco apareció en la lectura anterior: no se ve desde hace más de 30 horas. La fecha de cierre
-    // es el último día en que se vio.
+    // no se ve desde hace más de 30 horas: dos lecturas en las fuentes diarias, una en las semanales.
+    // fecha_cierre es el último día en que se vio y cerrada_en el momento en que se detectó: el cierre real está entre las dos.
     if (res.estado === 'ok') {
       const limite = new Date(Date.parse(ahora) - 30 * 3600 * 1000).toISOString();
       const activas = await env.DB.prepare('SELECT id, ultima_vez FROM vacantes WHERE fuente = ? AND activa = 1 AND ultima_vez < ?')
@@ -311,8 +313,8 @@ async function leerFuente(env: Env, f: Fuente, ahora: string, opt: Opciones): Pr
         .all<{ id: string; ultima_vez: string }>();
       const cerrar = ((activas.results ?? []) as Array<{ id: string; ultima_vez: string }>).filter((r) => !vistos.has(r.id));
       const totalActivas = await env.DB.prepare('SELECT COUNT(*) AS n FROM vacantes WHERE fuente = ? AND activa = 1').bind(f.id).first<{ n: number }>();
-      if (cerrar.length > 5 && cerrar.length > (totalActivas?.n ?? 0) * 0.3 && !opt.aceptar) {
-        // Cerrar más del 30 % de una fuente en un día no es normal: se deja para revisión.
+      if (cerrar.length > 5 && cerrar.length > (totalActivas?.n ?? 0) * topeCierre(ultimaOk, ahora) && !opt.aceptar) {
+        // Cerrar más que el tope (30 % en un día, 60 % tras varios días) no es normal: se deja para revisión.
         res.estado = 'sospechosa';
         res.error = `pretendía cerrar ${cerrar.length} de ${totalActivas?.n}`;
       } else {
@@ -415,13 +417,13 @@ async function probar(f: Fuente): Promise<Record<string, unknown>> {
 
 async function correr(env: Env, soloFuente: string | undefined, opt: Opciones): Promise<Resultado[]> {
   const ahora = new Date().toISOString();
-  const fuentes = soloFuente ? FUENTES.filter((f) => f.id === soloFuente) : FUENTES;
+  const fuentes = FUENTES.filter((f) => (soloFuente ? f.id === soloFuente : tocaLeer(f, ahora)));
   const out: Resultado[] = [];
   for (const f of fuentes) {
     // En el cron, si ya se agotó el tiempo de fichas, las fuentes que faltan no empiezan su listado (el tope de 15 min
-    // no perdona). Quedan parciales: no cierran nada y se leen al día siguiente.
+    // no perdona). Quedan parciales: no cierran nada y se leen en su siguiente turno.
     if (opt.enCron && Date.now() > opt.limite) {
-      const r: Resultado = { fuente: f.id, estado: 'parcial', vistas: 0, nuevas: 0, cerradas: 0, error: 'sin tiempo en el cron; sigue mañana' };
+      const r: Resultado = { fuente: f.id, estado: 'parcial', vistas: 0, nuevas: 0, cerradas: 0, error: 'sin tiempo en el cron; sigue en su próxima lectura' };
       try {
         await env.DB.prepare('INSERT INTO vacantes_corridas (ts, fuente, estado, vistas, nuevas, cerradas, error) VALUES (?, ?, ?, 0, 0, 0, ?)')
           .bind(ahora, f.id, r.estado, r.error).run();
