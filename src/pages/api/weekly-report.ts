@@ -28,7 +28,7 @@ import { DESCRIPTORES_VERSION } from '../../lib/vacantes-descriptores';
 import { FUENTES, LECTURA_SEMANAL_DESDE, esSemanal } from '../../lib/vacantes-fuentes';
 import { SQL_REGLAS_PENDIENTES } from '../../lib/vacantes-candado';
 import { LeadAttribution, type AtribucionReport } from '../../lib/report-atribucion';
-import { origenHotmart } from '../../lib/hotmart-origen';
+import { medioHotmart, origenHotmart } from '../../lib/hotmart-origen';
 import { contarSesionesPrueba, filtroSesionesReales } from '../../lib/simulator-test-sessions';
 import {
   decideMarketing,
@@ -1171,7 +1171,7 @@ async function buildHotmart(db: D1Database, weekAgo: number, twoWeeksAgo: number
     // sck viejo "<fuente>|<campaña>" → fuente; nuevo (30 oct 2026) "<medium>-<campaña>-<content>" → medium.
     // Ventas por la landing del curso: la campaña viene en src (ver origenHotmart); por_sck_7d conserva el botón.
     const etiqueta = origenHotmart(t.sck, t.src);
-    const origen = t.afiliado ? 'afiliado' : etiqueta ? (etiqueta.includes('|') ? etiqueta.split('|')[0] : etiqueta.split('-')[0]) : 'sin_sck';
+    const origen = t.afiliado ? 'afiliado' : etiqueta ? medioHotmart(etiqueta) : 'sin_sck';
     const etiquetaCompleta = t.afiliado ? 'afiliado' : etiqueta ?? 'sin_sck';
     out.por_etiqueta_7d[etiquetaCompleta] = (out.por_etiqueta_7d[etiquetaCompleta] ?? 0) + 1;
     out.por_origen_7d[origen] = (out.por_origen_7d[origen] ?? 0) + 1;

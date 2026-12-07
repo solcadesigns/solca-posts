@@ -165,8 +165,8 @@ const CV_COURSE_CTA: RoleCta = {
   type: 'libro',
   title: 'De la ciencia a la industria',
   description:
-    'Curso en video con plantillas editables y ejercicios sobre CV, LinkedIn y entrevistas para farma y CRO. Para profesionales de ciencias de la salud y biológicas en transición a la industria.',
-  url: 'https://go.hotmart.com/B104495115T?dp=1',
+    'Curso en video con cuaderno de trabajo y plantilla de CV sobre CV, LinkedIn y entrevistas para farma y CRO. Para profesionales de ciencias de la salud y biológicas en transición a la industria.',
+  url: 'https://go.hotmart.com/B104495115T',
 };
 
 const ROLE_CTA_CATALOG: Partial<Record<string, RoleCta>> = {
