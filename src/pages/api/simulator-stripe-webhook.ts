@@ -581,7 +581,7 @@ export const POST: APIRoute = async ({ request, locals }) => {
   if (postmarkToken) {
     try {
       const planLabel = plan === 'premium' ? 'Premium' : 'Básico';
-      // Cupón Premium: 10 sept 2026 · 40% off Curso Solca CV+ATS+LinkedIn.
+      // Cupón Premium: 10 sept 2026 · 40% off en el curso «De la ciencia a la industria».
       // Se entrega solo a Premium al comprar. Override con env HOTMART_COUPON_PREMIUM.
       // El template Postmark simulator-purchase-confirmation usa condicionales
       // Mustache: {{#coupon_code}}...{{/coupon_code}} para mostrar la sección
@@ -602,7 +602,7 @@ export const POST: APIRoute = async ({ request, locals }) => {
           : '';
       const courseUrl =
         plan === 'premium' && !alumnoCurso
-          ? 'https://solcadesigns.hotmart.host/cv-en-ciencias-biologicas-y-de-de-la-salud-ats-linkedin-e78259bd-c882-4b61-b496-9d3da84d06b2?src=sim-compra-premium'
+          ? 'https://go.hotmart.com/B104495115T?src=sim-compra-premium'
           : '';
       await sendEmailWithTemplate(postmarkToken, {
         from: 'Oscar Solís <hola@solcaciencia.com>',

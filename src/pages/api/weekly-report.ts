@@ -28,6 +28,7 @@ import { DESCRIPTORES_VERSION } from '../../lib/vacantes-descriptores';
 import { FUENTES, LECTURA_SEMANAL_DESDE, esSemanal } from '../../lib/vacantes-fuentes';
 import { SQL_REGLAS_PENDIENTES } from '../../lib/vacantes-candado';
 import { LeadAttribution, type AtribucionReport } from '../../lib/report-atribucion';
+import { origenHotmart } from '../../lib/hotmart-origen';
 import { contarSesionesPrueba, filtroSesionesReales } from '../../lib/simulator-test-sessions';
 import {
   decideMarketing,
@@ -977,6 +978,7 @@ interface HotmartFila {
   producto: string | null;
   moneda: string | null;
   sck: string | null;
+  src: string | null;
   afiliado: string | null;
   comision_afiliado: number | null;
   moneda_c_afiliado: string | null;
@@ -1085,6 +1087,7 @@ interface HotmartStats {
   por_libro_7d: Record<string, number>;
   por_origen_7d: Record<string, number>;      // sck viejo: antes de "|"; sck nuevo: medium (antes del primer "-")
   por_sck_7d: Record<string, number>;         // 30 oct 2026: sck completo (p. ej. drip-cv-d12, post-qa-embudo)
+  por_etiqueta_7d: Record<string, number>;    // 7 dic 2026: origen completo; en la landing del curso usa src (campaña)
   con_afiliado_7d: number;
   sin_afiliado_7d: number;
   por_afiliado_7d: Array<{ afiliado: string; ventas: number; comision: number; moneda: string | null }>;
@@ -1105,7 +1108,7 @@ async function buildHotmart(db: D1Database, weekAgo: number, twoWeeksAgo: number
     db.prepare('SELECT MIN(recibido) AS d FROM hotmart_eventos'),
     db
       .prepare(
-        `SELECT transaccion, evento, estado, creado_ms, aprobado_ms, producto, moneda, sck, afiliado,
+        `SELECT transaccion, evento, estado, creado_ms, aprobado_ms, producto, moneda, sck, src, afiliado,
                 comision_afiliado, moneda_comision_afiliado AS moneda_c_afiliado, comision_productor, moneda_comision AS moneda_c
          FROM hotmart_eventos
          WHERE transaccion IN (SELECT transaccion FROM hotmart_eventos WHERE creado_ms >= ?1 OR aprobado_ms >= ?1)
@@ -1126,7 +1129,7 @@ async function buildHotmart(db: D1Database, weekAgo: number, twoWeeksAgo: number
     } else {
       t.clase = clase;
       t.ultimo_ms = f.creado_ms;
-      for (const k of ['aprobado_ms', 'producto', 'moneda', 'sck', 'afiliado', 'comision_afiliado', 'moneda_c_afiliado', 'comision_productor', 'moneda_c'] as const) {
+      for (const k of ['aprobado_ms', 'producto', 'moneda', 'sck', 'src', 'afiliado', 'comision_afiliado', 'moneda_c_afiliado', 'comision_productor', 'moneda_c'] as const) {
         if (t[k] === null && f[k] !== null) (t as unknown as Record<string, unknown>)[k] = f[k];
       }
     }
@@ -1143,6 +1146,7 @@ async function buildHotmart(db: D1Database, weekAgo: number, twoWeeksAgo: number
     por_libro_7d: {},
     por_origen_7d: {},
     por_sck_7d: {},
+    por_etiqueta_7d: {},
     con_afiliado_7d: 0,
     sin_afiliado_7d: 0,
     por_afiliado_7d: [],
@@ -1165,7 +1169,11 @@ async function buildHotmart(db: D1Database, weekAgo: number, twoWeeksAgo: number
       out.ingreso_productor_7d[m] = +((out.ingreso_productor_7d[m] ?? 0) + t.comision_productor).toFixed(2);
     }
     // sck viejo "<fuente>|<campaña>" → fuente; nuevo (30 oct 2026) "<medium>-<campaña>-<content>" → medium.
-    const origen = t.afiliado ? 'afiliado' : t.sck ? (t.sck.includes('|') ? t.sck.split('|')[0] : t.sck.split('-')[0]) : 'sin_sck';
+    // Ventas por la landing del curso: la campaña viene en src (ver origenHotmart); por_sck_7d conserva el botón.
+    const etiqueta = origenHotmart(t.sck, t.src);
+    const origen = t.afiliado ? 'afiliado' : etiqueta ? (etiqueta.includes('|') ? etiqueta.split('|')[0] : etiqueta.split('-')[0]) : 'sin_sck';
+    const etiquetaCompleta = t.afiliado ? 'afiliado' : etiqueta ?? 'sin_sck';
+    out.por_etiqueta_7d[etiquetaCompleta] = (out.por_etiqueta_7d[etiquetaCompleta] ?? 0) + 1;
     out.por_origen_7d[origen] = (out.por_origen_7d[origen] ?? 0) + 1;
     const sckCompleto = t.afiliado ? 'afiliado' : t.sck ?? 'sin_sck';
     out.por_sck_7d[sckCompleto] = (out.por_sck_7d[sckCompleto] ?? 0) + 1;

@@ -15,6 +15,7 @@
  */
 
 import { emailHashFull, sanitizeHost } from './attribution';
+import { SCK_LANDING_CURSO, origenHotmart } from './hotmart-origen';
 
 export interface LeadRecInput {
   key: string;
@@ -210,7 +211,7 @@ export class LeadAttribution {
         hotmart_7d: v7.length - stripe7.length,
         neto_7d_por_moneda: netoPorMoneda(v7),
         stripe_por_plan_7d: cuenta(stripe7, (v) => v.plan ?? 'sin_plan'),
-        con_fuente_propia_7d: v7.filter((v) => v.fuente).length, // Stripe: ft/lt en metadata; Hotmart: sck
+        con_fuente_propia_7d: v7.filter((v) => v.fuente).length, // Stripe: ft/lt en metadata; Hotmart: sck o src
         unidas_a_lead_7d: unidas7.length,
         por_fuente_lead_7d: (() => {
           const o: Record<string, number> = {};
@@ -264,14 +265,17 @@ async function leerVentas(db: D1Database): Promise<{ filas: Venta[]; notas: stri
                 (SELECT y.evento FROM hotmart_eventos y WHERE y.transaccion = h.transaccion
                   ORDER BY y.creado_ms DESC, y.recibido DESC LIMIT 1) AS ultimo,
                 MIN(COALESCE(h.aprobado_ms, h.creado_ms)) AS ms,
-                MAX(h.comision_productor) AS neto, MAX(h.moneda_comision) AS moneda, MAX(h.sck) AS sck,
+                MAX(h.comision_productor) AS neto, MAX(h.moneda_comision) AS moneda, MAX(h.sck) AS sck, MAX(h.src) AS src,
                 MAX(h.comprador_hash) AS hash
          FROM hotmart_eventos h GROUP BY h.transaccion`,
       )
-      .all<{ transaccion: string; ultimo: string; ms: number; neto: number | null; moneda: string | null; sck: string | null; hash: string | null }>();
+      .all<{ transaccion: string; ultimo: string; ms: number; neto: number | null; moneda: string | null; sck: string | null; src: string | null; hash: string | null }>();
     for (const f of r.results ?? []) {
       if (f.ultimo !== 'PURCHASE_APPROVED' && f.ultimo !== 'PURCHASE_COMPLETE') continue;
-      filas.push({ pasarela: 'hotmart', ms: f.ms, hash: f.hash, neto: f.neto, moneda: f.moneda, plan: null, fuente: f.sck });
+      // La etiqueta de un botón de la landing no es una fuente: sin src, la venta queda sin fuente propia.
+      const origen = origenHotmart(f.sck, f.src);
+      const fuente = origen?.startsWith(SCK_LANDING_CURSO) ? null : origen;
+      filas.push({ pasarela: 'hotmart', ms: f.ms, hash: f.hash, neto: f.neto, moneda: f.moneda, plan: null, fuente });
     }
   } catch {
     notas.push('Columna comprador_hash no disponible (aplicar migrations/0010_hotmart_comprador_hash.sql).');
