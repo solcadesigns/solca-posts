@@ -104,6 +104,16 @@ const ogImageURL = new URL(ogImage, siteUrl).toString();
     var MAX_LEN = 200;
     var STORAGE_KEY = 'solca_utm';
 
+    // 8 dic 2026: un enlace del blog con utm_source=blog abierto desde una página nuestra no es una fuente nueva. Se
+    // ignora su UTM para no quitarle el crédito a la externa (Google, LinkedIn); el artículo queda en next_step_clicked.
+    // Si el mismo enlace se abre desde fuera (compartido, correo), sus UTM sí cuentan.
+    var utmInterno = false;
+    try {
+      var rHost = document.referrer ? new URL(document.referrer).hostname.toLowerCase().replace(/^www\./, '') : '';
+      utmInterno = rHost === window.location.hostname.replace(/^www\./, '')
+        && sanitize(new URLSearchParams(window.location.search).get('utm_source')) === 'blog';
+    } catch (_) {}
+
     function sanitize(v) {
       if (typeof v !== 'string') return null;
       var s = v.trim().toLowerCase().replace(/[\x00-\x1f\x7f]/g, '').slice(0, MAX_LEN);
@@ -120,7 +130,7 @@ const ogImageURL = new URL(ogImage, siteUrl).toString();
       var params = new URLSearchParams(window.location.search);
       var updated = false;
       UTM_KEYS.forEach(function (k) {
-        var val = sanitize(params.get(k));
+        var val = utmInterno ? null : sanitize(params.get(k));
         if (val) { current[k] = val; updated = true; }
       });
 
@@ -146,7 +156,7 @@ const ogImageURL = new URL(ogImage, siteUrl).toString();
       var p2 = new URLSearchParams(window.location.search);
       var touch = {}, hasSource = false;
       UTM_KEYS.forEach(function (k) {
-        var v = sanitize(p2.get(k));
+        var v = utmInterno ? null : sanitize(p2.get(k));
         if (v) { touch[k] = v.slice(0, 100); if (k === 'utm_source' || k === 'utm_campaign') hasSource = true; }
       });
       try {
