@@ -3040,6 +3040,14 @@ import MarketSurvey from '../../components/MarketSurvey.astro';
 
     .hidden { display: none !important; }
 
+    /* 8 dic 2026: .btn-secondary (global.css) es para fondo oscuro; aquí el fondo es claro, salvo en .report-cta.
+       :global porque algunos de estos botones se insertan por JS. */
+    :global(.view .btn-secondary:not(.report-cta-link)) {
+      color: var(--navy);
+      border-color: var(--navy);
+    }
+    :global(.view .btn-secondary:not(.report-cta-link):hover) { background: rgba(27, 58, 107, 0.08); }
+
     /* ============ Intake form ============ */
     .intake-form { display: flex; flex-direction: column; gap: 28px; }
     .field-group {
@@ -3914,8 +3922,8 @@ import MarketSurvey from '../../components/MarketSurvey.astro';
     /* Leyenda de scores en el reporte (task #45 + feedback beta sept 2026 · 4c48cd1d) */
     :global(.report-scores-legend) {
       margin: 12px 0 24px;
-      background: var(--cream);
-      border: 1px solid var(--warm-gray);
+      background: var(--off-white);
+      border: 1px solid var(--rule);
       border-radius: 6px;
       padding: 12px 18px;
     }
@@ -3939,8 +3947,8 @@ import MarketSurvey from '../../components/MarketSurvey.astro';
       margin: 8px 0;
       padding-left: 20px;
     }
-    :global(.report-scores-legend-note) {
-      color: var(--muted);
+    :global(.report-scores-legend .report-scores-legend-note) {
+      color: var(--text-mute);
       font-style: italic;
       margin: 10px 0 0 !important;
     }
