@@ -81,6 +81,7 @@ const ALLOWED_EVENTS = new Set([
   // 30 oct 2026: clic a LinkedIn o YouTube desde el sitio (product = host destino).
   'outbound_clicked',
   // 30 oct 2026 (EMB-4): clic al siguiente paso gratuito (product = origen-destino, p. ej. cv-simulador).
+  // 8 dic 2026: + del blog a una herramienta (product = blog-<herramienta>-<texto|boton>; path = artículo).
   'next_step_clicked',
   // 6 nov 2026: pasos del revisor de CV (product = pdf_ok | pdf_fail | result_viewed | report_downloaded | share:<red>).
   'cv_step',

@@ -303,6 +303,13 @@ const ogImageURL = new URL(ogImage, siteUrl).toString();
         var param = url.hostname === 'pay.hotmart.com' ? 'sck' : url.hostname === 'go.hotmart.com' ? 'src' : null;
         // 30 oct 2026 (EMB-4): clic al siguiente paso entre páginas propias (CV o quiz → simulador).
         var ns = a.getAttribute('data-next-step');
+        // 8 dic 2026: de un artículo del blog a una herramienta (enlace del texto o botón final). El artículo va en path.
+        // Se mide con evento y no con UTM: un UTM interno le quitaría el crédito a la fuente externa (Google, LinkedIn).
+        if (!ns && /^\/blog\/[^/]+\/?$/.test(window.location.pathname) && url.hostname.replace(/^www\./, '') === window.location.hostname.replace(/^www\./, '')) {
+          var lugar = a.closest('.post-cta') ? 'boton' : a.closest('.post-prose') ? 'texto' : null;
+          var tool = /^\/(quiz-rol|revisar-cv|simulador-entrevistas|vacantes)\/?$/.exec(url.pathname);
+          if (lugar && tool) ns = 'blog-' + tool[1] + '-' + lugar;
+        }
         if (ns) {
           var u1 = window.__utm || {};
           var nb = JSON.stringify({

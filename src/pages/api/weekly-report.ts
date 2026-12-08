@@ -216,6 +216,9 @@ interface WeeklyReport {
     book_clicks_7d: Record<string, number>;
     outbound_clicks_7d: Record<string, number>;
     next_step_clicks_7d: Record<string, number>;
+    // 8 dic 2026: por artículo del blog, vistas y clics a una herramienta (next_step_clicked con product blog-*). Salen
+    // también los artículos con vistas y sin clics. Las vistas cuentan una por sesión; los clics, todos.
+    blog_a_herramienta_7d: Array<{ articulo: string; vistas: number; clics: number; por_enlace: Record<string, number> }>;
     cv_steps_7d: Record<string, number>;
     // 6 nov 2026: clics en compartir herramienta (share_clicked), por <herramienta>:<red>.
     share_clicks_7d: Record<string, number>;
@@ -1781,6 +1784,7 @@ export const GET: APIRoute = async ({ url, locals }) => {
       book_clicks_7d: {} as Record<string, number>,
       outbound_clicks_7d: {} as Record<string, number>,
       next_step_clicks_7d: {} as Record<string, number>,
+      blog: new Map<string, { vistas: number; clics: number; por_enlace: Record<string, number> }>(),
       cv_steps_7d: {} as Record<string, number>,
       share_clicks_7d: {} as Record<string, number>,
       oferta_reporte_7d: { vistas: 0, clics: 0 },
@@ -1789,6 +1793,13 @@ export const GET: APIRoute = async ({ url, locals }) => {
       eventos_bot_7d: 0,
     };
     const campaignWindowStart = now - 30 * 24 * 60 * 60 * 1000;
+    const articuloBlog = (path: string | undefined) => {
+      const slug = /^\/blog\/([^/]+)\/?$/.exec(path ?? '')?.[1];
+      if (!slug) return null;
+      const b = funnel.blog.get(slug) ?? { vistas: 0, clics: 0, por_enlace: {} };
+      funnel.blog.set(slug, b);
+      return b;
+    };
 
     const simMetricsKv = env.SIMULATOR_METRICS as KVNamespace | undefined;
     if (simMetricsKv) {
@@ -1853,6 +1864,10 @@ export const GET: APIRoute = async ({ url, locals }) => {
           if (rec.event === 'page_viewed') {
             if (rec.page && rec.page in funnel.page_views_7d) funnel.page_views_7d[rec.page]++;
             if (rec.utm_campaign) funnel.page_views_7d.con_utm++;
+            if (rec.page === 'blog') {
+              const b = articuloBlog(rec.path);
+              if (b) b.vistas++;
+            }
             return;
           }
           if (rec.event === 'book_clicked') {
@@ -1865,6 +1880,13 @@ export const GET: APIRoute = async ({ url, locals }) => {
           if (rec.event === 'next_step_clicked') {
             const paso = rec.product ?? 'desconocido';
             funnel.next_step_clicks_7d[paso] = (funnel.next_step_clicks_7d[paso] ?? 0) + 1;
+            if (paso.startsWith('blog-')) {
+              const b = articuloBlog(rec.path);
+              if (b) {
+                b.clics++;
+                b.por_enlace[paso.slice(5)] = (b.por_enlace[paso.slice(5)] ?? 0) + 1;
+              }
+            }
             return;
           }
           // 30 oct 2026: clics a LinkedIn o YouTube, por destino (host + ruta).
@@ -2291,6 +2313,8 @@ export const GET: APIRoute = async ({ url, locals }) => {
         book_clicks_7d: funnel.book_clicks_7d,
         outbound_clicks_7d: funnel.outbound_clicks_7d,
         next_step_clicks_7d: funnel.next_step_clicks_7d,
+        blog_a_herramienta_7d: Array.from(funnel.blog, ([articulo, v]) => ({ articulo, ...v }))
+          .sort((a, b) => b.clics - a.clics || b.vistas - a.vistas),
         cv_steps_7d: funnel.cv_steps_7d,
         share_clicks_7d: funnel.share_clicks_7d,
         oferta_reporte_7d: funnel.oferta_reporte_7d,
