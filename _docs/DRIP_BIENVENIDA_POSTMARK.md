@@ -147,24 +147,26 @@ No quieres recibir más de estos: {{unsub_url}}
 
 ### drip-cv-d12 · pitch curso CV
 
-**Subject:** Curso CV pharma · si tu CV podría no estar funcionando
+**Subject:** De la ciencia a la industria: CV, LinkedIn y entrevistas
 
 **Body (Text):**
 ```
 {{first_name}},
 
-Doce días. Si estás aquí porque tu CV podría no estar funcionando.
+Si llevas meses enviando tu CV y no recibes respuesta, quizá necesitas revisar cómo presentas tu experiencia.
 
-Hice un curso de CV pharma con:
+En el curso «De la ciencia a la industria» aprenderás a:
 
-- Framework paso a paso para reescribir un CV académico en formato industria.
-- Plantillas ATS-friendly.
-- Sección sobre entrevistas y estrategias para responder.
+- Organizar tu trayectoria y presentar tus logros con claridad y evidencias.
+- Preparar tu perfil de LinkedIn y contactar profesionales del sector.
+- Practicar preguntas técnicas y conductuales de entrevista.
+- Diseñar un plan de búsqueda de empleo de 12 semanas.
 
-Precio: MXN $999.92 con IVA incluido. Garantía 30 días completos:
-si el curso no te sirve, te devuelvo el dinero sin preguntas.
+Son 61 lecciones en video, con cuaderno de trabajo y plantilla de CV.
 
-CV para Ciencias Biológicas y de la Salud → https://go.hotmart.com/B104495115T
+Precio: $999.92 MXN, IVA incluido. Tienes 30 días para solicitar tu reembolso en Hotmart.
+
+Ver el curso → https://go.hotmart.com/B104495115T?src=drip-cv-d12
 
 Oscar
 

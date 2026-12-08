@@ -17,6 +17,7 @@
  *
  * Idempotente: si el alias ya existe, hace EDIT (PUT) en vez de POST.
  * --dry-run: no escribe; compara cada plantilla en Postmark con la del repo.
+ * --only <alias>: sube (o compara, con --dry-run) solo esa plantilla.
  * --print <alias>: imprime Subject, TextBody y HtmlBody de esa plantilla sin token ni red.
  *
  * Merge tags que espera cada template (los envía drip-tick.ts):
@@ -33,6 +34,7 @@ const API = 'https://api.postmarkapp.com';
 const TOKEN = process.env.POSTMARK_SERVER_TOKEN;
 const DRY_RUN = process.argv.includes('--dry-run');
 const PRINT_ALIAS = process.argv.includes('--print') ? process.argv[process.argv.indexOf('--print') + 1] : null;
+const ONLY_ALIAS = process.argv.includes('--only') ? process.argv[process.argv.indexOf('--only') + 1] : null;
 
 if (!TOKEN && !PRINT_ALIAS) {
   console.error('ERROR: POSTMARK_SERVER_TOKEN no está en env.');
@@ -95,20 +97,23 @@ No quieres recibir más de estos: {{unsub_url}}`,
 const dripCvD12 = {
   alias: 'drip-cv-d12',
   name: 'Drip CV · día 12 · pitch curso',
-  subject: 'Curso CV pharma · si tu CV podría no estar funcionando',
+  subject: 'De la ciencia a la industria: CV, LinkedIn y entrevistas',
   textBody: `{{first_name}},
 
-Doce días. Si estás aquí porque tu CV podría no estar funcionando.
+Si llevas meses enviando tu CV y no recibes respuesta, quizá necesitas revisar cómo presentas tu experiencia.
 
-Hice un curso de CV pharma con:
+En el curso «De la ciencia a la industria» aprenderás a:
 
-- Framework paso a paso para reescribir un CV académico en formato industria.
-- Plantillas ATS-friendly.
-- Sección sobre entrevistas y estrategias para responder.
+- Organizar tu trayectoria y presentar tus logros con claridad y evidencias.
+- Preparar tu perfil de LinkedIn y contactar profesionales del sector.
+- Practicar preguntas técnicas y conductuales de entrevista.
+- Diseñar un plan de búsqueda de empleo de 12 semanas.
 
-Precio: MXN $999.92 con IVA incluido. Garantía 30 días completos: si el curso no te sirve, te devuelvo el dinero sin preguntas.
+Son 61 lecciones en video, con cuaderno de trabajo y plantilla de CV.
 
-CV para Ciencias Biológicas y de la Salud → https://go.hotmart.com/B104495115T?src=drip-cv-d12
+Precio: $999.92 MXN, IVA incluido. Tienes 30 días para solicitar tu reembolso en Hotmart.
+
+Ver el curso → https://go.hotmart.com/B104495115T?src=drip-cv-d12
 
 Oscar
 
@@ -379,11 +384,13 @@ async function main() {
     console.log(JSON.stringify({ Subject: tpl.subject, TextBody: tpl.textBody, HtmlBody: wrapHtml(textToHtml(tpl.textBody), tpl.subject) }));
     return;
   }
+  const lista = ONLY_ALIAS ? TEMPLATES.filter((x) => x.alias === ONLY_ALIAS) : process.argv.includes('--only') ? [] : TEMPLATES;
+  if (!lista.length) throw new Error(`--only: alias desconocido: ${ONLY_ALIAS}`);
   console.log(`Postmark server: querying...`);
   const server = await pmFetch('/server', 'GET');
   console.log(`Postmark server: ${server.Name} (id ${server.ID})`);
-  console.log(`${DRY_RUN ? 'Comparando (solo lectura)' : 'Upserting'} ${TEMPLATES.length} drip templates:`);
-  for (const tpl of TEMPLATES) {
+  console.log(`${DRY_RUN ? 'Comparando (solo lectura)' : 'Upserting'} ${lista.length} drip templates:`);
+  for (const tpl of lista) {
     try {
       await upsertTemplate(tpl);
     } catch (err) {
