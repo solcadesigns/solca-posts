@@ -3646,24 +3646,25 @@ import MarketSurvey from '../../components/MarketSurvey.astro';
       color: var(--text);
       margin-top: 6px;
     }
-    .report-cta {
+    /* 8 dic 2026: :global porque el bloque se pinta con innerHTML y no lleva el atributo de estilos de Astro. */
+    :global(.report-cta) {
       margin-top: 22px;
       padding: 18px 20px;
       background: var(--navy-deep, #0F2748);
       color: var(--off-white, #F7F5EE);
       border-radius: 10px;
     }
-    .report-cta h3 {
+    :global(.report-cta h3) {
       color: var(--off-white, #F7F5EE);
       margin: 0 0 8px;
       font-size: 16px;
     }
-    .report-cta p {
+    :global(.report-cta p) {
       font-size: 14px;
       line-height: 1.55;
       margin: 0 0 12px;
     }
-    .report-cta-link {
+    :global(.report-cta-link) {
       display: inline-block;
       font-weight: 700;
     }

@@ -219,7 +219,7 @@ interface WeeklyReport {
     cv_steps_7d: Record<string, number>;
     // 6 nov 2026: clics en compartir herramienta (share_clicked), por <herramienta>:<red>.
     share_clicks_7d: Record<string, number>;
-    // 8 dic 2026: oferta del curso (REPORTE25) en la página del reporte. Ventas: src sim-reporte-* en Hotmart.
+    // 8 dic 2026: oferta del curso (REPORTE25) en la página del reporte. Ventas: src simreportepagina, simreportepdf o simreportecorreo (el HotLink quita los guiones).
     oferta_reporte_7d: { vistas: number; clics: number };
     // 14 oct 2026: visitas registradas por page_viewed en la semana (7 días),
     // con y sin UTM. Desde antes de esa fecha no hay datos.
