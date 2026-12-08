@@ -25,11 +25,12 @@ export function urlOfertaCurso(lugar: 'pagina' | 'pdf' | 'correo'): string {
 }
 
 /**
- * Solo plan gratis y Básico. Premium ya tiene SIMULADOR40 (40%) y al alumno del curso no se le ofrece.
+ * Solo plan gratis. Básico puede recibir después FEEDBACK35 (35%), Premium ya tiene SIMULADOR40 (40%) y al alumno
+ * del curso no se le ofrece.
  * Un plan desconocido o ausente no ve la oferta.
  */
 export function muestraOfertaCurso(plan: string | undefined, esAlumno: boolean): boolean {
-  return !esAlumno && (plan === 'gratis' || plan === 'basico');
+  return !esAlumno && plan === 'gratis';
 }
 
 /** Objeto para la sección {{#oferta_curso}} de la plantilla simulator-report-ready; null la oculta. */

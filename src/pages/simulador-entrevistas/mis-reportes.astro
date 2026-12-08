@@ -203,8 +203,10 @@ import BaseLayout from '../../layouts/BaseLayout.astro';
           const rol = escapeHtml(s.rol);
 
           if (isReady) {
+            // El código va en el enlace para que abra también en otra pestaña (sessionStorage no se comparte);
+            // sesion.astro lo guarda y lo quita de la URL.
             return `
-              <a href="/simulador-entrevistas/sesion?sessionId=${s.sessionId}&autodownload=1"
+              <a href="/simulador-entrevistas/sesion?sessionId=${s.sessionId}&codigo=${encodeURIComponent(code)}&autodownload=1"
                  class="report-card report-card-ready">
                 <div class="report-card-main">
                   <div class="report-card-rol">${rol}</div>
