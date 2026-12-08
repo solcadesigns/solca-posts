@@ -3570,25 +3570,27 @@ import MarketSurvey from '../../components/MarketSurvey.astro';
     }
 
     /* ============ Report · summary structured ============ */
-    .summary-text h3 {
+    /* 8 dic 2026: todo lo que renderFinalReport pinta con innerHTML va en :global (no lleva el atributo de estilos
+       de Astro). .summary-text h3 va completo en :global para no ganarle en especificidad a .report-cta h3. */
+    :global(.summary-text h3) {
       font-family: 'Inter', sans-serif;
       font-size: 15px;
       font-weight: 700;
       color: var(--navy);
       margin: 22px 0 8px;
     }
-    .report-meta {
+    :global(.report-meta) {
       font-size: 14px;
       color: var(--text-mute);
       margin-bottom: 16px;
     }
-    .score-grid {
+    :global(.score-grid) {
       display: grid;
       grid-template-columns: repeat(4, 1fr);
       gap: 8px;
       margin: 12px 0 8px;
     }
-    .score-cell {
+    :global(.score-cell) {
       display: flex;
       flex-direction: column;
       align-items: flex-start;
@@ -3597,41 +3599,41 @@ import MarketSurvey from '../../components/MarketSurvey.astro';
       background: var(--off-white, #F7F5EE);
       border-radius: 8px;
     }
-    .score-label {
+    :global(.score-label) {
       font-size: 11px;
       letter-spacing: 0.06em;
       text-transform: uppercase;
       color: var(--text-mute);
       font-weight: 600;
     }
-    .score-value {
+    :global(.score-value) {
       font-family: 'Inter', sans-serif;
       font-size: 22px;
       font-weight: 800;
       color: var(--navy);
     }
-    .report-list {
+    :global(.report-list) {
       margin: 8px 0 8px 22px;
       padding: 0;
     }
-    .report-list li {
+    :global(.report-list li) {
       font-size: 14px;
       line-height: 1.55;
       color: var(--text);
       margin-bottom: 8px;
     }
-    .report-empty {
+    :global(.report-empty) {
       font-size: 14px;
       color: var(--text-mute);
       font-style: italic;
     }
-    .vocab-chips {
+    :global(.vocab-chips) {
       display: flex;
       flex-wrap: wrap;
       gap: 6px;
       margin-top: 6px;
     }
-    .vocab-chip {
+    :global(.vocab-chip) {
       display: inline-block;
       padding: 4px 10px;
       background: rgba(232, 116, 58, 0.12);
@@ -3640,7 +3642,7 @@ import MarketSurvey from '../../components/MarketSurvey.astro';
       font-size: 13px;
       font-weight: 500;
     }
-    .report-recomendacion {
+    :global(.report-recomendacion) {
       font-size: 15px;
       line-height: 1.6;
       color: var(--text);
@@ -3670,36 +3672,36 @@ import MarketSurvey from '../../components/MarketSurvey.astro';
     }
 
     /* ============ Report · breakdown por pregunta ============ */
-    .qb-card {
+    :global(.qb-card) {
       padding: 16px 18px;
       border: 1px solid var(--rule);
       border-radius: 8px;
       margin-bottom: 14px;
       background: var(--off-white, #F7F5EE);
     }
-    .qb-head {
+    :global(.qb-head) {
       display: flex;
       justify-content: space-between;
       align-items: baseline;
       margin-bottom: 8px;
       gap: 12px;
     }
-    .qb-num {
+    :global(.qb-num) {
       font-weight: 700;
       color: var(--navy);
       font-size: 15px;
     }
-    .qb-scores {
+    :global(.qb-scores) {
       font-size: 12px;
       color: var(--text-mute);
       letter-spacing: 0.04em;
     }
-    .qb-question {
+    :global(.qb-question) {
       font-size: 14px;
       color: var(--text);
       margin: 0 0 10px;
     }
-    .qb-label {
+    :global(.qb-label) {
       font-size: 11px;
       letter-spacing: 0.06em;
       text-transform: uppercase;
@@ -3707,7 +3709,7 @@ import MarketSurvey from '../../components/MarketSurvey.astro';
       font-weight: 700;
       margin: 10px 0 4px;
     }
-    .qb-answer {
+    :global(.qb-answer) {
       margin: 0 0 6px;
       padding: 8px 12px;
       border-left: 3px solid var(--rule);
@@ -3716,13 +3718,13 @@ import MarketSurvey from '../../components/MarketSurvey.astro';
       color: var(--text);
       line-height: 1.5;
     }
-    .qb-text {
+    :global(.qb-text) {
       font-size: 14px;
       line-height: 1.55;
       color: var(--text);
       margin: 0;
     }
-    .qb-model {
+    :global(.qb-model) {
       font-size: 14px;
       line-height: 1.55;
       color: var(--text);
@@ -3731,13 +3733,13 @@ import MarketSurvey from '../../components/MarketSurvey.astro';
       background: white;
       margin: 0;
     }
-    .qb-alertas {
+    :global(.qb-alertas) {
       margin-top: 10px;
       font-size: 13px;
       color: var(--text-mute);
     }
     @media (max-width: 640px) {
-      .score-grid { grid-template-columns: repeat(2, 1fr); }
+      :global(.score-grid) { grid-template-columns: repeat(2, 1fr); }
     }
 
     /* ============ Encuesta beta post-reporte (Fase 1.5.H) ============ */
@@ -3910,34 +3912,34 @@ import MarketSurvey from '../../components/MarketSurvey.astro';
     }
 
     /* Leyenda de scores en el reporte (task #45 + feedback beta sept 2026 · 4c48cd1d) */
-    .report-scores-legend {
+    :global(.report-scores-legend) {
       margin: 12px 0 24px;
       background: var(--cream);
       border: 1px solid var(--warm-gray);
       border-radius: 6px;
       padding: 12px 18px;
     }
-    .report-scores-legend summary {
+    :global(.report-scores-legend summary) {
       cursor: pointer;
       font-weight: 600;
       color: var(--navy);
       padding: 4px 0;
       font-size: 14px;
     }
-    .report-scores-legend[open] summary {
+    :global(.report-scores-legend[open] summary) {
       margin-bottom: 8px;
     }
-    .report-scores-legend p,
-    .report-scores-legend li {
+    :global(.report-scores-legend p),
+    :global(.report-scores-legend li) {
       font-size: 14px;
       line-height: 1.55;
       color: var(--text);
     }
-    .report-scores-legend ul {
+    :global(.report-scores-legend ul) {
       margin: 8px 0;
       padding-left: 20px;
     }
-    .report-scores-legend-note {
+    :global(.report-scores-legend-note) {
       color: var(--muted);
       font-style: italic;
       margin: 10px 0 0 !important;
