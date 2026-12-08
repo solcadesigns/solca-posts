@@ -35,6 +35,7 @@ import { parseFinalOutput } from '../../lib/simulator-metrics-parser';
 import { sendEmail, sendEmailWithTemplate, PostmarkError } from '../../lib/postmark';
 import { writeMetricsToD1 } from '../../lib/simulator-metrics-writer';
 import { getRoleCta } from '../../lib/simulator-defaults';
+import { buildCtaContent, ofertaCursoCorreo } from '../../lib/simulator-oferta';
 import { ConsentLookup, legacyPolicy, marketingDecisionForEmail } from '../../lib/consent';
 import type { SessionState, ChatMessage, FinalReport } from '../../lib/simulator-types';
 import {
@@ -99,68 +100,6 @@ const ANGLES_BY_CHUNK: Array<Array<'A' | 'C' | 'D' | 'E'>> = [
 function getAssignedAngles(chunkIndex: number): Array<'A' | 'C' | 'D' | 'E'> | undefined {
   if (chunkIndex < 0 || chunkIndex >= ANGLES_BY_CHUNK.length) return undefined;
   return ANGLES_BY_CHUNK[chunkIndex];
-}
-
-// ──────────────────────────────────────────────────────────────────
-// CTA rotante A/B/C para email de reporte listo (v3 · 11 sept 2026)
-// ──────────────────────────────────────────────────────────────────
-// Duplicado del helper en simulator-session.ts (path sync) para evitar ciclo
-// de import entre endpoints. Si ambos crecen, refactorizar a src/lib/.
-type CtaVariant = 'a' | 'b' | 'c';
-
-interface CtaContent {
-  variant: CtaVariant;
-  bodyHtml: string;
-  bodyText: string;
-  buttonLabel: string;
-  ctaUrl: string;
-}
-
-function pickCtaVariant(): CtaVariant {
-  const r = Math.random();
-  if (r < 1 / 3) return 'a';
-  if (r < 2 / 3) return 'b';
-  return 'c';
-}
-
-function buildCtaContent(): CtaContent {
-  const variant = pickCtaVariant();
-  const base = 'https://solcaciencia.com/simulador-entrevistas/#planes';
-  const ctaUrl = `${base}?utm_source=report_email&utm_medium=email&utm_campaign=freemium_upsell&utm_content=cta_${variant}`;
-
-  if (variant === 'a') {
-    return {
-      variant,
-      buttonLabel: 'Ver planes',
-      ctaUrl,
-      bodyHtml:
-        '¿Cómo te sentiste con tu desempeño? Sea cual sea tu respuesta, hay margen para mejorar — y ese margen se cierra con más práctica bajo condiciones parecidas a la entrevista real. Nuestros planes te dan más sesiones para llegar al día real sin sorpresas.',
-      bodyText:
-        '¿Cómo te sentiste con tu desempeño? Sea cual sea tu respuesta, hay margen para mejorar — y ese margen se cierra con más práctica bajo condiciones parecidas a la entrevista real. Nuestros planes te dan más sesiones para llegar al día real sin sorpresas.',
-    };
-  }
-
-  if (variant === 'b') {
-    return {
-      variant,
-      buttonLabel: 'Prepárate más · ver planes',
-      ctaUrl,
-      bodyHtml:
-        'Una entrevista bien preparada es un multiplicador silencioso. Si sientes que necesitas más rondas antes de la real, con nuestros planes tienes de 3 a 5 sesiones adicionales para calibrar tu narrativa y respuestas.',
-      bodyText:
-        'Una entrevista bien preparada es un multiplicador silencioso. Si sientes que necesitas más rondas antes de la real, con nuestros planes tienes de 3 a 5 sesiones adicionales para calibrar tu narrativa y respuestas.',
-    };
-  }
-
-  return {
-    variant: 'c',
-    buttonLabel: 'Toma lo que sí controlas · ver planes',
-    ctaUrl,
-    bodyHtml:
-      'En una entrevista hay cosas que no vas a poder controlar. Tu preparación sí la controlas. Los planes te dan más sesiones bajo las mismas condiciones para que llegues sin sorpresas.',
-    bodyText:
-      'En una entrevista hay cosas que no vas a poder controlar. Tu preparación sí la controlas. Los planes te dan más sesiones bajo las mismas condiciones para que llegues sin sorpresas.',
-  };
 }
 
 interface PendingRecord {
@@ -461,6 +400,7 @@ async function processOneChunk(
         consentLookup,
       );
       const cta = mk.allowed ? buildCtaContent() : null;
+      const ofertaCurso = ofertaCursoCorreo(mk.allowed, state.plan, state.profile.desdeCurso === true);
       const code = state.betaCode ?? '';
       const codeQuery = code ? `&codigo=${encodeURIComponent(code)}` : '';
       try {
@@ -470,7 +410,7 @@ async function processOneChunk(
           templateAlias: 'simulator-report-ready',
           messageStream: 'outbound',
           tag: cta ? `simulator-report-ready-cta-${cta.variant}` : 'simulator-report-ready-sin-oferta',
-          metadata: { marketing: mk.allowed ? '1' : '0', marketing_decision: mk.decision },
+          metadata: { marketing: mk.allowed ? '1' : '0', marketing_decision: mk.decision, oferta_curso: ofertaCurso ? '1' : '0' },
           templateModel: {
             first_name: firstName,
             rol: finalReport.rol,
@@ -495,6 +435,7 @@ async function processOneChunk(
             cta_url: cta?.ctaUrl ?? '',
             cta_button_label: cta?.buttonLabel ?? '',
             cta_variant: cta?.variant ?? '',
+            oferta_curso: ofertaCurso,
           },
         });
         console.log(`[pending-cron] report email sent ${pending.sessionId} ${cta ? `cta_${cta.variant}` : `sin_oferta (${mk.decision})`}`);

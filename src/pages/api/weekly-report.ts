@@ -219,6 +219,8 @@ interface WeeklyReport {
     cv_steps_7d: Record<string, number>;
     // 6 nov 2026: clics en compartir herramienta (share_clicked), por <herramienta>:<red>.
     share_clicks_7d: Record<string, number>;
+    // 8 dic 2026: oferta del curso (REPORTE25) en la página del reporte. Ventas: src sim-reporte-* en Hotmart.
+    oferta_reporte_7d: { vistas: number; clics: number };
     // 14 oct 2026: visitas registradas por page_viewed en la semana (7 días),
     // con y sin UTM. Desde antes de esa fecha no hay datos.
     // 25 nov 2026: + encuesta-curso (vistas de las encuestas del curso V2.0).
@@ -1781,6 +1783,7 @@ export const GET: APIRoute = async ({ url, locals }) => {
       next_step_clicks_7d: {} as Record<string, number>,
       cv_steps_7d: {} as Record<string, number>,
       share_clicks_7d: {} as Record<string, number>,
+      oferta_reporte_7d: { vistas: 0, clics: 0 },
       page_views_7d: { 'quiz-rol': 0, 'revisar-cv': 0, blog: 0, vacantes: 0, libro: 0, 'encuesta-curso': 0, con_utm: 0 },
       eventos_internos_7d: 0,
       eventos_bot_7d: 0,
@@ -1799,6 +1802,7 @@ export const GET: APIRoute = async ({ url, locals }) => {
           plan?: string;
           page?: 'quiz-rol' | 'revisar-cv' | 'blog' | 'vacantes' | 'libro' | 'encuesta-curso';
           product?: string;
+          tag?: string;
           path?: string;
           interno?: boolean;
         }>(simMetricsKv, 'evt:', (rec) => {
@@ -1815,7 +1819,7 @@ export const GET: APIRoute = async ({ url, locals }) => {
           if (esLanzamiento && tsMs < Date.parse(MEDICION_LANZAMIENTO_DESDE)) return;
 
           // Desglose por campaña: ventana de 30 días, independiente de la semanal.
-          if (rec.utm_campaign && tsMs >= campaignWindowStart && rec.event !== 'cv_step' && rec.event !== 'share_clicked') {
+          if (rec.utm_campaign && tsMs >= campaignWindowStart && rec.event !== 'cv_step' && rec.event !== 'share_clicked' && rec.event !== 'offer_viewed') {
             const c = funnel.by_campaign.get(rec.utm_campaign) ?? {
               utm_campaign: rec.utm_campaign,
               utm_source: rec.utm_source ?? null,
@@ -1854,6 +1858,7 @@ export const GET: APIRoute = async ({ url, locals }) => {
           if (rec.event === 'book_clicked') {
             const prod = rec.product ?? 'desconocido';
             funnel.book_clicks_7d[prod] = (funnel.book_clicks_7d[prod] ?? 0) + 1;
+            if (rec.tag === 'sim-reporte-pagina') funnel.oferta_reporte_7d.clics++;
             return;
           }
           // 30 oct 2026 (EMB-4): clics al siguiente paso gratuito (cv-simulador, quiz-simulador).
@@ -1879,6 +1884,10 @@ export const GET: APIRoute = async ({ url, locals }) => {
           if (rec.event === 'share_clicked') {
             const k = rec.product ?? 'desconocido';
             funnel.share_clicks_7d[k] = (funnel.share_clicks_7d[k] ?? 0) + 1;
+            return;
+          }
+          if (rec.event === 'offer_viewed') {
+            funnel.oferta_reporte_7d.vistas++;
             return;
           }
           funnel.disponible = true;
@@ -2284,6 +2293,7 @@ export const GET: APIRoute = async ({ url, locals }) => {
         next_step_clicks_7d: funnel.next_step_clicks_7d,
         cv_steps_7d: funnel.cv_steps_7d,
         share_clicks_7d: funnel.share_clicks_7d,
+        oferta_reporte_7d: funnel.oferta_reporte_7d,
         por_campaign_30d: Array.from(funnel.by_campaign.values()).sort(
           (a, b) =>
             b.paywall_viewed + b.quiz_viewed + b.cv_viewed + b.blog_viewed -

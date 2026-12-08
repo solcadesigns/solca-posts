@@ -636,6 +636,8 @@ import MarketSurvey from '../../components/MarketSurvey.astro';
   </main>
 
   <script>
+    import { CURSO_HOTMART_ID, OFERTA_CURSO, muestraOfertaCurso, urlOfertaCurso } from '../../lib/simulator-oferta';
+
     // ──────────────────────────────────────────────────────────────────
     // Gate de acceso (3 sept 2026): esta página SIEMPRE requiere código
     // (SIM-XXXXXXXX) o email registrado. Si el usuario llega a /sesion
@@ -1736,7 +1738,16 @@ import MarketSurvey from '../../components/MarketSurvey.astro';
             ${finalReport.cta.url ? `<p><a href="${escapeHtml(finalReport.cta.url)}" target="_blank" rel="noopener" class="btn btn-secondary report-cta-link">Abrir recurso</a></p>` : ''}
           </div>
         ` : ''}
+        ${ofertaVisible() ? `
+          <div class="report-cta" id="oferta-curso">
+            <h3>${escapeHtml(OFERTA_CURSO.titulo)}</h3>
+            <p>${escapeHtml(OFERTA_CURSO.descripcion)}</p>
+            <p>${escapeHtml(OFERTA_CURSO.cuponAntes)}<strong>${escapeHtml(OFERTA_CURSO.cupon)}</strong>${escapeHtml(OFERTA_CURSO.cuponDespues)}</p>
+            <p><a href="${escapeHtml(urlOfertaCurso('pagina'))}" target="_blank" rel="noopener" class="btn btn-secondary report-cta-link">${escapeHtml(OFERTA_CURSO.boton)}</a></p>
+          </div>
+        ` : ''}
       `;
+      medirVistaOferta(sid);
 
       // ---- Desglose por pregunta ----
       breakdownEl.innerHTML = finalReport.questionsBreakdown
@@ -1762,11 +1773,47 @@ import MarketSurvey from '../../components/MarketSurvey.astro';
 
     // 13 nov 2026: al alumno del curso (regla única en BaseLayout: window.__alumno) no se le ofrece el curso en
     // el reporte (roles sin libro). Los CTA de libros sí se muestran.
-    const CURSO_HOTMART_ID = 'B104495115T';
+    function esAlumno(): boolean {
+      return !!(window as unknown as { __alumno?: boolean }).__alumno
+        || (appState.sessionState?.profile as { desdeCurso?: boolean } | undefined)?.desdeCurso === true;
+    }
+    // 8 dic 2026: oferta del curso con REPORTE25 (reglas y texto en lib/simulator-oferta.ts). Si el CTA del rol ya es
+    // el curso, la oferta lo sustituye.
+    function ofertaVisible(): boolean {
+      return muestraOfertaCurso(appState.sessionState?.plan, esAlumno());
+    }
     function ctaVisible(cta: FinalReport['cta'] | undefined | null): boolean {
       if (!cta) return false;
-      const alumno = !!(window as unknown as { __alumno?: boolean }).__alumno;
-      return !(alumno && (cta.url || '').includes(CURSO_HOTMART_ID));
+      return !((esAlumno() || ofertaVisible()) && (cta.url || '').includes(CURSO_HOTMART_ID));
+    }
+
+    // Una vista por reporte y pestaña, cuando la mitad del bloque entra en pantalla.
+    function medirVistaOferta(sid: string) {
+      const el = document.getElementById('oferta-curso');
+      if (!el || typeof IntersectionObserver === 'undefined') return;
+      const key = `solca_oferta_vista:${sid}`;
+      try { if (sessionStorage.getItem(key)) return; } catch {}
+      const obs = new IntersectionObserver((entries) => {
+        if (!entries.some((en) => en.isIntersecting)) return;
+        obs.disconnect();
+        try { sessionStorage.setItem(key, '1'); } catch {}
+        const w = window as unknown as { __utm?: Record<string, string>; __attr?: () => Record<string, unknown> };
+        const utm = w.__utm || {};
+        const body = JSON.stringify({
+          event: 'offer_viewed',
+          product: 'curso-reporte',
+          plan: appState.sessionState?.plan,
+          utm_source: utm.utm_source,
+          utm_medium: utm.utm_medium,
+          utm_campaign: utm.utm_campaign,
+          utm_content: utm.utm_content,
+          ...(w.__attr ? w.__attr() : {}),
+        });
+        try {
+          fetch('/api/simulator-events', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body, keepalive: true }).catch(() => {});
+        } catch {}
+      }, { threshold: 0.5 });
+      obs.observe(el);
     }
 
     function escapeHtml(s: string): string {
@@ -2339,14 +2386,14 @@ import MarketSurvey from '../../components/MarketSurvey.astro';
       });
 
       // ===== CTA box =====
-      if (fr.cta && ctaVisible(fr.cta) && (fr.cta.title || fr.cta.description)) {
+      const dibujarCta = (cta: { title?: string; description?: string; url?: string }, enlace: string) => {
         doc.setFont('helvetica', 'normal'); doc.setFontSize(10);
-        const descLines = doc.splitTextToSize(sanitizePdfText(fr.cta.description || ''), C_W - 12);
+        const descLines = doc.splitTextToSize(sanitizePdfText(cta.description || ''), C_W - 12);
         // FIX (10 sept 2026): también wrap del título del CTA. Los títulos
         // de libros son largos ("Clinical Research · Guía práctica...") y
         // se cortaban al final del box.
         doc.setFont('helvetica', 'bold'); doc.setFontSize(13);
-        const titleText = sanitizePdfText(fr.cta.title || 'Siguiente paso');
+        const titleText = sanitizePdfText(cta.title || 'Siguiente paso');
         const titleLines = doc.splitTextToSize(titleText, C_W - 12);
         const titleHeight = titleLines.length * 6;
         doc.setFont('helvetica', 'normal'); doc.setFontSize(10);
@@ -2373,11 +2420,19 @@ import MarketSurvey from '../../components/MarketSurvey.astro';
         descLines.forEach((l: string) => { doc.text(l, M_X + boxPad, cy); cy += 5; });
         cy += 2;
 
-        if (fr.cta.url) {
+        if (cta.url) {
           doc.setFont('helvetica', 'bold'); doc.setFontSize(10); setColor('text', ORANGE);
-          doc.textWithLink('>> Abrir recurso', M_X + boxPad, cy + 1, { url: fr.cta.url });
+          doc.textWithLink(`>> ${enlace}`, M_X + boxPad, cy + 1, { url: cta.url });
         }
         y = boxY + boxH + 4;
+      };
+      if (fr.cta && ctaVisible(fr.cta) && (fr.cta.title || fr.cta.description)) dibujarCta(fr.cta, 'Abrir recurso');
+      if (ofertaVisible()) {
+        dibujarCta({
+          title: OFERTA_CURSO.titulo,
+          description: `${OFERTA_CURSO.descripcion}\n${OFERTA_CURSO.cuponAntes}${OFERTA_CURSO.cupon}${OFERTA_CURSO.cuponDespues}`,
+          url: urlOfertaCurso('pdf'),
+        }, OFERTA_CURSO.boton);
       }
 
       // ===== Línea servicio gratuito siempre presente =====

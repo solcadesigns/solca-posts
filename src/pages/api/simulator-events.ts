@@ -42,7 +42,8 @@ interface EventBody {
     | 'outbound_clicked'
     | 'next_step_clicked'
     | 'cv_step'
-    | 'share_clicked';
+    | 'share_clicked'
+    | 'offer_viewed';
   // page_viewed: qué página se vio. path = pathname (para blog, el slug).
   page?: 'quiz-rol' | 'revisar-cv' | 'blog' | 'vacantes' | 'libro' | 'encuesta-curso';
   path?: string;
@@ -85,6 +86,9 @@ const ALLOWED_EVENTS = new Set([
   'cv_step',
   // 6 nov 2026: clic en compartir una herramienta (componente ToolShare; product = <herramienta>:<red>).
   'share_clicked',
+  // 8 dic 2026: la oferta del curso entró en pantalla en el reporte (product = curso-reporte; plan = gratis | basico).
+  // El clic llega como book_clicked con tag sim-reporte-pagina.
+  'offer_viewed',
 ]);
 
 // 22 oct 2026: + buscador de vacantes.
@@ -128,6 +132,10 @@ export const POST: APIRoute = async ({ request, locals, clientAddress }) => {
   }
   // 6 nov 2026: share_clicked solo con herramienta y red conocidas (componente ToolShare).
   if (event === 'share_clicked' && !SHARE_PRODUCT_RE.test(typeof body.product === 'string' ? body.product : '')) {
+    return jsonResponse({ error: 'invalid_product' }, 400);
+  }
+
+  if (event === 'offer_viewed' && body.product !== 'curso-reporte') {
     return jsonResponse({ error: 'invalid_product' }, 400);
   }
 
@@ -181,7 +189,7 @@ export const POST: APIRoute = async ({ request, locals, clientAddress }) => {
     cta: body.cta === 'hero' || body.cta === 'card' ? body.cta : undefined,
     page: event === 'page_viewed' ? body.page : undefined,
     path: event === 'page_viewed' || event === 'book_clicked' || event === 'outbound_clicked' || event === 'next_step_clicked' || event === 'share_clicked' ? truncate(body.path) : undefined,
-    product: event === 'book_clicked' || event === 'outbound_clicked' || event === 'next_step_clicked' || event === 'cv_step' || event === 'share_clicked' ? truncate(body.product) : undefined,
+    product: event === 'book_clicked' || event === 'outbound_clicked' || event === 'next_step_clicked' || event === 'cv_step' || event === 'share_clicked' || event === 'offer_viewed' ? truncate(body.product) : undefined,
     tag: event === 'book_clicked' ? truncate(body.tag) : undefined,
     utm_source: truncate(body.utm_source),
     utm_medium: truncate(body.utm_medium),
