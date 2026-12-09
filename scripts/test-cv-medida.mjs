@@ -1280,7 +1280,11 @@ await prueba('revisión 2 del 9 dic: ventana, frases de respaldo e idioma de la 
   ok('Dirección: domicilio', m.mandoSinRespaldo('Directed the lab', 'Dirección: Av. Insurgentes'), true);
   ok('Manejo de HPLC', m.mandoSinRespaldo('Managed a team', 'Manejo de HPLC'), true);
   ok('Leading a team', m.mandoSinRespaldo('Led a team of 5', 'Leading a team of 5'), false);
-  ok('Responsable de', m.mandoSinRespaldo('Managed sample logistics', 'Responsable de la logística de muestras'), false);
+  ok('QC Lead', m.mandoSinRespaldo('QC Lead', 'qc lead acme pharma 2019 2021', true), false);
+  ok('Líder de proyecto', m.mandoSinRespaldo('Líder de proyecto', 'Project Lead, Acme', true), false);
+  ok('Manejo de datos', m.mandoSinRespaldo('Clinical data management', 'Manejo de datos clínicos'), false);
+  ok('Handled', m.mandoSinRespaldo('Gestioné muestras', 'Handled samples'), false);
+    ok('Responsable de', m.mandoSinRespaldo('Managed sample logistics', 'Responsable de la logística de muestras'), false);
   ok('francés avanzado', m.nivelIdiomaInventado('French (advanced)', 'Inglés avanzado, francés básico'), true);
   ok('francés desde MCER inglés', m.nivelIdiomaInventado('French (C1)', 'Nivel de inglés (MCER): C1, autoevaluado.'), true);
   ok('inglés desde MCER', m.nivelIdiomaInventado('English: C1 (advanced), self-assessed', 'Nivel de inglés (MCER): C1, autoevaluado.'), false);

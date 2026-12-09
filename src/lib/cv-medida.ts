@@ -511,7 +511,7 @@ const MANDO: Record<string, { en: string[]; es: string[]; frases?: RegExp }> = {
   gestionar: {
     en: ['managed', 'manage', 'manages', 'managing', 'management', 'manager'],
     es: ['gestion', 'gerent'],
-    frases: / responsable de\b/,
+    frases: / (responsable de|manejo de (los )?datos|data handling|handled)\b/,
   },
   supervisar: {
     en: ['supervised', 'supervise', 'supervising', 'supervision', 'supervisor', 'oversaw', 'oversee', 'overseeing', 'oversight'],
@@ -554,7 +554,13 @@ export function mandoSinRespaldo(texto: string, respaldo: string, conRango = fal
   const t = clasesDeMando(texto, { rango: conRango });
   if (t.size === 0) return false;
   const r = clasesDeMando(respaldo, { rango: conRango, respaldo: true });
-  if (conRango) return r.size === 0;
+  if (conRango) {
+    // "QC Lead" o "Líder de proyecto" (de "Project Lead"): "lead"/"head" del respaldo cuentan solo si el puesto
+    // redactado también es de ese tipo (lead, head, líder, jefe); "lead compound" no respalda "Project Manager".
+    const pide = palabras(texto).some((w) => w === 'lead' || w === 'head' || w.startsWith('lider') || w.startsWith('jef'));
+    const da = palabras(respaldo).some((w) => w === 'lead' || w === 'head');
+    return r.size === 0 && !(pide && da);
+  }
   return [...t].some((c) => !r.has(c));
 }
 
