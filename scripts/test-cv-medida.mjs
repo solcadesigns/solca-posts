@@ -1291,4 +1291,13 @@ await prueba('revisión 2 del 9 dic: ventana, frases de respaldo e idioma de la 
   ok('francés básico ok', m.nivelIdiomaInventado('French (basic)', 'Inglés avanzado, francés básico'), false);
 });
 
+await prueba('prueba real del 9 dic: CEFR y términos de la vacante en el resumen', async () => {
+  const m = await import('../src/lib/cv-medida.ts');
+  assert.equal(m.mandoSinRespaldo('Relevant to supporting site management and monitoring tasks as an Assistant CRA.', 'manejo de muestras', false, true), false);
+  assert.equal(m.mandoSinRespaldo('Managed the site budget.', 'manejo de muestras', false, true), true);
+  assert.equal(m.mandoSinRespaldo('Dirigí un equipo de laboratorio.', 'colabore en el proyecto', false, true), true);
+  const f = m.prepararFuentes('IDIOMAS\nInglés', 'Nivel de inglés (MCER): B2, autoevaluado.');
+  assert.deepEqual(m.siglasInventadas('English: B2 (CEFR), self-assessed', f), []);
+});
+
 console.log(`\n${pasadas} pruebas pasaron.`);

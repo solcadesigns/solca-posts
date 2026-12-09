@@ -141,7 +141,8 @@ export function siglas(texto: string): string[] {
 }
 
 // Siglas que el documento puede usar aunque no estén en las fuentes (formato, no hechos de la persona).
-const SIGLAS_PERMITIDAS = new Set(['cv', 'phd', 'mba', 'usa', 'eeuu']);
+// 9 dic 2026 (prueba real): CEFR/MCER es el nombre del marco del nivel de idioma, no un dato de la persona.
+const SIGLAS_PERMITIDAS = new Set(['cv', 'phd', 'mba', 'usa', 'eeuu', 'cefr', 'mcer']);
 
 export function prepararFuentes(cv: string, textoLibre: string): Fuentes {
   const todo = `${cv || ''}\n${textoLibre || ''}`;
@@ -526,13 +527,20 @@ const RANGO_ES = ['senior', 'principal', 'titular'];
 function palabras(s: string): string[] {
   return normalizar(s).split(' ').filter(Boolean);
 }
-function clasesDeMando(texto: string, opts: { rango?: boolean; respaldo?: boolean } = {}): Set<string> {
+// Resumen (prueba real del 9 dic): la parte (c) de la PVU usa los términos de la vacante ("supporting site management"),
+// así que ahí solo cuentan los verbos en pasado o en primera persona del pretérito, no los sustantivos.
+const EN_PASADO = /(ed|^led|^drove|^oversaw|^owned)$/;
+function esVerboPasado(w: string): boolean {
+  return EN_PASADO.test(w) || (/[ei]$/.test(w) && !/^(jefe|gerente|director|lider)$/.test(w));
+}
+function clasesDeMando(texto: string, opts: { rango?: boolean; respaldo?: boolean; soloVerbos?: boolean } = {}): Set<string> {
   const out = new Set<string>();
   if (opts.respaldo) {
     const n = ` ${normalizar(texto)} `;
     for (const [clase, m] of Object.entries(MANDO)) if (m.frases?.test(n)) out.add(clase);
   }
   for (const w of palabras(texto)) {
+    if (opts.soloVerbos && !esVerboPasado(w)) continue;
     for (const [clase, m] of Object.entries(MANDO)) {
       if (m.en.includes(w) || m.es.some((r) => w.startsWith(r))) out.add(clase);
     }
@@ -550,8 +558,8 @@ export function tieneMando(texto: string, conRango = false): boolean {
  * basta con que el respaldo traiga cualquier mando o rango ("Jefa de laboratorio" → "Laboratory Manager"): lo que se
  * impide es que un puesto sin mando ni rango ("Investigadora posdoctoral") salga como Manager, Lead o Senior.
  */
-export function mandoSinRespaldo(texto: string, respaldo: string, conRango = false): boolean {
-  const t = clasesDeMando(texto, { rango: conRango });
+export function mandoSinRespaldo(texto: string, respaldo: string, conRango = false, soloVerbos = false): boolean {
+  const t = clasesDeMando(texto, { rango: conRango, soloVerbos });
   if (t.size === 0) return false;
   const r = clasesDeMando(respaldo, { rango: conRango, respaldo: true });
   if (conRango) {
@@ -796,7 +804,7 @@ export function validarCvMedida(
     if (a.quitado) rep.adjetivos_quitados++;
     return a.texto;
   });
-  const conRespaldo = pulidas.filter((s) => !mandoSinRespaldo(s, f.norm));
+  const conRespaldo = pulidas.filter((s) => !mandoSinRespaldo(s, f.norm, false, true));
   rep.frases_mando_quitadas = pulidas.length - conRespaldo.length;
   const limpias = conRespaldo.filter((s) => textoLimpio(s, f));
   rep.frases_resumen_quitadas = frasesResumen.length - limpias.length;
