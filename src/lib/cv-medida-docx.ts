@@ -172,11 +172,19 @@ export function parrafosCv(cv: CvMedida): Paragraph[] {
   return out;
 }
 
+/** Nombre de la persona, o vacío si el documento lleva el marcador "[Tu nombre]". */
+function nombreReal(cv: CvMedida): string {
+  const n = cv.contacto.nombre || '';
+  return /^\[.*\]$/.test(n.trim()) ? '' : n;
+}
+
 export function documentoCv(cv: CvMedida): Document {
   return new Document({
-    creator: 'Solca Ciencia',
-    title: cv.contacto.nombre ? `CV · ${cv.contacto.nombre}` : 'CV',
-    description: 'CV redactado con asistencia de IA a partir del CV y el texto enviados por la persona.',
+    // 9 dic 2026 (Oscar): el documento es de la persona. Sin autor "Solca Ciencia" ni nota de IA en las propiedades
+    // (un reclutador puede verlas); el aviso de IA va en el correo. Autor = su nombre, o vacío ("" evita "Un-named").
+    creator: nombreReal(cv),
+    lastModifiedBy: nombreReal(cv),
+    title: nombreReal(cv) ? `CV · ${nombreReal(cv)}` : 'CV',
     styles: { default: { document: { run: { font: FUENTE, size: TAM, color: NEGRO } } } },
     numbering: {
       config: [

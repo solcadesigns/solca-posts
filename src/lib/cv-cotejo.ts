@@ -23,7 +23,8 @@ import { normalizar, prepararFuentes, citaEnFuentes, detectarIdioma, parsearJson
 // también en el nombre del requisito; cita propia por cada parte de un requisito dividido.
 // c3 (16 nov 2026): sugerencia fija de expresar el nivel de idioma con el MCER (B1, B2, C1) o un examen con puntaje.
 // c4 (24 nov 2026): tercera prioridad "sin_indicar" y conteo propio en la respuesta.
-export const COTEJO_VERSION = 'c4-2026-11';
+// c5-2026-12 (9 dic 2026): acepta citas cortas de idioma con nivel MCER o examen (antes quedaban "No aparece").
+export const COTEJO_VERSION = 'c5-2026-12';
 /** Versión de la clasificación de vacantes (llave KV y v.version). Separada de COTEJO_VERSION para que un cambio
  * solo en la evaluación no invalide la caché ni cambie los requisitos que ya vio la persona. */
 // c3-2026-11 (24 nov 2026): prioridad inferida del lenguaje del requisito (años, título, minimum) y "sin_indicar".
@@ -352,7 +353,12 @@ export function evidenciaLiteral(evidencia: string, cv: string): boolean {
     .split(/[.;:•|]+(?=\s|$)|\s\/\/\s|\s[–—-]\s/)
     .map((t) => normalizar(t))
     .filter(Boolean); // también los tramos de 1 palabra: "data analyst: SAS" no pasa si SAS no está en el CV
-  if (!tramos.some((t) => t.split(' ').length >= 3)) return false;
+  // 9 dic 2026: una línea de idioma corta ("Inglés B2", "Inglés: B2 (autoevaluado)", como enseña la lección 3.7) vale
+  // aunque ningún tramo tenga 3 palabras, si en total tiene 2+ y nombra un nivel MCER o un examen.
+  if (!tramos.some((t) => t.split(' ').length >= 3)) {
+    const todo = tramos.join(' ');
+    if (!(todo.split(' ').length >= 2 && /\b([abc][12]|toefl|ielts|toeic|cambridge|dele|delf|siele)\b/.test(todo))) return false;
+  }
   return tramos.every((t) => base.includes(` ${t} `));
 }
 

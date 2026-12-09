@@ -823,9 +823,9 @@ await prueba('Q5: viñetas de relleno que repiten el encabezado se quitan', asyn
   assert.equal(v.reporte.vinetas_quitadas_relleno, 1);
 });
 
-await prueba('Q6: prompt con las reglas de p2 (versión vigente p6)', async () => {
+await prueba('Q6: prompt con las reglas de p2 (versión vigente p7)', async () => {
   const { CVM_PROMPT_VERSION, CVM_SYSTEM_PROMPT } = await import('../src/lib/cv-medida.ts');
-  assert.equal(CVM_PROMPT_VERSION, 'p6-2026-11');
+  assert.equal(CVM_PROMPT_VERSION, 'p7-2026-12');
   for (const t of ['NUNCA copies el título del puesto', 'primera persona implícita', 'NOMBRE el dato que falta', 'solo repiten el encabezado'])
     assert.ok(CVM_SYSTEM_PROMPT.includes(t), t);
 });
@@ -1158,6 +1158,78 @@ await prueba('consentimiento: casilla de cv-medida describe plazos del código',
   assert.ok(bloque.includes('4 días') && bloque.includes('7 días') && bloque.includes('IA'));
   assert.ok(src.includes("export const CONSENT_VERSION = 'v9-2026-11'"));
   assert.equal(CVM_JOB_TTL_S, 4 * 86400);
+});
+
+await prueba('p7: mando, rango del puesto, fechas de su línea, nivel de idioma y pregunta MCER', async () => {
+  const m = await import('../src/lib/cv-medida.ts');
+  // Verbos de mando contra su propia cita, en cualquier idioma.
+  assert.equal(m.mandoSinRespaldo('Lideré el proyecto de biomarcadores.', 'Colaboré en el proyecto de biomarcadores.'), true);
+  assert.equal(m.mandoSinRespaldo('Led the biomarker project.', 'Colaboré en el proyecto de biomarcadores.'), true);
+  assert.equal(m.mandoSinRespaldo('Coordinated 4 master students.', 'Coordiné a 4 estudiantes de maestría.'), false);
+  assert.equal(m.mandoSinRespaldo('Dirigí un equipo en el laboratorio.', 'Coordiné a 4 estudiantes de maestría.'), true);
+  assert.equal(m.mandoSinRespaldo('Senior Scientist', 'Científica titular', true), false);
+  assert.equal(m.mandoSinRespaldo('Optimized lead compounds for head and neck cancer.', 'Optimicé compuestos para cáncer de cabeza y cuello.'), false);
+  // Rango en el puesto traducido.
+  assert.equal(m.mandoSinRespaldo('Clinical Study Manager', 'investigadora posdoctoral instituto de biotecnologia', true), true);
+  assert.equal(m.mandoSinRespaldo('Postdoctoral Researcher', 'investigadora posdoctoral instituto de biotecnologia', true), false);
+  assert.equal(m.mandoSinRespaldo('Principal Investigator', 'investigador principal', true), false);
+  // Fechas contra las líneas de su entrada.
+  const cvF = 'EXPERIENCIA\nAnalista de datos\nHospital Central\n2019 - 2021\nAsistente\nUniversidad Nacional\n2018 - 2019';
+  const v = m.ventanaDeCita('Analista de datos', cvF);
+  assert.deepEqual(m.fechaDeSuLinea('2018', v, 'es'), { fecha: '[año]', corregida: true });
+  assert.deepEqual(m.fechaDeSuLinea('Mar 2019', v, 'es'), { fecha: 'Mar 2019', corregida: false });
+  assert.deepEqual(m.fechaDeSuLinea('2018', m.ventanaDeCita('Asistente', cvF), 'en'), { fecha: '2018', corregida: false });
+  assert.deepEqual(m.fechaDeSuLinea('2018', null, 'es'), { fecha: '2018', corregida: false });
+  assert.deepEqual(m.fechaDeSuLinea('2018', 'analista hospital central', 'es'), { fecha: '2018', corregida: false });
+  // Nivel de idioma.
+  assert.equal(m.nivelIdiomaInventado('Inglés C1', 'Inglés: una estancia en Canadá'), true);
+  assert.equal(m.nivelIdiomaInventado('English: C1 (advanced)', 'Inglés avanzado (C1)'), false);
+  assert.equal(m.nivelIdiomaInventado('Inglés avanzado', 'Inglés intermedio'), true);
+  assert.equal(m.nivelIdiomaInventado('English: B2 (certified)', 'Nivel de inglés (MCER): B2, autoevaluado.'), true);
+  assert.equal(m.nivelIdiomaInventado('English: B2 (certified)', 'Nivel de inglés (MCER): B2, con examen o certificado.'), false);
+  assert.equal(m.lineaNivelIngles('b2', 'autoevaluado'), 'Nivel de inglés (MCER): B2, autoevaluado.');
+  assert.equal(m.lineaNivelIngles('C1', 'examen'), 'Nivel de inglés (MCER): C1, con examen o certificado.');
+  assert.equal(m.lineaNivelIngles('D1', 'examen'), '');
+  assert.equal(m.lineaNivelIngles('', 'examen'), '');
+
+  // De punta a punta con validarCvMedida.
+  const raw = salidaBuena();
+  raw.experiencia[0].vinetas.push({ texto: 'Lideré la escritura de tres artículos científicos.', fuente: 'cv', cita: 'Participé en la escritura de tres artículos científicos.' });
+  raw.experiencia[0].inicio = '2016'; // está en el CV (otro puesto), no en la línea de este
+  raw.experiencia.push({ puesto: 'Gerente de investigación', organizacion: 'Universidad Nacional', ubicacion: '', inicio: '2016', fin: '2021', cita: 'Asistente de investigación, Universidad Nacional (2016-2021)', vinetas: [{ texto: 'Realicé ensayos de cultivo celular y Western blot.', fuente: 'cv', cita: 'Realicé ensayos de cultivo celular y Western blot.' }] });
+  raw.idiomas = [{ texto: 'Inglés nativo', cita: 'Inglés avanzado (C1)' }, { texto: 'Inglés: C1 (avanzado)', cita: 'Inglés avanzado (C1)' }];
+  raw.resumen = 'Investigadora con doctorado en ciencias bioquímicas y experiencia en manejo de muestras. Dirigí un equipo de diez personas en el laboratorio. Aporto rigor en la documentación de datos.';
+  const r = validarCvMedida(raw, { ...ctxEs, textoLibre: 'Procesé muestras.' });
+  assert.ok(r.ok);
+  const textos = r.cv.experiencia.flatMap((e) => e.vinetas.map((x) => x.texto));
+  assert.ok(!textos.some((x) => x.startsWith('Lideré')), 'mando sin respaldo fuera');
+  assert.ok(r.reporte.vinetas_quitadas_mando >= 1);
+  assert.equal(r.cv.experiencia[0].inicio, '[año]');
+  assert.ok(r.reporte.fechas_corregidas >= 1);
+  assert.ok(r.reporte.marcadores.includes('[año]'));
+  assert.ok(!r.cv.experiencia.some((e) => e.puesto === 'Gerente de investigación'));
+  // En el mismo idioma, el puesto inflado ya lo quitaba la regla de palabras del puesto; el rango cubre las traducciones.
+  assert.deepEqual(r.cv.idiomas.map((i) => i.texto), ['Inglés: C1 (avanzado)']);
+  assert.equal(r.reporte.idiomas_quitados_nivel, 1);
+  assert.ok(!r.cv.resumen.includes('Dirigí'));
+  assert.equal(r.reporte.frases_mando_quitadas, 1);
+  // La fixture original no pierde nada por las reglas nuevas.
+  const base = validarCvMedida(salidaBuena(), ctxEs);
+  assert.equal(base.reporte.vinetas_quitadas_mando, 0);
+  assert.equal(base.reporte.fechas_corregidas, 0);
+  assert.equal(base.reporte.idiomas_quitados_nivel, 0);
+  assert.equal(base.reporte.entradas_quitadas_rango, 0);
+});
+
+await prueba('Word sin autor "Solca Ciencia" ni nota de IA en las propiedades', async () => {
+  const r = validarCvMedida(salidaBuena(), ctxEs);
+  const zip = unzipSync(await construirDocx(r.cv));
+  const core = strFromU8(zip['docProps/core.xml']);
+  assert.ok(!core.includes('Solca') && !/asistencia de IA|Un-named/.test(core));
+  assert.ok(core.includes('María López Ruiz'));
+  const sinNombre = { ...r.cv, contacto: { ...r.cv.contacto, nombre: '[Tu nombre]' } };
+  const core2 = strFromU8(unzipSync(await construirDocx(sinNombre))['docProps/core.xml']);
+  assert.ok(!core2.includes('Un-named') && !core2.includes('[Tu nombre]') && !core2.includes('Solca'));
 });
 
 console.log(`\n${pasadas} pruebas pasaron.`);

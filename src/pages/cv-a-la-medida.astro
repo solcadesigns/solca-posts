@@ -102,6 +102,26 @@ import { navLinks, esActual } from '../lib/nav';
         </div>
 
         <div class="field">
+          <label for="nivel-ingles">Tu nivel de inglés según el Marco Común Europeo (MCER) <span class="optional-label">(opcional)</span></label>
+          <div class="ingles-fila">
+            <select id="nivel-ingles">
+              <option value="">Prefiero no indicarlo</option>
+              <option value="A1">A1 (básico)</option>
+              <option value="A2">A2 (básico)</option>
+              <option value="B1">B1 (intermedio)</option>
+              <option value="B2">B2 (intermedio alto)</option>
+              <option value="C1">C1 (avanzado)</option>
+              <option value="C2">C2 (dominio)</option>
+            </select>
+            <select id="ingles-fuente" aria-label="Cómo conoces tu nivel de inglés">
+              <option value="autoevaluado">Autoevaluado</option>
+              <option value="examen">Con examen o certificado</option>
+            </select>
+          </div>
+          <p class="field-help">Si no lo indicas, tu CV conserva lo que ya dice sobre el inglés.</p>
+        </div>
+
+        <div class="field">
           <label for="email">Tu correo</label>
           <input type="email" id="email" placeholder="tu@email.com" autocomplete="email" />
         </div>
@@ -241,6 +261,8 @@ import { navLinks, esActual } from '../lib/nav';
           cv,
           vacante,
           texto_libre: libreEl?.value.trim() ?? '',
+          nivel_ingles: (document.getElementById('nivel-ingles') as HTMLSelectElement | null)?.value ?? '',
+          ingles_fuente: (document.getElementById('ingles-fuente') as HTMLSelectElement | null)?.value ?? '',
           email,
           consent: true,
           marketing: marketingEl?.checked === true,
@@ -283,6 +305,9 @@ import { navLinks, esActual } from '../lib/nav';
   .field label { font-family: 'Inter', sans-serif; font-weight: 600; font-size: 14px; color: var(--text); }
   .field input[type='email'], .field textarea { padding: 12px 14px; border: 1.5px solid var(--rule); border-radius: 8px; font-family: 'Inter', sans-serif; font-size: 15px; color: var(--text); background: white; }
   .field textarea { resize: vertical; line-height: 1.5; }
+  .field select { padding: 12px 14px; border: 1.5px solid var(--rule); border-radius: 8px; font-family: 'Inter', sans-serif; font-size: 15px; color: var(--text); background: white; }
+  .ingles-fila { display: flex; flex-wrap: wrap; gap: 8px; }
+  .ingles-fila select { flex: 1 1 200px; }
   .field input:focus, .field textarea:focus { outline: 0; border-color: var(--orange); }
   .field-help { font-size: 12px; color: var(--text-mute); }
   .optional-label { font-weight: 400; color: var(--text-mute); font-size: 13px; }

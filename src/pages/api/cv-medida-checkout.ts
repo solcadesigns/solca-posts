@@ -19,7 +19,7 @@ import type { APIRoute } from 'astro';
 import { extractAttribution, emailHashFull } from '../../lib/attribution';
 import { readMarketing, CONSENT_VERSION, CONSENT_MSG } from '../../lib/consent';
 import { esCorreoDePrueba } from '../../lib/simulator-test-sessions';
-import { leerEntrada, detectarIdioma, CVM_OXXO_DIAS, CVM_CHECKOUT_EXPIRA_S } from '../../lib/cv-medida';
+import { leerEntrada, detectarIdioma, lineaNivelIngles, CVM_OXXO_DIAS, CVM_CHECKOUT_EXPIRA_S } from '../../lib/cv-medida';
 import { nuevoTrabajo, guardarTrabajo, jobKey, type KvLike } from '../../lib/cv-medida-queue';
 import { registrarEventoCvm } from '../../lib/cv-medida-run';
 import { leerRespuestas, respuestasATexto, textoVacanteBuscador, clasificacionGuardada, requisitosParaMedida, COTEJO_MAX_VACANTE_BUSCADOR } from '../../lib/cv-cotejo';
@@ -98,7 +98,10 @@ export const POST: APIRoute = async ({ request, locals, clientAddress }) => {
   if (!entrada.ok) return json(400, { ok: false, error: entrada.error, message: entrada.mensaje });
   const respuestas = leerRespuestas(body.respuestas);
   const textoRespuestas = respuestasATexto(respuestas);
-  if (textoRespuestas) entrada.v.textoLibre = [textoRespuestas, entrada.v.textoLibre].filter(Boolean).join('\n\n').slice(0, MAX_TEXTO_CON_RESPUESTAS);
+  // 9 dic 2026: nivel de inglés por pregunta directa (MCER). Va primero para que nunca se recorte.
+  const nivelIngles = lineaNivelIngles(body.nivel_ingles, body.ingles_fuente);
+  if (textoRespuestas || nivelIngles)
+    entrada.v.textoLibre = [nivelIngles, textoRespuestas, entrada.v.textoLibre].filter(Boolean).join('\n\n').slice(0, MAX_TEXTO_CON_RESPUESTAS);
   const ref = REFS.has(String(body.ref)) ? String(body.ref) : undefined;
   // Pedido que viene de la comparación (/comparar-cv): al cancelar en Stripe vuelve ahí, no a /cv-a-la-medida.
   const flujoCotejo = body.flujo === 'cotejo';
@@ -159,6 +162,8 @@ export const POST: APIRoute = async ({ request, locals, clientAddress }) => {
     respuestas_si: respuestas.filter((r) => r.tipo !== 'no_tengo').length,
     clasificada: clasif ? 1 : 0,
     flujo: flujoCotejo ? 'cotejo' : undefined,
+    nivel_ingles: nivelIngles ? String(body.nivel_ingles).trim().toUpperCase() : undefined,
+    ingles_fuente: nivelIngles ? (body.ingles_fuente === 'examen' ? 'examen' : 'autoevaluado') : undefined,
   });
 
   // Fuente de la venta en metadata (mismo formato que el simulador; Stripe: 500 caracteres por valor).

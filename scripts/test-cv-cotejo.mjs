@@ -597,7 +597,7 @@ await prueba('c3 interfaz y endpoint: sección "Sin indicar" y conteo en la resp
   for (const f of ['../src/pages/api/cv-medida-checkout.ts', '../src/pages/api/cv-medida-prueba.ts'])
     assert.ok(readFileSync(new URL(f, import.meta.url), 'utf8').includes('requisitosParaMedida(clasif)'), f);
   assert.equal(COTEJO_CLASIFICACION_VERSION, 'c3-2026-11');
-  assert.equal(COTEJO_VERSION, 'c4-2026-11');
+  assert.equal(COTEJO_VERSION, 'c5-2026-12');
 });
 
 await prueba('revisión 5: transición, `deseables` suma sin_indicar para el JS viejo', async () => {
@@ -608,6 +608,18 @@ await prueba('revisión 5: transición, `deseables` suma sin_indicar para el JS 
   assert.ok(api.includes('deseables: deseablesTransicion(r)') && api.includes('deseables_solo: r.deseables'));
   const pag = readFileSync(new URL('../src/pages/comparar-cv.astro', import.meta.url), 'utf8');
   assert.ok(pag.includes('r.deseables_solo ?? r.deseables'));
+});
+
+await prueba('c5: citas cortas de idioma con nivel MCER o examen (lección 3.7)', async () => {
+  const { evidenciaLiteral } = await import('../src/lib/cv-cotejo.ts');
+  const cv = 'IDIOMAS\nInglés: B2 (autoevaluado)\nFrancés B1\nTOEFL iBT\nPortugués básico';
+  assert.equal(evidenciaLiteral('Inglés: B2 (autoevaluado)', cv), true);
+  assert.equal(evidenciaLiteral('Francés B1', cv), true);
+  assert.equal(evidenciaLiteral('TOEFL iBT', cv), true);
+  // Sin nivel ni examen, 2 palabras siguen sin bastar; un nivel que no está en el CV tampoco.
+  assert.equal(evidenciaLiteral('Portugués básico', cv), false);
+  assert.equal(evidenciaLiteral('Inglés C1', cv), false);
+  assert.equal(evidenciaLiteral('B2', cv), false);
 });
 
 console.log(`${n} pruebas pasaron.`);
