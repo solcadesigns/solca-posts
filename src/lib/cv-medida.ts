@@ -500,18 +500,18 @@ function soloDigitos(s: string): string {
 // "data management"). "lead", "head" y "leading" no se buscan en lo redactado: en farma son "lead compound", "head
 // and neck", "leading cause". Revisión del 9 dic: liderar, dirigir, encabezar y presidir son una sola clase (la
 // traducción habitual de "Dirigí un equipo" es "Led a team").
-const MANDO: Record<string, { en: string[]; es: string[]; respaldoEn?: string[]; respaldoEs?: string[] }> = {
+const MANDO: Record<string, { en: string[]; es: string[]; frases?: RegExp }> = {
   dirigir: {
     en: ['led', 'leadership', 'directed', 'directing', 'director', 'headed', 'spearheaded', 'chaired', 'drove', 'owned'],
-    es: ['lider', 'jefe', 'jefa', 'dirig', 'codirig', 'director', 'encabez', 'encabec', 'presidi'],
-    respaldoEn: ['lead', 'leads', 'leading', 'head', 'heads', 'direct', 'directs', 'chair', 'chairs', 'charge'],
-    respaldoEs: ['direcc', 'cargo'],
+    es: ['lider', 'jefe', 'jefa', 'dirig', 'codirig', 'codireccion', 'director', 'encabez', 'encabec', 'presidi'],
+    // Solo como respaldo y en frase (revisión del 9 dic): "Cargo: Analista", "lead optimization", "head and neck" o
+    // "Dirección: Av. …" no respaldan mando.
+    frases: / (a cargo de|in charge of|head of|leading (a|the|an)|lead (a|the|an)|leads (a|the|an)|direccion (de|del) ([0-9]+ )?(tesis|proyecto|proyectos|equipo|grupo|laboratorio))\b/,
   },
   gestionar: {
     en: ['managed', 'manage', 'manages', 'managing', 'management', 'manager'],
     es: ['gestion', 'gerent'],
-    respaldoEn: ['handled', 'administered'],
-    respaldoEs: ['manej', 'administr', 'responsable'],
+    frases: / responsable de\b/,
   },
   supervisar: {
     en: ['supervised', 'supervise', 'supervising', 'supervision', 'supervisor', 'oversaw', 'oversee', 'overseeing', 'oversight'],
@@ -528,13 +528,17 @@ function palabras(s: string): string[] {
 }
 function clasesDeMando(texto: string, opts: { rango?: boolean; respaldo?: boolean } = {}): Set<string> {
   const out = new Set<string>();
+  if (opts.respaldo) {
+    const n = ` ${normalizar(texto)} `;
+    for (const [clase, m] of Object.entries(MANDO)) if (m.frases?.test(n)) out.add(clase);
+  }
   for (const w of palabras(texto)) {
     for (const [clase, m] of Object.entries(MANDO)) {
-      const en = opts.respaldo ? [...m.en, ...(m.respaldoEn ?? [])] : m.en;
-      const es = opts.respaldo ? [...m.es, ...(m.respaldoEs ?? [])] : m.es;
-      if (en.includes(w) || es.some((r) => w.startsWith(r))) out.add(clase);
+      if (m.en.includes(w) || m.es.some((r) => w.startsWith(r))) out.add(clase);
     }
-    if (opts.rango && (RANGO_EN.has(w) || RANGO_ES.some((r) => w.startsWith(r)))) out.add('rango');
+    // "lead" y "head" sueltos en el respaldo son "lead compound" o "head and neck", no rango.
+    const rangoEn = RANGO_EN.has(w) && !(opts.respaldo && (w === 'lead' || w === 'head'));
+    if (opts.rango && (rangoEn || RANGO_ES.some((r) => w.startsWith(r)))) out.add('rango');
   }
   return out;
 }
@@ -563,7 +567,8 @@ export function mandoSinRespaldo(texto: string, respaldo: string, conRango = fal
 export function ventanaDeCita(cita: string, cv: string): string | null {
   const q = palabras(quitarEnvoltura(cita));
   if (q.length === 0) return null;
-  const lineas = (cv || '').split('\n').map((l) => ` ${normalizar(l)} `);
+  const crudas = (cv || '').split('\n');
+  const lineas = crudas.map((l) => ` ${normalizar(l)} `);
   if (lineas.some((l) => l.length > 400)) return null;
   let hits: number[] = [];
   for (let k = Math.min(q.length, 40); k >= Math.min(3, q.length) && hits.length === 0; k--) {
@@ -572,15 +577,28 @@ export function ventanaDeCita(cita: string, cv: string): string | null {
   }
   if (hits.length !== 1) return null;
   const i = hits[0];
-  const out = [lineas[i]];
-  if (anios(lineas[i]).length === 0) {
-    for (let j = i + 1; j < Math.min(lineas.length, i + 4); j++) {
-      out.push(lineas[j]);
-      if (anios(lineas[j]).length) break;
-    }
-    if (!out.some((l) => anios(l).length) && i > 0) out.unshift(lineas[i - 1]);
-  }
-  return out.join(' ');
+  // 1) Fecha en la misma línea. 2) Rango de fechas en la línea anterior (formato con la fecha arriba). 3) Primer
+  // rango de fechas debajo, saltando viñetas con años sueltos ("Publiqué 3 artículos (2020, 2021)"). 4) Primera
+  // línea con año debajo. 5) Línea anterior con año. Máximo 3 líneas debajo.
+  if (anios(lineas[i]).length) return lineas[i];
+  const abajo = lineas.slice(i + 1, i + 4).map((l, d) => ({ l, cruda: crudas[i + 1 + d] }));
+  const r = abajo.findIndex((x) => esRangoDeFechas(x.cruda));
+  const arriba = i > 0 && esRangoDeFechas(crudas[i - 1]);
+  // Rango arriba y abajo: uno es de la entrada vecina y no se sabe cuál (fecha arriba o abajo). No se juzga.
+  if (arriba && r >= 0) return null;
+  if (arriba) return `${lineas[i - 1]} ${lineas[i]}`;
+  if (r >= 0) return [lineas[i], ...abajo.slice(0, r + 1).map((x) => x.l)].join(' ');
+  const y = abajo.findIndex((x) => anios(x.l).length > 0);
+  if (y >= 0) return [lineas[i], ...abajo.slice(0, y + 1).map((x) => x.l)].join(' ');
+  if (i > 0 && anios(lineas[i - 1]).length) return `${lineas[i - 1]} ${lineas[i]}`;
+  return lineas[i];
+}
+
+/** Línea con un rango de fechas: "2019 - 2021", "Ene 2018 – Dic 2021", "2020 a la fecha", "2021 – Present". */
+function esRangoDeFechas(linea: string): boolean {
+  return /(?:19|20)\d{2}.{0,15}?(?:-|–|—|\ba\b|\bto\b|\bal\b|\bhasta\b).{0,15}?(?:(?:19|20)\d{2}|actual|presente|present|la fecha|hoy|current|now)/i.test(
+    linea || '',
+  );
 }
 
 function anios(s: string): string[] {
@@ -607,9 +625,30 @@ const NIVEL_IDIOMA: Record<string, string> = {
   nativo: 'n', nativa: 'n', native: 'n', bilingue: 'n', bilingual: 'n', materna: 'n',
 };
 const CERTIFICACION = /^(certif|examen|exam|toefl|ielts|toeic|cambridge|dele|delf|dalf|siele|celu|pte)/;
+const LENGUAS: Record<string, string> = {
+  ingles: 'en', english: 'en', frances: 'fr', french: 'fr', aleman: 'de', german: 'de', portugues: 'pt', portuguese: 'pt',
+  italiano: 'it', italian: 'it', chino: 'zh', chinese: 'zh', mandarin: 'zh', japones: 'ja', japanese: 'ja', espanol: 'es',
+  spanish: 'es', castellano: 'es', coreano: 'ko', korean: 'ko', ruso: 'ru', russian: 'ru', arabe: 'ar', arabic: 'ar',
+  catalan: 'ca', neerlandes: 'nl', holandes: 'nl', dutch: 'nl',
+};
+/**
+ * Parte de la cita que habla del idioma del texto: desde su nombre hasta el siguiente idioma ("Inglés avanzado,
+ * francés básico" → para "French (advanced)" solo cuenta "francés básico"). null si el texto nombra un idioma que la
+ * cita no nombra. Si el texto no nombra idioma, toda la cita.
+ */
+function tramoDeLengua(t: string[], c: string[]): string[] | null {
+  const lt = t.map((w) => LENGUAS[w]).find(Boolean);
+  if (!lt) return c;
+  const i = c.findIndex((w) => LENGUAS[w] === lt);
+  if (i < 0) return null;
+  let j = i + 1;
+  while (j < c.length && !LENGUAS[c[j]]) j++;
+  return c.slice(i, j);
+}
 export function nivelIdiomaInventado(texto: string, cita: string): boolean {
   const t = palabras(texto);
-  const c = palabras(cita);
+  const c = tramoDeLengua(t, palabras(cita));
+  if (!c) return true;
   if (t.some((w) => /^[abc][12]$/.test(w) && !c.includes(w))) return true;
   // Un nivel en palabras vale si la cita trae ese grupo o uno mayor; un código MCER de la cita también cuenta como
   // su grupo ("C1" respalda "avanzado", como lo muestra el formulario). Nativo/bilingüe respalda "fluent".
