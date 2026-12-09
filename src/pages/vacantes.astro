@@ -5,6 +5,7 @@
  * Filtros por URL (funcionan sin JavaScript). Medición: /api/vacantes-evento.
  * Diseño: _docs/VACANTES_BUSCADOR.md.
  */
+import { cotejoPublico } from '../lib/cotejo-publico';
 import BaseLayout from '../layouts/BaseLayout.astro';
 // 6 nov 2026: compartir la herramienta, discreto, debajo de "Cómo funciona".
 import ToolShare from '../components/ToolShare.astro';
@@ -53,11 +54,12 @@ interface Vacante {
   id: string; empresa: string; titulo: string; url: string; pais: string | null; paises: string | null;
   pais_principal_iso: string | null; tipo_publicacion: string | null;
   ubicacion: string | null; modalidad: string | null; rol: string; nivel: string; fecha_publicacion: string | null;
-  primera_vez: string; tipo_empresa: string;
+  primera_vez: string; tipo_empresa: string; comparable: number;
 }
 
 const env = (Astro.locals as { runtime?: { env?: Record<string, unknown> } }).runtime?.env ?? {};
 const db = env.SIMULATOR_METRICS_DB as D1Database | undefined;
+const cotejoAbierto = await cotejoPublico(env);
 let vacantes: Vacante[] = [];
 let total = 0;
 let resumen = { activas: 0, empresas: 0, paises: 0 };
@@ -66,7 +68,8 @@ if (db) {
   try {
     const [lista, cuenta, res] = await db.batch([
       db.prepare(
-        `SELECT id, empresa, titulo, url, pais, paises, pais_principal_iso, tipo_publicacion, ubicacion, modalidad, rol, nivel, fecha_publicacion, primera_vez, tipo_empresa
+        `SELECT id, empresa, titulo, url, pais, paises, pais_principal_iso, tipo_publicacion, ubicacion, modalidad, rol, nivel, fecha_publicacion, primera_vez, tipo_empresa,
+                COALESCE(length(descripcion), 0) >= 200 AS comparable
          FROM vacantes WHERE ${whereSql}
          ORDER BY COALESCE(fecha_publicacion, substr(primera_vez, 1, 10)) DESC, titulo
          LIMIT ? OFFSET ?`,
@@ -101,6 +104,7 @@ function linkSimulador(r: string): string {
   return u.pathname + u.search;
 }
 const linkCv = '/revisar-cv?ref=vacantes';
+const linkCotejo = (id: string) => `/comparar-cv/?vacante=${encodeURIComponent(id)}&ref=vacantes`;
 
 // Rol de la vacante → landing del libro (src/lib/libros.ts). Solo roles con libro a la venta.
 // Analistas de inteligencia de mercado, pronóstico, insights, HEOR/HTA y acceso hacen el trabajo que
@@ -275,8 +279,10 @@ import { navLinks, esActual } from '../lib/nav';
               <a href={linkSimulador(v.rol)} class="vac-tool" data-tool="simulador" data-id={v.id}>Practica la entrevista</a>
             )}
             <a href={linkCv} class="vac-tool" data-tool="cv" data-id={v.id}>Revisa tu CV</a>
-            {/* 10 nov 2026: comparación con esta vacante; oculto salvo tráfico interno (?interno=1) hasta diciembre. */}
-            <a data-href={`/comparar-cv/?vacante=${encodeURIComponent(v.id)}&ref=vacantes`} rel="nofollow" class="vac-tool vac-cotejo" data-tool="cotejo" data-id={v.id} hidden>Compara tu CV con esta vacante</a>
+            {/* Comparación con esta vacante: visible con cotejo_publico = 1 o con tráfico interno. Solo si la vacante tiene descripción. */}
+            {v.comparable === 1 && (
+              <a href={cotejoAbierto ? linkCotejo(v.id) : undefined} data-href={linkCotejo(v.id)} rel="nofollow" class="vac-tool vac-cotejo" data-tool="cotejo" data-id={v.id} hidden={!cotejoAbierto}>Compara tu CV con esta vacante</a>
+            )}
             {libroDe(v) && (
               <a href={linkLibro(libroDe(v)!)} class="vac-tool" data-tool="libro" data-id={v.id}>Libro: {libroDe(v)!.titulo}</a>
             )}
@@ -396,7 +402,7 @@ import { navLinks, esActual } from '../lib/nav';
 </style>
 
 <script>
-  // 10 nov 2026: el botón de comparación solo se ve con tráfico interno hasta el lanzamiento de diciembre.
+  // Con cotejo_publico apagado, el botón de comparación solo se ve con tráfico interno.
   if ((window as unknown as { __interno?: boolean }).__interno) {
     // Sin href en el HTML (los rastreadores no lo siguen); se pone aquí solo para tráfico interno.
     document.querySelectorAll<HTMLAnchorElement>('.vac-cotejo').forEach((el) => {

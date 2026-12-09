@@ -45,6 +45,17 @@ Química Farmacéutico Bióloga, Universidad Nacional, 2019.
 Analista de control de calidad, Laboratorio X, 2020-2023: liberación de lotes y estudios de estabilidad por HPLC.
 Inglés avanzado (C1).`;
 
+await prueba('interruptor cotejo_publico: solo abre con "1"; sin KV, sin llave o con KV caído queda cerrado', async () => {
+  const { cotejoPublico } = await import('../src/lib/cotejo-publico.ts');
+  const env = (get) => ({ CV_LIMITS: { get } });
+  assert.equal(await cotejoPublico(env(async (k) => (k === 'cotejo_publico' ? '1' : null))), true);
+  for (const v of [null, '0', '', 'true']) assert.equal(await cotejoPublico(env(async () => v)), false);
+  assert.equal(await cotejoPublico(env(async () => { throw new Error('kv'); })), false);
+  assert.equal(await cotejoPublico({}), false);
+  assert.equal(await cotejoPublico(undefined), false);
+  const ev = readFileSync(new URL('../src/pages/api/vacantes-evento.ts', import.meta.url), 'utf8');
+  assert.match(ev, /HERRAMIENTAS = new Set\(\[[^\]]*'cotejo'/);
+});
 await prueba('prioridad: obligación en la marca → indispensable; sin señal (sin marca o "What we are looking for") → sin_indicar', () => {
   assert.equal(prioridadPorMarca("Bachelor's degree in pharmacy", 'Required qualifications and experience:'), 'indispensable');
   assert.equal(prioridadPorMarca('Advanced proficiency in English', "What We're Looking For"), 'sin_indicar');
@@ -198,7 +209,8 @@ await prueba('prompts: sin consejos de redacción; el modelo copia la marca, no 
 
 await prueba('endpoint: interno hasta diciembre, sin evidencia del CV en la respuesta pública, IP solo como hash', () => {
   const src = readFileSync(new URL('../src/pages/api/cv-cotejo.ts', import.meta.url), 'utf8');
-  assert.ok(src.includes("(await limitsKV.get('cotejo_publico')) === '1'"));
+  assert.ok(src.includes('const publico = await cotejoPublico(env);'));
+  assert.ok(src.includes('if (!publico && !attr.interno && !conLlave) return'));
   assert.ok(src.includes("return json({ error: 'no_disponible'"));
   assert.ok(src.includes("anthropic_paused"));
   assert.ok(src.includes('nunca la IP'));

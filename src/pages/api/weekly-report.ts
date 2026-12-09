@@ -1019,6 +1019,7 @@ interface CvMedidaStats {
   ingreso_bruto_7d: number;       // suma de monto (MXN, después de cupones)
   ingreso_neto_7d: number | null; // suma de neto si Stripe ya lo tenía
   reembolsos_7d: number;          // ventas de la semana ya marcadas como reembolsadas
+  cotejo_por_ref_7d: Record<string, number>; // comparaciones vistas según la puerta: cv, vacantes, linkedin, correo, directo
   por_idioma_7d: Record<string, number>; // de cvmedida_generado
   por_rol_7d: Record<string, number>;    // de cvmedida_generado
   fallas_por_motivo_7d: Record<string, number>;
@@ -1027,7 +1028,7 @@ interface CvMedidaStats {
 
 async function buildCvMedida(db: D1Database, desde: string, hasta: string, desdePrev: string): Promise<CvMedidaStats> {
   const lista = CVM_EVENTOS.map((e) => `'${e}'`).join(',');
-  const [cur, prev, gen, fallas, ventas] = await db.batch([
+  const [cur, prev, gen, fallas, ventas, refs] = await db.batch([
     db.prepare(`SELECT evento, COUNT(*) AS n FROM eventos WHERE evento IN (${lista}) AND interno = 0 AND ts >= ?1 AND ts < ?2 GROUP BY evento`).bind(desde, hasta),
     db.prepare(`SELECT evento, COUNT(*) AS n FROM eventos WHERE evento IN (${lista}) AND interno = 0 AND ts >= ?1 AND ts < ?2 GROUP BY evento`).bind(desdePrev, desde),
     db
@@ -1044,6 +1045,9 @@ async function buildCvMedida(db: D1Database, desde: string, hasta: string, desde
         `SELECT COUNT(*) AS n, COALESCE(SUM(monto), 0) AS bruto, SUM(neto) AS neto, SUM(CASE WHEN estado != 'pagada' THEN 1 ELSE 0 END) AS reemb
          FROM ventas WHERE producto = 'cv-medida' AND interno = 0 AND livemode = 1 AND COALESCE(monto, 0) > 0 AND creado >= ?1 AND creado < ?2`,
       )
+      .bind(desde, hasta),
+    db
+      .prepare(`SELECT json_extract(extra, '$.ref') AS ref, COUNT(*) AS n FROM eventos WHERE evento = 'cvm_cotejo_visto' AND interno = 0 AND ts >= ?1 AND ts < ?2 GROUP BY 1`)
       .bind(desde, hasta),
   ]);
   const aMapa = (rows: unknown[] | undefined) => {
@@ -1063,6 +1067,8 @@ async function buildCvMedida(db: D1Database, desde: string, hasta: string, desde
     sumar(por_rol_7d, r.rol, r.n);
     sumar(modelo_7d, r.modelo, r.n);
   }
+  const cotejo_por_ref_7d: Record<string, number> = {};
+  for (const r of (refs.results ?? []) as Array<{ ref: unknown; n: number }>) sumar(cotejo_por_ref_7d, r.ref, r.n);
   const fallas_por_motivo_7d: Record<string, number> = {};
   for (const r of (fallas.results ?? []) as Array<{ motivo: unknown; n: number }>) sumar(fallas_por_motivo_7d, r.motivo, r.n);
   const v = ((ventas.results ?? [])[0] ?? {}) as { n?: number; bruto?: number; neto?: number | null; reemb?: number };
@@ -1073,6 +1079,7 @@ async function buildCvMedida(db: D1Database, desde: string, hasta: string, desde
     ingreso_bruto_7d: +(v.bruto ?? 0).toFixed(2),
     ingreso_neto_7d: typeof v.neto === 'number' ? +v.neto.toFixed(2) : null,
     reembolsos_7d: v.reemb ?? 0,
+    cotejo_por_ref_7d,
     por_idioma_7d,
     por_rol_7d,
     fallas_por_motivo_7d,

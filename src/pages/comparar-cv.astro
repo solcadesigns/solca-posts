@@ -1,7 +1,7 @@
 ---
 /**
- * /comparar-cv · comparación gratis del CV con una vacante (10 nov 2026). Interna hasta el lanzamiento de diciembre:
- * noindex, sin enlaces públicos; la API responde solo a tráfico interno (?interno=1) o con cotejo_publico = 1.
+ * /comparar-cv · comparación gratis del CV con una vacante (10 nov 2026). Mientras `cotejo_publico` esté apagado
+ * (lib/cotejo-publico.ts): noindex, sin enlaces públicos y la API responde solo a tráfico interno (?interno=1).
  * Especificación: ../consultoria/investigacion/2026-12-spec-recorrido-revisor-cv-medida.md
  *
  * Entradas:
@@ -13,6 +13,7 @@ import BaseLayout from '../layouts/BaseLayout.astro';
 import { CONSENT_COMMON, CONSENT_MSG, CONSENT_TEXT, privacidadHtml } from '../lib/consent';
 import { COTEJO_MIN_CV, COTEJO_MAX_CV, COTEJO_MIN_VACANTE, COTEJO_MAX_VACANTE, COTEJO_MAX_DETALLE } from '../lib/cv-cotejo';
 import { CVM_PRECIO_TEXTO } from '../lib/cv-medida';
+import { cotejoPublico } from '../lib/cotejo-publico';
 
 export const prerender = false;
 
@@ -20,6 +21,7 @@ const consentPrivacidadHtml = privacidadHtml('cotejo');
 // 11 nov 2026: preguntas antes del pago y resumen con el pago del CV a la medida.
 const cvmConsent = CONSENT_TEXT['cv-medida'];
 const cvmPrivacidadHtml = privacidadHtml('cv-medida');
+const publico = await cotejoPublico((Astro.locals as { runtime?: { env?: Record<string, unknown> } }).runtime?.env);
 const vacanteId = (Astro.url.searchParams.get('vacante') ?? '').slice(0, 120);
 const refParam = Astro.url.searchParams.get('ref') ?? '';
 const pagoCancelado = Astro.url.searchParams.get('pago') === 'cancelado';
@@ -41,7 +43,7 @@ import { navLinks, esActual } from '../lib/nav';
   ogImage="/og/comparar-cv.png?v=20261119"
   title="Compara tu CV con una vacante · Solca"
   description="Pega una vacante y ve cuántos de sus requisitos indispensables aparecen en tu CV."
-  noindex={true}
+  noindex={!publico}
 >
 
 <nav class="nav">
@@ -216,6 +218,9 @@ import { navLinks, esActual } from '../lib/nav';
   const btn = $('submit-btn') as HTMLButtonElement | null;
   const uploadStatus = $('upload-status');
 
+  // UTM de la sesión (BaseLayout), no de la URL: quien llega desde el revisor o el buscador conserva su campaña.
+  const utmSesion = () => (window as unknown as { __utm?: Record<string, string> }).__utm ?? {};
+
   // CV y correo del revisor (sessionStorage, nunca en la URL).
   let cvGuardado = '';
   try {
@@ -336,7 +341,7 @@ import { navLinks, esActual } from '../lib/nav';
   function medir(product: string) {
     try {
       const w = window as unknown as { __attr?: () => Record<string, unknown> };
-      const utm = Object.fromEntries([...new URLSearchParams(location.search)].filter(([k]) => k.startsWith('utm_')));
+      const utm = utmSesion();
       const body = JSON.stringify({ event: 'cv_step', product, ...utm, ...(w.__attr ? w.__attr() : {}) });
       if (navigator.sendBeacon) navigator.sendBeacon('/api/simulator-events', new Blob([body], { type: 'application/json' }));
     } catch {
@@ -554,7 +559,7 @@ import { navLinks, esActual } from '../lib/nav';
     $('cot-espera')!.hidden = false;
     try {
       const w = window as unknown as { __attr?: () => Record<string, unknown> };
-      const utm = Object.fromEntries([...new URLSearchParams(location.search)].filter(([k]) => k.startsWith('utm_')));
+      const utm = utmSesion();
       const res = await fetch('/api/cv-cotejo', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },

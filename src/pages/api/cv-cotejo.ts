@@ -3,7 +3,7 @@
  * Lógica en src/lib/cv-cotejo.ts; especificación en ../consultoria/investigacion/2026-12-spec-recorrido-revisor-cv-medida.md
  *
  * Interna hasta el lanzamiento de diciembre: solo responde con la bandera de tráfico propio (`interno: true`, que
- * BaseLayout manda tras abrir el sitio con ?interno=1) o con x-stats-key. Para abrirla al público:
+ * BaseLayout manda tras abrir el sitio con ?interno=1) o con x-stats-key. Para abrirla al público (lib/cotejo-publico.ts):
  *   npx wrangler kv key put --binding=CV_LIMITS cotejo_publico 1 --remote
  *
  * Body: { cv, vacante? | vacanteId?, email, consent: true, ref?, aid/ft/lt/interno, utm_* }
@@ -32,6 +32,7 @@ import {
 import { extractAttribution, emailHashFull } from '../../lib/attribution';
 import { extractUtms } from '../../lib/utm';
 import { registrarConsentimiento, CONSENT_MSG } from '../../lib/consent';
+import { cotejoPublico } from '../../lib/cotejo-publico';
 import { guardarEventoD1, registrarModeloD1 } from '../../lib/eventos-d1';
 
 export const prerender = false;
@@ -66,7 +67,7 @@ export const POST: APIRoute = async ({ request, locals, clientAddress }) => {
   const statsKey = env.STATS_KEY as string | undefined;
   const conLlave = Boolean(statsKey) && request.headers.get('x-stats-key') === statsKey;
   const limitsKV = env.CV_LIMITS as KVNamespace | undefined;
-  const publico = limitsKV ? (await limitsKV.get('cotejo_publico')) === '1' : false;
+  const publico = await cotejoPublico(env);
   if (!publico && !attr.interno && !conLlave) return json({ error: 'no_disponible', message: 'Esta herramienta todavía no está disponible.' }, 404);
   const interno = attr.interno === true || conLlave;
 

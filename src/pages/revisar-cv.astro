@@ -13,6 +13,9 @@ const consentErrMsg = CONSENT_MSG.privacidad_requerida;
 // 24 nov 2026: + calidad, laboratorio e I+D, gestión de datos clínicos y ciencia de datos y bioestadística (mismo patrón).
 import { ROLE_OPTIONS, ROL_NO_SEGURO, ROL_NO_SEGURO_LABEL, WAITLIST_BOTON, WAITLIST_NOTA } from '../lib/cv-review-rubric';
 const roleOptions = ROLE_OPTIONS;
+// 8 dic 2026: con cotejo_publico = 1 el puente a la comparación reemplaza a "Avísame".
+import { cotejoPublico } from '../lib/cotejo-publico';
+const cotejoAbierto = await cotejoPublico((Astro.locals as { runtime?: { env?: Record<string, unknown> } }).runtime?.env);
 
 const cursoURL = 'https://go.hotmart.com/B104495115T';
 const newsletterURL =
@@ -287,12 +290,16 @@ import { navLinks, esActual } from '../lib/nav';
       </p>
     </article>
 
-    <aside class="result-card result-bridge" id="waitlist-card">
+    <aside class="result-card result-bridge" id="waitlist-card" data-cotejo={cotejoAbierto ? '1' : undefined}>
       <p class="bridge-line">Este análisis es general; no compara tu CV con una vacante.</p>
-      <button type="button" id="waitlist-btn" class="btn btn-secondary btn-navy">{WAITLIST_BOTON}</button>
-      <p class="field-help" id="waitlist-note">{WAITLIST_NOTA}</p>
-      <p class="bridge-done" id="waitlist-done" role="status" hidden></p>
-      <!-- 10 nov 2026: puente a la comparación con una vacante. Solo tráfico interno (?interno=1) hasta diciembre. -->
+      {!cotejoAbierto && (
+        <>
+          <button type="button" id="waitlist-btn" class="btn btn-secondary btn-navy">{WAITLIST_BOTON}</button>
+          <p class="field-help" id="waitlist-note">{WAITLIST_NOTA}</p>
+          <p class="bridge-done" id="waitlist-done" role="status" hidden></p>
+        </>
+      )}
+      <!-- Puente a la comparación con una vacante: con cotejo_publico = 1 o con tráfico interno (?interno=1). -->
       <a class="btn btn-secondary btn-navy" id="cotejo-link" data-href="/comparar-cv/?ref=cv" rel="nofollow" hidden>¿Tienes una vacante en mente? Compárala gratis</a>
     </aside>
 
@@ -1524,6 +1531,7 @@ import { navLinks, esActual } from '../lib/nav';
   });
 
   // ---- "Avísame cuando esté disponible" (CV adaptado a una vacante) ----
+  document.getElementById('cotejo-link')?.addEventListener('click', () => cvStep('puente_cotejo'));
   const waitlistBtn = document.getElementById('waitlist-btn') as HTMLButtonElement | null;
   waitlistBtn?.addEventListener('click', async () => {
     if (!waitlistBtn || !lastEmail) return;
@@ -1640,8 +1648,8 @@ import { navLinks, esActual } from '../lib/nav';
       const data = (await res.json()) as Result;
       lastEmail = payload.email.toLowerCase();
       lastRol = payload.rol_objetivo ?? '';
-      // 10 nov 2026: CV, correo y rol pasan a /comparar-cv por sessionStorage (nunca en la URL). Solo interno por ahora.
-      if ((window as unknown as { __interno?: boolean }).__interno) {
+      // 10 nov 2026: CV, correo y rol pasan a /comparar-cv por sessionStorage (nunca en la URL).
+      if (document.getElementById('waitlist-card')?.dataset.cotejo === '1' || (window as unknown as { __interno?: boolean }).__interno) {
         try {
           sessionStorage.setItem('solca_cotejo', JSON.stringify({ cv: payload.cv, email: lastEmail, rol: lastRol }));
         } catch {
