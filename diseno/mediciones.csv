@@ -1,0 +1,4 @@
+fecha,version,cambio,metrica,linea_base,fuente,revisar
+2026-12-09,portada-v2,"Rediseño de portada: 8 secciones, cadena vacante-comparación, simulador nuevo en portada, page_viewed en /","page_viewed path=/ (portada)",0 en 60 días (no se registraba),D1 eventos,"2, 4 y 12 semanas tras publicar"
+2026-12-09,portada-v2,idem,"portada_uso tag=portada-v2 por caso (cta:*, libro:*, verbos:*)",sin línea base (evento nuevo),D1 eventos,"2, 4 y 12 semanas tras publicar"
+2026-12-09,portada-v2,idem,"llegadas a /comparar-cv con ref=home",sin línea base (ref nuevo),"D1 eventos (product cv-medida, extra.ref)","2, 4 y 12 semanas tras publicar"

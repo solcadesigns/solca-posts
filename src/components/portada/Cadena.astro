@@ -1,0 +1,89 @@
+---
+// Vacantes, comparación y CV a la medida en una sola sección (9 dic 2026): son los tres pasos de un mismo recorrido.
+// La ficha es un ejemplo real: una vacante de Assistant CRA en México del buscador, comparada con un CV de prueba
+// (prueba del 9 dic 2026, _prueba-real/ en la rama cv-medida-fidelidad). Requisitos traducidos; estados tal cual salieron.
+// Sin JavaScript se ve todo marcado; con movimiento, los sellos caen uno por uno al llegar.
+import { FUENTES } from '../../lib/vacantes-fuentes';
+import { CVM_PRECIO_TEXTO } from '../../lib/cv-medida';
+import { CV_MEDIDA_EN_PORTADA, INGENIERIA_INVERSA, VISTA_PREVIA } from '../../lib/portada';
+
+const requisitos: [string, 'si' | 'parcial' | 'no'][] = [
+  ['Licenciatura en ciencias de la vida o afín', 'si'],
+  ['Experiencia previa equivalente a 0 a 2 años', 'parcial'],
+  ['Buenas Prácticas Clínicas de la guía internacional ICH (ICH-GCP)', 'parcial'],
+  ['Extraer información de los sistemas del estudio (captura electrónica de datos y gestión del ensayo)', 'no'],
+];
+const etiqueta = { si: 'Aparece', parcial: 'En parte', no: 'No aparece' };
+const conteo = (e: string) => requisitos.filter(([, x]) => x === e).length;
+const paises = ['México', 'Brasil', 'Argentina', 'Colombia', 'Chile', 'Perú', 'España'];
+// Paso reservado: en producción solo cuando la herramienta exista; en la vista previa, oculto salvo ?ii=1.
+const conInversa = INGENIERIA_INVERSA.lista || VISTA_PREVIA;
+---
+<section class="cad" id="vacantes" aria-labelledby="cad-t">
+  <div class="container cad-grid">
+    <div class="cad-texto">
+      <h2 id="cad-t" class="section-title">Vacantes pharma en LATAM y España, directo de cada empresa</h2>
+      <p class="cad-cifra"><b data-cuenta={FUENTES.length}>{FUENTES.length}</b> <span>farmacéuticas, CROs, empresas de tecnología médica y consultoras de ciencias de la vida, leídas de sus portales de empleo oficiales.</span></p>
+      <p class="section-lead">Se actualizan constantemente. Filtra por país, rol y nivel, y postúlate en el sitio de la empresa, sin intermediarios.</p>
+      <ul class="cad-paises" aria-label="Países">{paises.map((p) => <li>{p}</li>)}</ul>
+    </div>
+
+    <figure class="cad-ficha" data-mov>
+      <figcaption>Ejemplo: 4 de los 12 requisitos de una vacante real del buscador, comparada con un CV de prueba</figcaption>
+      <div class="cad-hoja">
+        <p class="cad-puesto">Assistant CRA <span>(Clinical Research Associate: asistente de monitoreo clínico) · México</span></p>
+        <ul class="cad-req">
+          {requisitos.map(([r, e], i) => (
+            <li style={`--i:${i}`}><span>{r}</span><b class={`cad-sello cad-${e}`}>{etiqueta[e]}</b></li>
+          ))}
+        </ul>
+        <p class="cad-suma">{conteo('si')} aparece · {conteo('parcial')} en parte · {conteo('no')} no aparece</p>
+      </div>
+    </figure>
+
+    <ol class:list={['cad-pasos', conInversa && 'con-inversa']}>
+      <li class="cad-paso">
+        <span class="cad-n" aria-hidden="true">1</span>
+        <div>
+          <h3><a href="/vacantes/?ref=home" data-caso="vacantes">Busca la vacante</a></h3>
+          <p>Por país, rol y nivel.</p>
+        </div>
+        <b class="cad-precio">Gratis</b>
+      </li>
+      {conInversa && (
+        <li class="cad-paso cad-inversa" data-inversa hidden={!INGENIERIA_INVERSA.lista}>
+          <span class="cad-n" aria-hidden="true">o</span>
+          <div>
+            <h3>{INGENIERIA_INVERSA.href ? <a href={INGENIERIA_INVERSA.href} data-caso="cv-a-vacantes">Empieza por tu CV</a> : 'Empieza por tu CV'}</h3>
+            <p>Te mostramos las vacantes activas que más se acercan a tu perfil.</p>
+          </div>
+          <b class="cad-precio">{INGENIERIA_INVERSA.lista ? 'Gratis' : 'Próximamente'}</b>
+        </li>
+      )}
+      <li class="cad-paso">
+        <span class="cad-n" aria-hidden="true">2</span>
+        <div>
+          <h3><a href="/comparar-cv?ref=home" data-caso="comparar-cv">Compara tu CV con la vacante</a></h3>
+          <p>Qué requisitos aparecen en tu CV, cuáles en parte y cuáles faltan.</p>
+        </div>
+        <b class="cad-precio">Gratis</b>
+      </li>
+      {(CV_MEDIDA_EN_PORTADA || VISTA_PREVIA) && (
+      <li class="cad-paso cad-pago">
+        <span class="cad-n" aria-hidden="true">3</span>
+        <div>
+          <h3>Tu CV a la medida de la vacante</h3>
+          <p>Al terminar la comparación puedes pedir tu CV redactado para esa vacante, en Word editable, en español o inglés según la vacante.</p>
+        </div>
+        <b class="cad-precio">{CVM_PRECIO_TEXTO}</b>
+      </li>
+      )}
+    </ol>
+  </div>
+</section>
+{VISTA_PREVIA && !INGENIERIA_INVERSA.lista && (
+  <script>
+    // Vista previa: ?ii=1 muestra el paso reservado para "tu CV contra las vacantes".
+    if (new URLSearchParams(location.search).get('ii') === '1') document.querySelector<HTMLElement>('[data-inversa]')!.hidden = false;
+  </script>
+)}

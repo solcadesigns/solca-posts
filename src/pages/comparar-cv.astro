@@ -25,7 +25,8 @@ const publico = await cotejoPublico((Astro.locals as { runtime?: { env?: Record<
 const vacanteId = (Astro.url.searchParams.get('vacante') ?? '').slice(0, 120);
 const refParam = Astro.url.searchParams.get('ref') ?? '';
 const pagoCancelado = Astro.url.searchParams.get('pago') === 'cancelado';
-const ref = ['cv', 'vacantes', 'linkedin', 'correo'].includes(refParam) ? refParam : 'directo';
+// 9 dic 2026: + home (portada).
+const ref = ['cv', 'vacantes', 'linkedin', 'correo', 'home'].includes(refParam) ? refParam : 'directo';
 let vac: { titulo: string; empresa: string; url: string } | null = null;
 if (vacanteId) {
   const db = (Astro.locals as { runtime?: { env?: Record<string, unknown> } }).runtime?.env?.SIMULATOR_METRICS_DB as D1Database | undefined;

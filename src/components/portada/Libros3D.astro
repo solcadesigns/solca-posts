@@ -15,7 +15,7 @@ const HOJAS = 6;
         <div class="l3-pagina l3-der">
           <p class="l3-cab"><span class="l3-movil">{l.titulo}</span><span class="l3-esc">Cinco módulos</span></p>
           <ol>{l.modulos.map((m) => <li>{m.titulo}</li>)}</ol>
-          <a href={`/libros/${l.slug}/?ref=home-3d`}>Ver qué incluye</a>
+          <a href={`/libros/${l.slug}/?ref=home-3d`} data-caso={`libro-${l.modulo}`}>Ver qué incluye</a>
         </div>
         {Array.from({ length: HOJAS }, (_, h) => <div class="l3-hoja" style={`--h:${h}`} aria-hidden="true"><i></i><i></i></div>)}
         <div class="l3-hoja l3-ult">
@@ -39,10 +39,7 @@ const HOJAS = 6;
   const quieto = matchMedia('(prefers-reduced-motion: reduce)').matches;
   const ANG = [-33, -11, 11, 33]; let activo = 0, reloj = 0;
   nav.hidden = false;
-  const medir = (product: string) => {
-    const w = window as any, u = w.__utm || {};
-    navigator.sendBeacon?.('/api/simulator-events', new Blob([JSON.stringify({ event: 'portada_uso', product, path: location.pathname, utm_source: u.utm_source, utm_medium: u.utm_medium, utm_campaign: u.utm_campaign, referrer: document.referrer || undefined, ...(w.__attr ? w.__attr() : {}) })], { type: 'application/json' }));
-  };
+  const medir = (product: string) => (window as any).__portada?.(product);
   const elegir = (i: number) => {
     if (i === activo) return; activo = i; clearTimeout(reloj);
     botones.forEach((b, j) => b.setAttribute('aria-pressed', String(j === i)));

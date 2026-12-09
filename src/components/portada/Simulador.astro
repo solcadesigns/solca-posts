@@ -1,0 +1,40 @@
+---
+// Simulador de entrevistas en la portada (9 dic 2026; antes no aparecía). Precios, sesiones y roles: los de
+// src/pages/simulador-entrevistas/index.astro. La pieza muestra el formato de la sesión gratis (5 preguntas y reporte),
+// sin inventar preguntas: las preguntas reales las genera la IA en cada sesión.
+const planes = [
+  { nombre: 'Gratis', precio: '$0 MXN', que: '1 sesión · llamada inicial con reclutador (5 preguntas)' },
+  { nombre: 'Básico', precio: '$199 MXN', que: '3 sesiones · cualquier etapa' },
+  { nombre: 'Premium', precio: '$349 MXN', que: '5 sesiones · cualquier etapa' },
+];
+---
+<section class="sim" id="simulador" aria-labelledby="sim-t">
+  <div class="container sim-grid">
+    <div class="sim-texto">
+      <h2 id="sim-t" class="section-title">Practica la entrevista antes de la real</h2>
+      <p class="section-lead">Sube tu CV, elige la etapa (llamada inicial en la sesión gratis; técnica o práctica general en los planes de pago) y responde por escrito o dictando, según tu navegador. Al terminar recibes un reporte por correo con feedback estructurado. Diseñado para MSL, CRA, Project Manager clínico, Regulatory Affairs, HEOR (economía de la salud y resultados), Farmacovigilancia y otros roles clínicos.</p>
+      <table class="sim-planes">
+        <caption class="sr-only">Planes del simulador</caption>
+        <tbody>
+          {planes.map((p) => <tr><th scope="row">{p.nombre}</th><td>{p.que}</td><td class="sim-precio">{p.precio}</td></tr>)}
+        </tbody>
+      </table>
+      <a href="/simulador-entrevistas?ref=home" class="btn btn-large sim-btn" data-caso="simulador">Empezar con la sesión gratis</a>
+      <p class="sim-fino">Las preguntas son generadas por IA basadas en patrones reales, pero no provienen de empresas específicas. Practicar no garantiza que pases la entrevista.</p>
+    </div>
+    <div class="sim-pieza" data-mov aria-hidden="true">
+      <div class="sim-sesion">
+        <p class="sim-cab">Llamada inicial con reclutador</p>
+        <ol class="sim-pasos">
+          {[1, 2, 3, 4, 5].map((n) => <li style={`--i:${n - 1}`}><span>{n}</span></li>)}
+        </ol>
+        <p class="sim-pie">5 preguntas · por escrito o dictando</p>
+      </div>
+      <div class="sim-reporte">
+        <p class="sim-cab">Reporte de tu sesión</p>
+        <i></i><i></i><i></i><i></i>
+        <p class="sim-pie">PDF a tu correo</p>
+      </div>
+    </div>
+  </div>
+</section>

@@ -63,3 +63,6 @@ _docs/~$*
 # cómo evolucionan las queries, borra esta línea.
 _docs/GSC_SIGNALS_LATEST.json
 scripts/out/
+
+# Verificaciones locales del diseño
+_verif/

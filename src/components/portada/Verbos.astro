@@ -1,8 +1,10 @@
 ---
-// Pares tomados tal cual de la tabla "Traducción uno" del artículo enlazado.
+// Traducir + revisor de CV en una sola sección (9 dic 2026): los verbos muestran la idea y el revisor la aplica a tu CV.
+// Pares tomados tal cual de la tabla "Traducción uno" del artículo enlazado. Textos del revisor: los de la sección
+// que existía en la portada (20 criterios, ~30 segundos, el CV no se guarda).
 const pares = [['Estudié', 'Analicé'], ['Colaboré en', 'Coordiné'], ['Trabajé con', 'Negocié con'], ['Escribí', 'Documenté'], ['Aprendí', 'Implementé']];
 ---
-<section class="vb" aria-labelledby="vb-t" data-modo="industria">
+<section class="vb" id="revisar-cv-teaser" aria-labelledby="vb-t" data-modo="industria">
   <div class="container vb-grid">
     <div class="vb-texto">
       <h2 id="vb-t">El mismo trabajo se lee distinto según qué verbo abre la línea</h2>
@@ -10,24 +12,29 @@ const pares = [['Estudié', 'Analicé'], ['Colaboré en', 'Coordiné'], ['Trabaj
       <div class="vb-sw" role="group" aria-label="Idioma del CV" hidden>
         <button type="button" data-m="academia" aria-pressed="false">Academia</button><button type="button" data-m="industria" aria-pressed="true">Industria</button>
       </div>
-      <a class="vb-link" href="/blog/habilidades-project-management-cv-pharma-traducir-academia/">Cómo traducir tu CV sin inventar nada</a>
+      <a class="vb-link" href="/blog/habilidades-project-management-cv-pharma-traducir-academia/" data-caso="verbos-articulo">Cómo traducir tu CV sin inventar nada</a>
     </div>
     <ul class="vb-lista">
       {pares.map(([a, b], i) => <li style={`--i:${i}`}><span class="vb-a">{a}</span><span class="sr-only"> se traduce como </span><span class="vb-b">{b}</span></li>)}
     </ul>
+    <div class="vb-cv">
+      <p class="vb-cv-t">Haz la prueba con tu CV</p>
+      <p>Sube tu CV en PDF o pega el texto y recibe en unos 30 segundos un análisis contra 20 criterios de redacción y estructura para procesos de selección en la industria farmacéutica, con recomendaciones concretas por cada uno. Gratis.</p>
+      <a href="/revisar-cv" class="btn btn-large vb-cv-btn" data-caso="revisar-cv">Analizar mi CV gratis</a>
+      <p class="vb-cv-fino">El texto de tu CV se procesa con IA y <strong>no se guarda</strong>; solo si el análisis falla se conserva hasta 48 horas para reintentarlo. Tu correo se usa para enviarte el análisis; los correos con recursos solo llegan si los aceptas, y te puedes dar de baja cuando quieras. Ver <a href="/privacidad">aviso de privacidad</a>.</p>
+    </div>
   </div>
 </section>
 <script>
   const s = document.querySelector<HTMLElement>('.vb')!, sw = s.querySelector<HTMLElement>('.vb-sw')!, bs = [...sw.querySelectorAll('button')];
-  sw.hidden = false; s.classList.add('viva');
+  // Con movimiento reducido no hay relevo: quedan los dos verbos a la vista y el selector no hace falta.
+  const quieto = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  if (!quieto) { sw.hidden = false; s.classList.add('viva'); }
   const poner = (m: string) => { s.dataset.modo = m; bs.forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.m === m))); };
   let tocado = false;
-  bs.forEach((b) => b.addEventListener('click', () => {
-    tocado = true; poner(b.dataset.m!);
-    navigator.sendBeacon?.('/api/simulator-events', new Blob([JSON.stringify({ event: 'portada_uso', product: 'verbos:' + b.dataset.m, path: location.pathname, ...((window as any).__attr ? (window as any).__attr() : {}) })], { type: 'application/json' }));
-  }));
+  bs.forEach((b) => b.addEventListener('click', () => { tocado = true; poner(b.dataset.m!); (window as any).__portada?.('verbos:' + b.dataset.m); }));
   // Al llegar, los verbos académicos se traducen una sola vez.
-  if (!matchMedia('(prefers-reduced-motion: reduce)').matches && s.getBoundingClientRect().top > innerHeight * .6) {
+  if (!quieto && s.getBoundingClientRect().top > innerHeight * .6) {
     poner('academia');
     new IntersectionObserver(([x], o) => { if (x.isIntersecting) { o.disconnect(); setTimeout(() => { if (!tocado) poner('industria'); }, 900); } }, { threshold: .55 }).observe(s.querySelector('.vb-lista')!);
   }

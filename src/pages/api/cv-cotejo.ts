@@ -41,7 +41,7 @@ const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 const MAX_POR_CORREO_DIA = 5;
 const MAX_POR_IP_DIA = 10;
 const TOPE_GLOBAL_DIA = 100;
-const REFS = new Set(['cv', 'vacantes', 'linkedin', 'correo', 'directo']);
+const REFS = new Set(['cv', 'vacantes', 'linkedin', 'correo', 'home', 'directo']);
 
 const json = (data: unknown, status = 200) =>
   new Response(JSON.stringify(data), { status, headers: { 'Content-Type': 'application/json; charset=utf-8' } });

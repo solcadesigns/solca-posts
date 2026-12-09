@@ -3,6 +3,11 @@ import BaseLayout from '../layouts/BaseLayout.astro';
 import { FUENTES } from '../lib/vacantes-fuentes';
 import Libros3D from '../components/portada/Libros3D.astro';
 import Verbos from '../components/portada/Verbos.astro';
+import Cadena from '../components/portada/Cadena.astro';
+import Simulador from '../components/portada/Simulador.astro';
+import BarraLetras from '../components/portada/BarraLetras.astro';
+import { PORTADA_VERSION, VISTA_PREVIA } from '../lib/portada';
+import '../styles/letras-portada.css';
 import '../styles/portada.css';
 
 // La portada no usa datos por visita: se genera al compilar, igual que /libros/<slug>.
@@ -35,6 +40,20 @@ import { navLinks, esActual } from '../lib/nav';
 >
 
 <div class="portada">
+<script is:inline define:vars={{ version: PORTADA_VERSION }}>
+  // Medidor de la portada: uso de piezas y clic en cada CTA con data-caso (portada_uso, tag = versión del diseño).
+  window.__portada = function (product) {
+    try {
+      var u = window.__utm || {};
+      var body = JSON.stringify(Object.assign({ event: 'portada_uso', product: product, tag: version, path: location.pathname, utm_source: u.utm_source, utm_medium: u.utm_medium, utm_campaign: u.utm_campaign, utm_content: u.utm_content, referrer: document.referrer || undefined }, window.__attr ? window.__attr() : {}));
+      if (navigator.sendBeacon) navigator.sendBeacon('/api/simulator-events', new Blob([body], { type: 'application/json' }));
+    } catch (_) {}
+  };
+  document.addEventListener('click', function (e) {
+    var a = e.target.closest && e.target.closest('.portada [data-caso]');
+    if (a) window.__portada('cta:' + a.getAttribute('data-caso'));
+  });
+</script>
 <!-- ==================== NAV ==================== -->
 <nav class="nav">
   <div class="nav-inner">
@@ -52,6 +71,7 @@ import { navLinks, esActual } from '../lib/nav';
 <section class="hero" id="top">
   <div class="container hero-grid">
     <div class="hero-text">
+      <span id="libros" class="ancla" aria-hidden="true"></span>
       <div class="eyebrow">
         <span class="dot"></span>
         <span>Ciencia y Consultoría</span>
@@ -61,281 +81,71 @@ import { navLinks, esActual } from '../lib/nav';
         Guía práctica para profesionales de ciencias de la salud —PhD, MD, PharmD, QFB, biólogos, químicos, biotecnólogos y afines— que quieren entrar a industria pharma en LATAM y España. Cinco libros que traducen tu formación al lenguaje de la industria: Project Manager, Medical Science Liaison, Clinical Research, Farmacovigilancia y Consultoría en ciencias de la vida.
       </p>
       <div class="hero-ctas">
-        <a href="/quiz-rol" class="btn btn-primary">Quiz · ¿Qué rol te queda?</a>
-        <a href="/revisar-cv" class="btn btn-secondary">Analizar mi CV</a>
+        <a href="/quiz-rol" class="btn btn-primary" data-caso="hero-quiz">Quiz · ¿Qué rol te queda?</a>
+        <a href="/revisar-cv" class="btn btn-secondary" data-caso="hero-revisar-cv">Analizar mi CV</a>
       </div>
       <p class="hero-supporting">
-        Dos apps gratuitas. <a href={linkedIn.newsletter} target="_blank" rel="noopener">O suscríbete al newsletter</a> · publico cada semana en LinkedIn.
+        Dos apps gratuitas. <a href={linkedIn.newsletter} target="_blank" rel="noopener" data-caso="hero-newsletter">O suscríbete al newsletter</a> · publico cada semana en LinkedIn.
       </p>
     </div>
     <Libros3D />
   </div>
 </section>
 
-<!-- ==================== TRUST STRIP ==================== -->
-<section class="trust-strip">
-  <div class="container trust-grid">
-    <div class="trust-item">
-      <div class="trust-num">5</div>
-      <div class="trust-label">Libros publicados</div>
+<!-- ==================== ORDEN (portada v2, 9 dic 2026) ====================
+  1. Libros por rol (arriba) · 2. Quiz si aún no eliges rol · 3. Traducir el CV y revisor gratis ·
+  4. Vacante, comparación y CV a la medida · 5. Simulador de entrevistas · 6. Curso · 7. Preguntas antes de comprar · 8. Sobre Solca.
+  Cada sección con data-mov tiene su movimiento al llegar (portada.css, "Movimiento por sección"). Sin JS o con
+  movimiento reducido se ve el estado final. -->
+
+<!-- ==================== QUIZ ==================== -->
+<section class="quiz-teaser" id="quiz-teaser">
+  <div class="container quiz-teaser-grid">
+    <div class="quiz-teaser-text">
+      <h2 class="quiz-teaser-title">¿No sabes a cuál rol pharma apuntar?</h2>
+      <p class="quiz-teaser-lead">
+        Doce preguntas sobre cómo trabajas, qué te energiza y qué prefieres. Resultado inmediato: te decimos cuál de los cinco roles pharma LATAM te queda mejor (PM clínico, MSL, Clinical Research, Farmacovigilancia o Life Sciences Consulting) y qué recurso Solca abordar primero.
+      </p>
+      <a href="/quiz-rol" class="btn btn-orange btn-large" data-caso="quiz">Tomar el quiz</a>
     </div>
-    <div class="trust-item">
-      <div class="trust-num">6</div>
-      <div class="trust-label">Países cubiertos · LATAM + España</div>
-    </div>
-    <div class="trust-item">
-      <div class="trust-num">100%</div>
-      <div class="trust-label">Fuentes verificables</div>
-    </div>
-    <div class="trust-item">
-      <div class="trust-num">Ciencias</div>
-      <div class="trust-label">de la salud · para todos los perfiles</div>
-    </div>
+    <figure class="quiz-teaser-visual" data-mov aria-hidden="true">
+      <div class="quiz-role-stack">
+        <div class="quiz-role-card top" style="--i:0"><span class="quiz-role-label">PM</span><span class="quiz-role-bar"><span class="quiz-role-fill" style="--w: 78%;"></span></span></div>
+        <div class="quiz-role-card" style="--i:1"><span class="quiz-role-label">MSL</span><span class="quiz-role-bar"><span class="quiz-role-fill" style="--w: 45%;"></span></span></div>
+        <div class="quiz-role-card" style="--i:2"><span class="quiz-role-label">CR</span><span class="quiz-role-bar"><span class="quiz-role-fill" style="--w: 38%;"></span></span></div>
+        <div class="quiz-role-card" style="--i:3"><span class="quiz-role-label">FV</span><span class="quiz-role-bar"><span class="quiz-role-fill" style="--w: 30%;"></span></span></div>
+        <div class="quiz-role-card" style="--i:4"><span class="quiz-role-label">Consulting</span><span class="quiz-role-bar"><span class="quiz-role-fill" style="--w: 22%;"></span></span></div>
+      </div>
+      <figcaption class="quiz-teaser-caption">Ejemplo de resultado</figcaption>
+    </figure>
   </div>
 </section>
 
 <Verbos />
 
-<!-- ==================== QUIZ TEASER ==================== -->
-<section class="quiz-teaser" id="quiz-teaser">
-  <div class="container quiz-teaser-grid">
-    <div class="quiz-teaser-text">
-      <div class="eyebrow">
-        <span class="dot"></span>
-        <span>Quiz de rol · 12 preguntas</span>
-      </div>
-      <h2 class="quiz-teaser-title">¿No sabes a cuál rol pharma apuntar?</h2>
-      <p class="quiz-teaser-lead">
-        Doce preguntas sobre cómo trabajas, qué te energiza y qué prefieres. Resultado inmediato: te decimos cuál de los cinco roles pharma LATAM te queda mejor (PM clínico, MSL, Clinical Research, Farmacovigilancia o Life Sciences Consulting) y qué recurso Solca abordar primero.
-      </p>
-      <a href="/quiz-rol" class="btn btn-orange btn-large">Tomar el quiz →</a>
-    </div>
-    <div class="quiz-teaser-visual" aria-hidden="true">
-      <div class="quiz-role-stack">
-        <div class="quiz-role-card top"><span class="quiz-role-label">PM</span><span class="quiz-role-bar"><span class="quiz-role-fill" style="width: 78%;"></span></span></div>
-        <div class="quiz-role-card"><span class="quiz-role-label">MSL</span><span class="quiz-role-bar"><span class="quiz-role-fill" style="width: 45%;"></span></span></div>
-        <div class="quiz-role-card"><span class="quiz-role-label">CR</span><span class="quiz-role-bar"><span class="quiz-role-fill" style="width: 38%;"></span></span></div>
-        <div class="quiz-role-card"><span class="quiz-role-label">FV</span><span class="quiz-role-bar"><span class="quiz-role-fill" style="width: 30%;"></span></span></div>
-        <div class="quiz-role-card"><span class="quiz-role-label">Consulting</span><span class="quiz-role-bar"><span class="quiz-role-fill" style="width: 22%;"></span></span></div>
-      </div>
-      <p class="quiz-teaser-caption">Ejemplo de resultado</p>
-    </div>
-  </div>
-</section>
+<Cadena />
 
-<!-- ==================== VACANTES (23 oct 2026) ==================== -->
-<section class="vacantes-teaser" id="vacantes">
-  <div class="container vacantes-teaser-grid">
-    <div>
-      <div class="eyebrow">
-        <span class="dot"></span>
-        <span>Vacantes</span>
-      </div>
-      <h2 class="section-title">Vacantes pharma en LATAM y España, directo de cada empresa</h2>
-      <p class="section-lead">
-        Vacantes de los portales de empleo oficiales de {FUENTES.length} farmacéuticas, CROs, empresas de tecnología médica y consultoras de ciencias de la vida. Se actualizan constantemente. Filtra por país, rol y nivel, y postúlate en el sitio de la empresa, sin intermediarios.
-      </p>
-      <a href="/vacantes/?ref=home" class="btn btn-orange btn-large">Ver vacantes →</a>
-    </div>
-    <ul class="vacantes-teaser-paises" aria-label="Países">
-      <li>México</li><li>Brasil</li><li>Argentina</li><li>Colombia</li><li>Chile</li><li>Perú</li><li>España</li>
-    </ul>
-  </div>
-</section>
-
-<!-- ==================== LIBROS ==================== -->
-<section class="libros" id="libros">
-  <div class="container">
-    <div class="section-header">
-      <div class="eyebrow">
-        <span class="dot"></span>
-        <span>La colección</span>
-      </div>
-      <h2 class="section-title">Cinco puertas a la industria farmacéutica</h2>
-      <p class="section-lead">
-        Cada libro funciona por separado; juntos forman un mapa del ecosistema. Cinco módulos por libro, cuadernos de trabajo, glosario inglés-español y referencias verificables. Sin promesas vacías.
-      </p>
-    </div>
-
-    <div class="libros-grid">
-      <!-- LIBRO 1 -->
-      <article class="libro-card">
-        <div class="libro-cover-wrap">
-          <img src="/covers/web/pm-640.webp" width="640" height="988" alt="Portada · Project Manager en pharma" class="libro-cover" loading="lazy" />
-        </div>
-        <div class="libro-body">
-          <h3 class="libro-title">Project Manager en pharma</h3>
-          <p class="libro-sub">Guía práctica para científicos de la salud · LATAM y España.</p>
-          <ul class="libro-meta">
-            <li>Metodologías Waterfall, Agile, Scrum, Kanban</li>
-            <li>Salarios LATAM y España (bandas EUR)</li>
-            <li>Módulo de IA para PMs</li>
-            <li>Introductorio · ideal para quienes inician carrera en pharma</li>
-          </ul>
-          <a href="/libros/project-manager/?ref=home" class="btn btn-primary btn-block">Ver qué incluye</a>
-        </div>
-      </article>
-
-      <!-- LIBRO 2 -->
-      <article class="libro-card">
-        <div class="libro-cover-wrap">
-          <img src="/covers/web/msl-640.webp" width="640" height="988" alt="Portada · Medical Science Liaison" class="libro-cover" loading="lazy" />
-        </div>
-        <div class="libro-body">
-          <h3 class="libro-title">Medical Science Liaison</h3>
-          <p class="libro-sub">Guía práctica para científicos de la salud · LATAM y España.</p>
-          <ul class="libro-meta">
-            <li>Compliance LATAM (5 países) + España (AEMPS, Farmaindustria)</li>
-            <li>BCMAS · MAPS · MSL Society</li>
-            <li>Módulo de IA para MSLs</li>
-            <li>Introductorio · ideal para quienes inician carrera en pharma</li>
-          </ul>
-          <a href="/libros/msl/?ref=home" class="btn btn-primary btn-block">Ver qué incluye</a>
-        </div>
-      </article>
-
-      <!-- LIBRO 3 -->
-      <article class="libro-card">
-        <div class="libro-cover-wrap">
-          <img src="/covers/web/cr-640.webp" width="640" height="988" alt="Portada · Clinical Research" class="libro-cover" loading="lazy" />
-        </div>
-        <div class="libro-body">
-          <h3 class="libro-title">Clinical Research</h3>
-          <p class="libro-sub">Guía práctica para científicos de la salud · LATAM y España.</p>
-          <ul class="libro-meta">
-            <li>ICH E6(R3) 2025 + AEMPS + CTIS + FDA (21 CFR)</li>
-            <li>Cinco países LATAM + España regulados</li>
-            <li>Módulo nuevo de IA en clinical research</li>
-            <li>Introductorio · ideal para quienes inician carrera en pharma</li>
-          </ul>
-          <a href="/libros/clinical-research/?ref=home" class="btn btn-primary btn-block">Ver qué incluye</a>
-        </div>
-      </article>
-
-      <!-- LIBRO 4 · publicado en Hotmart oct 2026 -->
-      <article class="libro-card">
-        <div class="libro-cover-wrap">
-          <img src="/covers/web/fv-640.webp" width="640" height="988" alt="Portada · Farmacovigilancia" class="libro-cover" loading="lazy" />
-        </div>
-        <div class="libro-body">
-          <h3 class="libro-title">Farmacovigilancia LATAM</h3>
-          <p class="libro-sub">Guía para el primer empleo.</p>
-          <ul class="libro-meta">
-            <li>ICSR, MedDRA y causalidad · ICH E2, EMA GVP y FDA</li>
-            <li>Salarios por país LATAM + España como referencia</li>
-            <li>Módulo de IA para farmacovigilancia</li>
-            <li>Introductorio · ideal para quienes inician carrera en pharma</li>
-          </ul>
-          <a href="/libros/farmacovigilancia/?ref=home" class="btn btn-primary btn-block">Ver qué incluye</a>
-        </div>
-      </article>
-      <!-- LIBRO 5 · publicado en Hotmart 28 oct 2026 -->
-      <article class="libro-card libro-featured">
-        <div class="libro-flag">Más reciente</div>
-        <div class="libro-cover-wrap">
-          <img src="/covers/web/consulting-640.webp" width="640" height="988" alt="Portada · Consultoría en ciencias de la vida" class="libro-cover" loading="lazy" />
-        </div>
-        <div class="libro-body">
-          <h3 class="libro-title">Consultoría en ciencias de la vida</h3>
-          <p class="libro-sub">Guía práctica para científicos de la salud · LATAM y España.</p>
-          <ul class="libro-meta">
-            <li>Árboles de problemas, escenarios, pronóstico y pirámide de Minto</li>
-            <li>Seis casos de entrevista resueltos</li>
-            <li>Módulo de IA en consultoría</li>
-            <li>Introductorio · ideal para quienes inician carrera en pharma</li>
-          </ul>
-          <a href="/libros/consultoria/?ref=home" class="btn btn-primary btn-block">Ver qué incluye</a>
-        </div>
-      </article>
-    </div>
-  </div>
-</section>
+<Simulador />
 
 <!-- ==================== CURSO ==================== -->
 <section class="curso" id="curso">
-  <div class="container">
-    <div class="curso-card">
-      <div class="curso-text">
-        <div class="eyebrow eyebrow-light">
-          <span class="dot"></span>
-          <span>Curso · siguiente paso</span>
-        </div>
-        <h2>De la ciencia a la industria: CV, LinkedIn y entrevistas</h2>
-        <p class="curso-lead">
-          Aprende a transformar tu formación académica y experiencia científica en una candidatura profesional para la industria farmacéutica, las CRO y sectores relacionados. Son 61 lecciones en video. Si sigues los módulos principales y una ruta profesional, necesitas unas 2.5 horas de video y 9 horas de actividades.
-        </p>
-        <ul class="curso-bullets">
-          <li>CV: organiza tu trayectoria y presenta tus logros con claridad y evidencias</li>
-          <li>LinkedIn: prepara tu perfil y aprende a contactar profesionales del sector</li>
-          <li>Entrevistas: practica preguntas técnicas, conductuales y etapas de selección</li>
-          <li>Rutas para investigación clínica, MSL, Project Management clínico, farmacovigilancia y consultoría</li>
-          <li>Plan de búsqueda de empleo de 12 semanas</li>
-        </ul>
-        <a href={hotmart.cursoCV} class="btn btn-orange btn-large" target="_blank" rel="noopener">Ver el curso en Hotmart</a>
-      </div>
-      <div class="curso-visual">
-        <div class="tier-diagram">
-          <div class="tier tier-free"><span>1</span><div><strong>Análisis de CV</strong><small>App gratuita · 30 seg.</small></div></div>
-          <div class="tier-arrow">↓</div>
-          <div class="tier tier-mid tier-current"><span>2</span><div><strong>Curso: CV y entrevistas</strong><small>Video · plantilla de CV</small></div></div>
-          <div class="tier-arrow">↓</div>
-          <div class="tier tier-top"><span>3</span><div><strong>Libros · por rol</strong><small>Profundidad por rol</small></div></div>
-        </div>
-      </div>
-    </div>
-  </div>
-</section>
-
-<!-- ==================== CV REVIEW TEASER ==================== -->
-<section class="lead-magnet" id="revisar-cv-teaser">
-  <div class="container lead-grid">
-    <div class="lead-text">
-      <div class="eyebrow eyebrow-light">
-        <span class="dot"></span>
-        <span>Recurso gratuito</span>
-      </div>
-      <h2 class="lead-title">Análisis profesional de tu CV en 30 segundos</h2>
-      <p class="lead-sub">
-        Pega el texto de tu CV y recibe feedback estructurado contra 20 criterios reales de selección en industria farmacéutica: coherencia del perfil, métricas, palabras clave, formato (una columna sin tablas ni gráficos facilita que los portales de empleo lean bien tu CV), posicionamiento profesional. Sin pago, sin compromiso.
+  <div class="container curso-v2">
+    <div class="curso-text">
+      <h2 class="section-title">De la ciencia a la industria: CV, LinkedIn y entrevistas</h2>
+      <p class="curso-lead">
+        Aprende a transformar tu formación académica y experiencia científica en una candidatura profesional para la industria farmacéutica, las CRO y sectores relacionados. Son 61 lecciones en video. Si sigues los módulos principales y una ruta profesional, necesitas unas 2.5 horas de video y 9 horas de actividades.
       </p>
-      <ul class="lead-checklist">
-        <li>Retroalimentación general personalizada con tu nombre</li>
-        <li>20 categorías evaluadas con qué funciona y qué no</li>
-        <li>Recomendaciones concretas y accionables por cada categoría</li>
-        <li>Análisis enfocado en transición academia → industria pharma/health</li>
-        <li>Generado por IA bajo rúbrica de Oscar Solís (PhD + consultor)</li>
-      </ul>
+      <a href={hotmart.cursoCV} class="btn btn-orange btn-large" target="_blank" rel="noopener" data-caso="curso-hotmart">Ver el curso en Hotmart</a>
     </div>
-
-    <div class="lead-form-card">
-      <h3>Recibe tu análisis</h3>
-      <p class="lead-form-sub">Toma ~30 segundos. Pegas el texto de tu CV, das tu email para enviarte el resultado, recibes el feedback en pantalla al instante.</p>
-      <p class="lead-form-alt">¿Prefieres en LinkedIn? <a href={linkedIn.newsletter} target="_blank" rel="noopener">Suscríbete al newsletter quincenal</a> · contenido extenso, sin captura de email.</p>
-
-      <a href="/revisar-cv" class="btn btn-orange btn-block btn-large" style="text-decoration: none;">
-        Analizar mi CV ahora
-      </a>
-
-      <p class="lead-fineprint">
-        El texto de tu CV se procesa con IA bajo mi rúbrica y <strong>no se guarda</strong>. Solo el email queda para enviarte tips relevantes (te puedes dar de baja siempre). Ver <a href="/privacidad">aviso de privacidad</a>.
-      </p>
-    </div>
-  </div>
-</section>
-
-<!-- ==================== ABOUT ==================== -->
-<section class="about" id="sobre">
-  <div class="container about-grid about-grid-solo">
-    <div class="about-text">
-      <div class="eyebrow">
-        <span class="dot"></span>
-        <span>Sobre Solca</span>
-      </div>
-      <h2 class="section-title">Por qué este proyecto existe</h2>
-      <p>Cada año, miles de profesionales con formación científica —PhDs, MDs, PharmDs, QFBs, biólogos, químicos, biotecnólogos, enfermería con formación científica— terminan una etapa en LATAM o España y descubren que el mercado en el que se prepararon ofrece menos plazas estables que talento disponible. La industria pharma los necesita; pero los necesita hablando un idioma distinto al que aprendieron en el laboratorio o en el hospital.</p>
-      <p>Solca nació de esa observación. Soy Oscar Solís, doctor en ciencias y consultor científico. Acompaño a profesionales que están haciendo la transición con tres herramientas: libros, contenido en redes y consultoría individual. La promesa es la misma en los tres frentes: cero invención, fuentes verificables, voz de tuteo y lenguaje accionable.</p>
-      <p><strong>Las puertas de Solca están abiertas.</strong> Si quieres conversar tu transición específica —tu área terapéutica, tu país, tu calendario, tu CV—, escríbeme en LinkedIn.</p>
-      <a href={linkedIn.profile} class="btn btn-secondary" target="_blank" rel="noopener" style="color: var(--navy); border-color: var(--navy);">LinkedIn</a>
+    <div class="curso-mapa" data-mov>
+      <p class="curso-num"><b data-cuenta="61">61</b> <span>lecciones en video</span></p>
+      <ol class="curso-lista">
+        <li style="--i:0">CV: organiza tu trayectoria y presenta tus logros con claridad y evidencias</li>
+        <li style="--i:1">LinkedIn: prepara tu perfil y aprende a contactar profesionales del sector</li>
+        <li style="--i:2">Entrevistas: practica preguntas técnicas, conductuales y etapas de selección</li>
+        <li style="--i:3">Rutas para investigación clínica, MSL, Project Management clínico, farmacovigilancia y consultoría</li>
+        <li style="--i:4">Plan de búsqueda de empleo de 12 semanas</li>
+      </ol>
     </div>
   </div>
 </section>
@@ -379,20 +189,20 @@ import { navLinks, esActual } from '../lib/nav';
   </div>
 </section>
 
-<!-- ==================== FINAL CTA ==================== -->
-<section class="final-cta">
-  <div class="container">
-    <div class="diagonals diagonals-final"></div>
-    <div class="final-cta-content">
-      <h2>La transición no es de capacidad. Es de traducción.</h2>
-      <p>Empieza con el quiz si todavía no decides qué rol, o con el análisis de CV si ya estás aplicando. Después decides si quieres profundizar.</p>
-      <div class="final-cta-buttons">
-        <a href="/quiz-rol" class="btn btn-orange btn-large">Tomar el quiz</a>
-        <a href="/revisar-cv" class="btn btn-secondary btn-large">Analizar mi CV</a>
-      </div>
+<!-- ==================== SOBRE (con el cierre) ==================== -->
+<section class="about" id="sobre">
+  <div class="container about-v2" data-mov>
+    <h2 class="section-title about-frase">La transición no es de capacidad. Es de <span class="about-subraya">traducción</span>.</h2>
+    <div class="about-text">
+      <p>Cada año, miles de profesionales con formación científica —PhDs, MDs, PharmDs, QFBs, biólogos, químicos, biotecnólogos, enfermería con formación científica— terminan una etapa en LATAM o España y descubren que el mercado en el que se prepararon ofrece menos plazas estables que talento disponible. La industria pharma los necesita; pero los necesita hablando un idioma distinto al que aprendieron en el laboratorio o en el hospital.</p>
+      <p>Solca nació de esa observación. Soy Oscar Solís, doctor en ciencias y consultor científico. Acompaño a profesionales que están haciendo la transición con tres herramientas: libros, contenido en redes y consultoría individual. La promesa es la misma en los tres frentes: cero invención, fuentes verificables, voz de tuteo y lenguaje accionable.</p>
+      <p><strong>Las puertas de Solca están abiertas.</strong> Si quieres conversar tu transición específica —tu área terapéutica, tu país, tu calendario, tu CV—, escríbeme en LinkedIn.</p>
+      <a href={linkedIn.profile} class="btn btn-secondary about-btn" target="_blank" rel="noopener" data-caso="sobre-linkedin">Escríbeme en LinkedIn</a>
     </div>
   </div>
 </section>
+
+{VISTA_PREVIA && <BarraLetras />}
 
 <!-- ==================== FOOTER ==================== -->
 <footer class="footer">
@@ -505,6 +315,7 @@ import { navLinks, esActual } from '../lib/nav';
   }
   .quiz-role-fill {
     display: block;
+    width: var(--w);
     height: 100%;
     background: var(--blue-mid);
     opacity: 0.42;
@@ -528,13 +339,6 @@ import { navLinks, esActual } from '../lib/nav';
     .quiz-teaser { padding: 60px 0; }
   }
 
-  /* Final CTA: two buttons side by side */
-  .final-cta-buttons {
-    display: flex;
-    gap: 14px;
-    justify-content: center;
-    flex-wrap: wrap;
-  }
 </style>
 
 <script>
@@ -551,6 +355,25 @@ import { navLinks, esActual } from '../lib/nav';
     });
   });
 
+  // Movimiento por sección: solo lo que aún no se ve se prepara; al llegar, arranca una vez.
+  // Sin JS o con movimiento reducido, todo queda en su estado final.
+  const quieto = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const contar = (b: HTMLElement) => {
+    const fin = Number(b.dataset.cuenta), t0 = performance.now();
+    const paso = (t: number) => { const k = Math.min(1, (t - t0) / 900); b.textContent = String(Math.round(fin * (1 - Math.pow(1 - k, 3)))); if (k < 1) requestAnimationFrame(paso); };
+    requestAnimationFrame(paso);
+  };
+  document.querySelectorAll<HTMLElement>('[data-mov]').forEach((el) => {
+    if (quieto || el.getBoundingClientRect().top < innerHeight * .8) return;
+    const cifras = [...(el.closest('section') ?? el).querySelectorAll<HTMLElement>('[data-cuenta]')];
+    cifras.forEach((b) => { b.style.minWidth = b.textContent!.length + 'ch'; b.textContent = '0'; });
+    el.classList.add('mov-prep');
+    new IntersectionObserver(([x], o) => {
+      if (!x.isIntersecting) return;
+      o.disconnect(); el.classList.add('mov-on'); cifras.forEach(contar);
+    }, { threshold: .4 }).observe(el);
+  });
+
   // 2. FAQ accordion: close other open <details> when one is opened
   document.querySelectorAll('.faq-item').forEach((item) => {
     item.addEventListener('toggle', () => {
@@ -564,7 +387,7 @@ import { navLinks, esActual } from '../lib/nav';
   });
 
   // 3. Highlight nav link based on scroll position
-  const sectionIds = ['quiz-teaser', 'libros', 'curso', 'revisar-cv-teaser', 'sobre'];
+  const sectionIds = ['libros', 'quiz-teaser', 'revisar-cv-teaser', 'vacantes', 'simulador', 'curso', 'sobre'];
   const sections = sectionIds
     .map((id) => ({ id, el: document.getElementById(id) }))
     .filter((x): x is { id: string; el: HTMLElement } => x.el !== null);

@@ -1,0 +1,23 @@
+{
+ "familia": "Darker Grotesque",
+ "original": "Darker Grotesque",
+ "version": "Version 1.000;gftools[0.9.28]",
+ "copyright": "Copyright 2019 The Darker Grotesque Project Authors (https://github.com/bettergui/DarkerGrotesque)",
+ "licencia": "OFL-1.1",
+ "nombres_reservados": [],
+ "licencia_declarada_en_archivo": true,
+ "ejes": {
+  "wght": [
+   600.0,
+   900.0
+  ]
+ },
+ "kb_original": 89.4,
+ "kb_woff2": 21.1,
+ "glifos": 269,
+ "cifras": "solo proporcionales",
+ "cifras_antiguas": false,
+ "font_display": "swap",
+ "respaldo": "sans",
+ "sha256": "cdfc1b65dc4884fc8bbe79c98400daaa39ee98f6271a36a1d7ea91339d232407"
+}

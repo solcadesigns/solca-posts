@@ -45,7 +45,7 @@ interface EventBody {
     | 'share_clicked'
     | 'offer_viewed';
   // page_viewed: qué página se vio. path = pathname (para blog, el slug).
-  page?: 'quiz-rol' | 'revisar-cv' | 'blog' | 'vacantes' | 'libro' | 'encuesta-curso' | 'comparar-cv';
+  page?: 'quiz-rol' | 'revisar-cv' | 'blog' | 'vacantes' | 'libro' | 'encuesta-curso' | 'comparar-cv' | 'portada';
   path?: string;
   // book_clicked: id del producto Hotmart (ej. E107847432I) y etiqueta sck/src enviada.
   product?: string;
@@ -96,7 +96,11 @@ const ALLOWED_EVENTS = new Set([
 
 // 22 oct 2026: + buscador de vacantes.
 // 24 nov 2026: + encuestas del curso V2.0 (path = /encuesta-curso/<tipo>; vista de la encuesta).
-const ALLOWED_PAGES = new Set(['quiz-rol', 'revisar-cv', 'blog', 'vacantes', 'libro', 'encuesta-curso', 'comparar-cv']);
+// 9 dic 2026: + portada (antes la portada no registraba visitas).
+const ALLOWED_PAGES = new Set(['quiz-rol', 'revisar-cv', 'blog', 'vacantes', 'libro', 'encuesta-curso', 'comparar-cv', 'portada']);
+// Uso de la portada: libro abierto, verbos, letra de la vista previa o clic a un CTA (cta:<caso>). tag = versión.
+const PORTADA_USO_RE = /^(libro:(pm|msl|cr|fv|consulting)|verbos:(academia|industria)|letra:[1-3]|cta:[a-z0-9-]{2,40})$/;
+const PORTADA_VERSION_RE = /^portada-v[0-9]{1,2}$/;
 
 const SHARE_PRODUCT_RE = /^(quiz-rol|simulador-entrevistas|vacantes|revisar-cv):(linkedin|whatsapp|copy)$/;
 
@@ -138,7 +142,7 @@ export const POST: APIRoute = async ({ request, locals, clientAddress }) => {
     return jsonResponse({ error: 'invalid_product' }, 400);
   }
 
-  if (event === 'portada_uso' && !/^(libro:(pm|msl|cr|fv|consulting)|verbos:(academia|industria))$/.test(typeof body.product === 'string' ? body.product : '')) {
+  if (event === 'portada_uso' && !PORTADA_USO_RE.test(typeof body.product === 'string' ? body.product : '')) {
     return jsonResponse({ error: 'invalid_product' }, 400);
   }
   if (event === 'offer_viewed' && body.product !== 'curso-reporte') {
@@ -194,9 +198,10 @@ export const POST: APIRoute = async ({ request, locals, clientAddress }) => {
     plan: body.plan && ['gratis', 'basico', 'premium'].includes(body.plan) ? body.plan : undefined,
     cta: body.cta === 'hero' || body.cta === 'card' ? body.cta : undefined,
     page: event === 'page_viewed' ? body.page : undefined,
-    path: event === 'page_viewed' || event === 'book_clicked' || event === 'outbound_clicked' || event === 'next_step_clicked' || event === 'share_clicked' ? truncate(body.path) : undefined,
-    product: event === 'book_clicked' || event === 'outbound_clicked' || event === 'next_step_clicked' || event === 'cv_step' || event === 'share_clicked' || event === 'offer_viewed' ? truncate(body.product) : undefined,
-    tag: event === 'book_clicked' ? truncate(body.tag) : undefined,
+    path: event === 'page_viewed' || event === 'book_clicked' || event === 'outbound_clicked' || event === 'next_step_clicked' || event === 'share_clicked' || event === 'portada_uso' ? truncate(body.path) : undefined,
+    product: event === 'book_clicked' || event === 'outbound_clicked' || event === 'next_step_clicked' || event === 'cv_step' || event === 'share_clicked' || event === 'offer_viewed' || event === 'portada_uso' ? truncate(body.product) : undefined,
+    // portada_uso: tag = versión del diseño (p. ej. portada-v2), para comparar antes y después.
+    tag: event === 'book_clicked' ? truncate(body.tag) : event === 'portada_uso' && PORTADA_VERSION_RE.test(String(body.tag ?? '')) ? body.tag : undefined,
     utm_source: truncate(body.utm_source),
     utm_medium: truncate(body.utm_medium),
     utm_campaign: truncate(body.utm_campaign),

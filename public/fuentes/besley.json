@@ -1,0 +1,23 @@
+{
+ "familia": "Besley",
+ "original": "Besley",
+ "version": "Version 2.001",
+ "copyright": "Copyright 2020 The Besley Project Authors (https://github.com/indestructible-type/Besley)",
+ "licencia": "OFL-1.1",
+ "nombres_reservados": [],
+ "licencia_declarada_en_archivo": true,
+ "ejes": {
+  "wght": [
+   500.0,
+   900.0
+  ]
+ },
+ "kb_original": 106.1,
+ "kb_woff2": 36.3,
+ "glifos": 246,
+ "cifras": "solo proporcionales",
+ "cifras_antiguas": false,
+ "font_display": "swap",
+ "respaldo": "serif",
+ "sha256": "ec0d1d139b16648a8aa6898351dea48fc2f4687775b022b1a44548dfcd6f5352"
+}

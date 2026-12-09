@@ -243,7 +243,8 @@ const ogImageURL = new URL(ogImage, siteUrl).toString();
     try {
       var path = window.location.pathname.replace(/\/+$/, '') || '/';
       var page = null;
-      if (path === '/quiz-rol') page = 'quiz-rol';
+      if (path === '/') page = 'portada';
+      else if (path === '/quiz-rol') page = 'quiz-rol';
       else if (path === '/revisar-cv') page = 'revisar-cv';
       else if (path === '/vacantes') page = 'vacantes';
       else if (path === '/comparar-cv') page = 'comparar-cv';
