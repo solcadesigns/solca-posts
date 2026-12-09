@@ -495,63 +495,92 @@ function soloDigitos(s: string): string {
 // El filtro dejaba pasar "Colaboré" → "Lideré", "Inglés C1" inventado, un inicio de 2019 cambiado a 2018 y
 // "Investigadora posdoctoral" → "Clinical Study Manager". Cada dato se compara ahora con su propia cita o su línea.
 
-// Palabras de mando por clase: inglés exacto, español por raíz. "Coordiné" respalda "Coordinated", no "Led" ni
-// "Dirigí". "lead", "head" y "leading" sueltos no cuentan: en farma son "lead compound", "head and neck", "leading cause".
-const MANDO: Record<string, { en: string[]; es: string[] }> = {
-  liderar: { en: ['led', 'leadership'], es: ['lider', 'jefe', 'jefa'] },
-  dirigir: { en: ['directed', 'directing', 'director'], es: ['dirig', 'director'] },
-  encabezar: { en: ['headed', 'spearheaded'], es: ['encabez', 'encabec'] },
-  gestionar: { en: ['managed', 'manage', 'manages', 'managing', 'management', 'manager'], es: ['gestion', 'gerent', 'administr'] },
-  supervisar: { en: ['supervised', 'supervise', 'supervising', 'supervision', 'supervisor', 'oversaw', 'oversee', 'overseeing', 'oversight'], es: ['supervis'] },
+// Palabras de mando por clase. `texto`: lo que se busca en lo redactado (inglés exacto, español por raíz). `respaldo`:
+// formas extra que cuentan solo como respaldo en la cita ("Leading a team" respalda "Led"; "Manejo de datos" respalda
+// "data management"). "lead", "head" y "leading" no se buscan en lo redactado: en farma son "lead compound", "head
+// and neck", "leading cause". Revisión del 9 dic: liderar, dirigir, encabezar y presidir son una sola clase (la
+// traducción habitual de "Dirigí un equipo" es "Led a team").
+const MANDO: Record<string, { en: string[]; es: string[]; respaldoEn?: string[]; respaldoEs?: string[] }> = {
+  dirigir: {
+    en: ['led', 'leadership', 'directed', 'directing', 'director', 'headed', 'spearheaded', 'chaired', 'drove', 'owned'],
+    es: ['lider', 'jefe', 'jefa', 'dirig', 'codirig', 'director', 'encabez', 'encabec', 'presidi'],
+    respaldoEn: ['lead', 'leads', 'leading', 'head', 'heads', 'direct', 'directs', 'chair', 'chairs', 'charge'],
+    respaldoEs: ['direcc', 'cargo'],
+  },
+  gestionar: {
+    en: ['managed', 'manage', 'manages', 'managing', 'management', 'manager'],
+    es: ['gestion', 'gerent'],
+    respaldoEn: ['handled', 'administered'],
+    respaldoEs: ['manej', 'administr', 'responsable'],
+  },
+  supervisar: {
+    en: ['supervised', 'supervise', 'supervising', 'supervision', 'supervisor', 'oversaw', 'oversee', 'overseeing', 'oversight'],
+    es: ['supervis'],
+  },
   coordinar: { en: ['coordinated', 'coordinating', 'coordination', 'coordinator'], es: ['coordin'] },
-  presidir: { en: ['chaired'], es: ['presidi'] },
 };
-// En el título de un puesto también cuentan las marcas de rango; las respalda cualquier rango o mando.
+// En el título de un puesto también cuentan las marcas de rango.
 const RANGO_EN = new Set('senior sr principal chief head lead'.split(' '));
 const RANGO_ES = ['senior', 'principal', 'titular'];
 
 function palabras(s: string): string[] {
   return normalizar(s).split(' ').filter(Boolean);
 }
-function clasesDeMando(texto: string, conRango: boolean): Set<string> {
+function clasesDeMando(texto: string, opts: { rango?: boolean; respaldo?: boolean } = {}): Set<string> {
   const out = new Set<string>();
   for (const w of palabras(texto)) {
-    for (const [clase, m] of Object.entries(MANDO)) if (m.en.includes(w) || m.es.some((r) => w.startsWith(r))) out.add(clase);
-    if (conRango && (RANGO_EN.has(w) || RANGO_ES.some((r) => w.startsWith(r)))) out.add('rango');
+    for (const [clase, m] of Object.entries(MANDO)) {
+      const en = opts.respaldo ? [...m.en, ...(m.respaldoEn ?? [])] : m.en;
+      const es = opts.respaldo ? [...m.es, ...(m.respaldoEs ?? [])] : m.es;
+      if (en.includes(w) || es.some((r) => w.startsWith(r))) out.add(clase);
+    }
+    if (opts.rango && (RANGO_EN.has(w) || RANGO_ES.some((r) => w.startsWith(r)))) out.add('rango');
   }
   return out;
 }
 export function tieneMando(texto: string, conRango = false): boolean {
-  return clasesDeMando(texto, conRango).size > 0;
+  return clasesDeMando(texto, { rango: conRango }).size > 0;
 }
 /**
- * true si el texto atribuye un tipo de mando (o rango, en un puesto) que su respaldo no muestra, en ningún idioma.
- * El rango lo respalda cualquier rango o mando ("Científica titular" → "Senior Scientist").
+ * true si el texto atribuye un tipo de mando que su respaldo no muestra, en ningún idioma. En un puesto (conRango),
+ * basta con que el respaldo traiga cualquier mando o rango ("Jefa de laboratorio" → "Laboratory Manager"): lo que se
+ * impide es que un puesto sin mando ni rango ("Investigadora posdoctoral") salga como Manager, Lead o Senior.
  */
 export function mandoSinRespaldo(texto: string, respaldo: string, conRango = false): boolean {
-  const t = clasesDeMando(texto, conRango);
+  const t = clasesDeMando(texto, { rango: conRango });
   if (t.size === 0) return false;
-  const r = clasesDeMando(respaldo, conRango);
-  return [...t].some((c) => (c === 'rango' ? r.size === 0 : !r.has(c)));
+  const r = clasesDeMando(respaldo, { rango: conRango, respaldo: true });
+  if (conRango) return r.size === 0;
+  return [...t].some((c) => !r.has(c));
 }
 
 /**
- * Líneas del CV alrededor de la cita (una antes, cuatro después: puesto, organización, ubicación y fechas suelen ir
- * en líneas seguidas), normalizadas. null si la cita no se ubica en el CV (p. ej. viene del texto libre).
+ * Líneas del CV que pertenecen a la entrada de la cita, normalizadas: la línea de la cita y las siguientes hasta la
+ * primera que trae un año (máximo 4); si ninguna lo trae, la línea anterior (formatos con la fecha arriba). Así no se
+ * alcanza la entrada vecina. null (no se puede juzgar) si la cita no se ubica, si aparece en más de una línea (misma
+ * institución o empresa en dos entradas) o si el CV no tiene saltos de línea útiles.
  */
 export function ventanaDeCita(cita: string, cv: string): string | null {
   const q = palabras(quitarEnvoltura(cita));
   if (q.length === 0) return null;
   const lineas = (cv || '').split('\n').map((l) => ` ${normalizar(l)} `);
-  // La línea que contiene el tramo inicial más largo de la cita: "Doctorado en X, Universidad (2016-2021)" debe
-  // caer en EDUCACIÓN y no en el subtítulo "Doctorado en X" del encabezado.
-  let i = -1;
-  for (let k = Math.min(q.length, 40); k >= Math.min(3, q.length) && i < 0; k--) {
+  if (lineas.some((l) => l.length > 400)) return null;
+  let hits: number[] = [];
+  for (let k = Math.min(q.length, 40); k >= Math.min(3, q.length) && hits.length === 0; k--) {
     const clave = ` ${q.slice(0, k).join(' ')} `;
-    i = lineas.findIndex((l) => l.includes(clave));
+    hits = lineas.map((l, j) => (l.includes(clave) ? j : -1)).filter((j) => j >= 0);
   }
-  if (i < 0) return null;
-  return lineas.slice(Math.max(0, i - 1), i + 5).join(' ');
+  if (hits.length !== 1) return null;
+  const i = hits[0];
+  const out = [lineas[i]];
+  if (anios(lineas[i]).length === 0) {
+    for (let j = i + 1; j < Math.min(lineas.length, i + 4); j++) {
+      out.push(lineas[j]);
+      if (anios(lineas[j]).length) break;
+    }
+    if (!out.some((l) => anios(l).length) && i > 0) out.unshift(lineas[i - 1]);
+  }
+  return out.join(' ');
 }
 
 function anios(s: string): string[] {
@@ -582,9 +611,14 @@ export function nivelIdiomaInventado(texto: string, cita: string): boolean {
   const t = palabras(texto);
   const c = palabras(cita);
   if (t.some((w) => /^[abc][12]$/.test(w) && !c.includes(w))) return true;
-  const gc = new Set(c.map((w) => NIVEL_IDIOMA[w]).filter(Boolean));
-  if (t.some((w) => NIVEL_IDIOMA[w] && !gc.has(NIVEL_IDIOMA[w]))) return true;
-  if (t.some((w) => /^certif/.test(w)) && !c.some((w) => CERTIFICACION.test(w))) return true;
+  // Un nivel en palabras vale si la cita trae ese grupo o uno mayor; un código MCER de la cita también cuenta como
+  // su grupo ("C1" respalda "avanzado", como lo muestra el formulario). Nativo/bilingüe respalda "fluent".
+  const RANGO: Record<string, number> = { b: 1, i: 2, a: 3, n: 4 };
+  const MCER_GRUPO: Record<string, string> = { a1: 'b', a2: 'b', b1: 'i', b2: 'i', c1: 'a', c2: 'a' };
+  const maxCita = Math.max(0, ...c.map((w) => RANGO[NIVEL_IDIOMA[w] ?? MCER_GRUPO[w] ?? ''] ?? 0));
+  if (t.some((w) => NIVEL_IDIOMA[w] && RANGO[NIVEL_IDIOMA[w]] > maxCita)) return true;
+  // Examen o certificado ("certified", "with exam", "TOEFL") solo si la cita lo trae.
+  if (t.some((w) => CERTIFICACION.test(w)) && !c.some((w) => CERTIFICACION.test(w))) return true;
   return false;
 }
 

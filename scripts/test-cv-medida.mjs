@@ -1232,4 +1232,34 @@ await prueba('Word sin autor "Solca Ciencia" ni nota de IA en las propiedades', 
   assert.ok(!core2.includes('Un-named') && !core2.includes('[Tu nombre]') && !core2.includes('Solca'));
 });
 
+await prueba('revisión del 9 dic: casos del revisor independiente', async () => {
+  const m = await import('../src/lib/cv-medida.ts');
+  const { evidenciaLiteral } = await import('../src/lib/cv-cotejo.ts');
+  const ok = (n, v, e) => assert.equal(v, e, n);
+  ok('cot B2 falso', evidenciaLiteral('Inglés: B2','IDIOMAS\nInglés C1, alemán B2'), false);
+  ok('cot TOEFL falso', evidenciaLiteral('TOEFL: 100','TOEFL 80. Analicé 100 muestras'), false);
+  ok('cot bueno', evidenciaLiteral('Inglés: B2 (autoevaluado)','Inglés: B2 (autoevaluado)'), true);
+const cv='EXPERIENCIA\nInvestigadora posdoctoral\nUniversidad Nacional Autónoma de México\n2021 - 2023\nEDUCACIÓN\nDoctorado en Ciencias\nUniversidad Nacional Autónoma de México\n2015 - 2020';
+  ok('unam ambigua', m.ventanaDeCita('Universidad Nacional Autónoma de México', cv), null);
+const cv2='Senior Scientist\nAcme\n2020-2023\nScientist\nBeta\n2016-2020';
+const v=m.ventanaDeCita('Scientist\nBeta', cv2) ?? m.ventanaDeCita('Beta', cv2);
+  ok('senior vecino', m.mandoSinRespaldo('Senior Scientist', v, true), true);
+  ok('fecha vecina', m.fechaDeSuLinea('2023', v, 'en').corregida, true);
+  ok('Leading→Led', m.mandoSinRespaldo('Led a team of 5','Leading a team of 5'), false);
+  ok('Dirigí→Led', m.mandoSinRespaldo('Led a team','Dirigí un equipo'), false);
+  ok('Dirección→Directed', m.mandoSinRespaldo('Directed 3 theses','Dirección de 3 tesis'), false);
+  ok('Codirigí', m.mandoSinRespaldo('Co-directed theses','Codirigí tesis'), false);
+  ok('Administré', m.mandoSinRespaldo('Administré fármacos','Administered drugs'), false);
+  ok('Manejo', m.mandoSinRespaldo('Clinical data management','Manejo de datos clínicos'), false);
+  ok('Jefa→Manager', m.mandoSinRespaldo('Laboratory Manager','Jefa de laboratorio', true), false);
+  ok('Posdoc→Manager', m.mandoSinRespaldo('Clinical Study Manager','Investigadora posdoctoral', true), true);
+  ok('Colaboré→Lideré', m.mandoSinRespaldo('Lideré el proyecto','Colaboré en el proyecto'), true);
+  ok('Drove', m.mandoSinRespaldo('Drove the launch','Participé en el lanzamiento'), true);
+  ok('form C1 avanzado', m.nivelIdiomaInventado('Inglés: C1 (avanzado), autoevaluado','Nivel de inglés (MCER): C1, autoevaluado.'), false);
+  ok('bilingüe→fluent', m.nivelIdiomaInventado('English (fluent)','Inglés bilingüe'), false);
+  ok('with exam', m.nivelIdiomaInventado('English (with exam)','Inglés avanzado'), true);
+  ok('TOEFL', m.nivelIdiomaInventado('English (TOEFL iBT 110)','Inglés avanzado'), true);
+  ok('avanzado desde B2', m.nivelIdiomaInventado('Inglés avanzado','Inglés B2'), true);
+});
+
 console.log(`\n${pasadas} pruebas pasaron.`);

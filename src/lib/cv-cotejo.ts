@@ -358,6 +358,8 @@ export function evidenciaLiteral(evidencia: string, cv: string): boolean {
   if (!tramos.some((t) => t.split(' ').length >= 3)) {
     const todo = tramos.join(' ');
     if (!(todo.split(' ').length >= 2 && /\b([abc][12]|toefl|ielts|toeic|cambridge|dele|delf|siele)\b/.test(todo))) return false;
+    // Y debe estar seguida en el CV: "Inglés: B2" no vale si el CV dice "Inglés C1, alemán B2".
+    if (!base.includes(` ${todo} `)) return false;
   }
   return tramos.every((t) => base.includes(` ${t} `));
 }

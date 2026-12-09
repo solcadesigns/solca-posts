@@ -96,6 +96,8 @@ export const POST: APIRoute = async ({ request, locals, clientAddress }) => {
   }
   const entrada = leerEntrada(body, vacanteId ? { maxVacante: COTEJO_MAX_VACANTE_BUSCADOR } : {});
   if (!entrada.ok) return json(400, { ok: false, error: entrada.error, message: entrada.mensaje });
+  // Texto escrito por la persona, antes de sumarle respuestas o el nivel de inglés (para la métrica texto_libre).
+  const librePropio = entrada.v.textoLibre.length > 0;
   const respuestas = leerRespuestas(body.respuestas);
   const textoRespuestas = respuestasATexto(respuestas);
   // 9 dic 2026: nivel de inglés por pregunta directa (MCER). Va primero para que nunca se recorte.
@@ -155,7 +157,7 @@ export const POST: APIRoute = async ({ request, locals, clientAddress }) => {
     paginas: job.paginas ?? undefined,
     cv_length: job.cvLength,
     vacante_length: job.vacanteLength,
-    texto_libre: job.textoLibreLength > 0,
+    texto_libre: librePropio,
     marketing,
     ref,
     respuestas: respuestas.length,
