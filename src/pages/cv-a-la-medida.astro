@@ -268,6 +268,8 @@ import { navLinks, esActual } from '../lib/nav';
           marketing: marketingEl?.checked === true,
           origen: extract.origen,
           paginas: extract.paginas ?? undefined,
+          // 9 dic 2026: origen de la visita (?ref=home desde la portada); el checkout solo acepta su lista de REFS.
+          ref: new URLSearchParams(location.search).get('ref') ?? undefined,
           ...(w.__attr ? w.__attr() : {}),
         }),
       });

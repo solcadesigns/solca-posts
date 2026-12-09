@@ -16,5 +16,5 @@ export const INGENIERIA_INVERSA: { lista: boolean; href: string | null } = { lis
  */
 export const CV_MEDIDA_EN_PORTADA = true;
 
-/** Vista previa de diseño: barra de letras y paso reservado. Nunca en el build de producción. */
+/** Vista previa de diseño: paso reservado (?ii=1). Nunca en el build de producción. */
 export const VISTA_PREVIA = import.meta.env.PUBLIC_PORTADA_VISTA === '1';

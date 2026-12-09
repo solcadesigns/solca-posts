@@ -1,11 +1,10 @@
 ---
 import BaseLayout from '../layouts/BaseLayout.astro';
-import { FUENTES } from '../lib/vacantes-fuentes';
 import Libros3D from '../components/portada/Libros3D.astro';
 import Verbos from '../components/portada/Verbos.astro';
 import Cadena from '../components/portada/Cadena.astro';
 import Simulador from '../components/portada/Simulador.astro';
-import { PORTADA_VERSION, VISTA_PREVIA } from '../lib/portada';
+import { PORTADA_VERSION } from '../lib/portada';
 import '../styles/letras-portada.css';
 import '../styles/portada.css';
 
@@ -44,14 +43,19 @@ import { navLinks, esActual } from '../lib/nav';
   window.__portada = function (product) {
     try {
       var u = window.__utm || {};
-      var body = JSON.stringify(Object.assign({ event: 'portada_uso', product: product, tag: version, path: location.pathname, utm_source: u.utm_source, utm_medium: u.utm_medium, utm_campaign: u.utm_campaign, utm_content: u.utm_content, referrer: document.referrer || undefined }, window.__attr ? window.__attr() : {}));
-      if (navigator.sendBeacon) navigator.sendBeacon('/api/simulator-events', new Blob([body], { type: 'application/json' }));
+      var body = JSON.stringify(Object.assign({ event: 'portada_uso', product: product, tag: version, path: location.pathname, utm_source: u.utm_source, utm_medium: u.utm_medium, utm_campaign: u.utm_campaign, utm_content: u.utm_content, utm_term: u.utm_term, referrer: document.referrer || undefined }, window.__attr ? window.__attr() : {}));
+      var ok = navigator.sendBeacon && navigator.sendBeacon('/api/simulator-events', new Blob([body], { type: 'application/json' }));
+      if (!ok) fetch('/api/simulator-events', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: body, keepalive: true }).catch(function () {});
     } catch (_) {}
   };
-  document.addEventListener('click', function (e) {
+  // click cubre clic normal, Ctrl/Cmd+clic y teclado; auxclick, el clic central (abrir en otra pestaña).
+  var alClic = function (e) {
+    if (e.type === 'auxclick' && e.button !== 1) return;
     var a = e.target.closest && e.target.closest('.portada [data-caso]');
     if (a) window.__portada('cta:' + a.getAttribute('data-caso'));
-  });
+  };
+  document.addEventListener('click', alClic);
+  document.addEventListener('auxclick', alClic);
 </script>
 <!-- ==================== NAV ==================== -->
 <nav class="nav">
@@ -366,7 +370,7 @@ import { navLinks, esActual } from '../lib/nav';
   };
   document.querySelectorAll<HTMLElement>('[data-mov]').forEach((el) => {
     if (quieto || el.getBoundingClientRect().top < innerHeight * .8) return;
-    const cifras = [...(el.closest('section') ?? el).querySelectorAll<HTMLElement>('[data-cuenta]')];
+    const cifras = [...el.querySelectorAll<HTMLElement>('[data-cuenta]')];
     cifras.forEach((b) => { b.style.minWidth = b.textContent!.length + 'ch'; b.textContent = '0'; });
     el.classList.add('mov-prep');
     new IntersectionObserver(([x], o) => {

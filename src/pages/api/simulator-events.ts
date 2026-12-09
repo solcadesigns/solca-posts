@@ -43,7 +43,8 @@ interface EventBody {
     | 'next_step_clicked'
     | 'cv_step'
     | 'share_clicked'
-    | 'offer_viewed';
+    | 'offer_viewed'
+    | 'portada_uso';
   // page_viewed: qué página se vio. path = pathname (para blog, el slug).
   page?: 'quiz-rol' | 'revisar-cv' | 'blog' | 'vacantes' | 'libro' | 'encuesta-curso' | 'comparar-cv' | 'portada';
   path?: string;
