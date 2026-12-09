@@ -318,7 +318,9 @@ const ogImageURL = new URL(ogImage, siteUrl).toString();
         if (!ns && /^\/blog\/[^/]+\/?$/.test(window.location.pathname) && url.hostname.replace(/^www\./, '') === window.location.hostname.replace(/^www\./, '')) {
           var lugar = a.closest('.post-cta') ? 'boton' : a.closest('.post-prose') ? 'texto' : null;
           var tool = /^\/(quiz-rol|revisar-cv|simulador-entrevistas|vacantes)\/?$/.exec(url.pathname);
-          if (lugar && tool) ns = 'blog-' + tool[1] + '-' + lugar;
+          // Si el enlace trae utm_content, se agrega para distinguir varios enlaces a la misma herramienta en un artículo.
+          var cual = clean(url.searchParams.get('utm_content'));
+          if (lugar && tool) ns = 'blog-' + tool[1] + '-' + lugar + (cual ? ':' + cual : '');
         }
         if (ns) {
           var u1 = window.__utm || {};
