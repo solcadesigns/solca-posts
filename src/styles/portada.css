@@ -2,11 +2,6 @@
    Letra de titulares: tres candidatas (src/styles/letras-portada.css) con ?f=1|2|3 en la vista previa.
    --tit-k compensa el tamaño aparente de cada una para que el acomodo no cambie al cambiar de letra. */
 .portada { --tit: var(--fuente-besley); --tit-k: 1; --tit-w: 800; --tit-ls: -.015em; --curva: cubic-bezier(.3, .8, .25, 1); overflow-x: clip; }
-:root[data-f="2"] .portada { --tit: var(--fuente-big-shoulders); --tit-k: 1.2; --tit-w: 800; --tit-ls: 0; }
-:root[data-f="3"] .portada { --tit: var(--fuente-darker-grotesque); --tit-k: 1.22; --tit-w: 900; --tit-ls: -.01em; }
-/* Darker Grotesque trae mucho espacio arriba y abajo de la letra: se aprieta el interlineado de los titulares. */
-:root[data-f="3"] .portada :is(.hero-title, .section-title, .quiz-teaser-title, .about-frase, .vb h2) { line-height: .84; }
-:root[data-f="3"] .portada .vb-lista { line-height: .92; }
 .portada :is(h1, h2, h3, .section-title, .hero-title, .libro-title) { font-family: var(--tit); font-weight: var(--tit-w); letter-spacing: var(--tit-ls); text-wrap: balance; }
 .portada :focus-visible { outline: 3px solid var(--orange); outline-offset: 3px; }
 .portada .eyebrow { display: none; }
@@ -237,11 +232,6 @@
 .mov-prep .about-subraya::after { transition: scale .9s var(--curva) .5s; }
 .mov-prep:not(.mov-on) .about-subraya::after { scale: 0 1; }
 
-/* Barra de letras (solo vista previa) */
-.bl { position: fixed; left: 12px; bottom: 12px; z-index: 50; display: flex; flex-wrap: wrap; gap: 4px; align-items: center; background: #fff; border: 1px solid var(--navy); padding: 6px; box-shadow: 0 8px 24px rgb(15 39 72 / .25); font: 600 .8125rem/1 Inter, sans-serif; max-width: calc(100vw - 24px); }
-.bl-t { padding: 0 .4rem; color: var(--text-mute); }
-.bl button { appearance: none; border: 1px solid var(--rule); background: #fff; color: var(--navy); padding: .55rem .65rem; cursor: pointer; font: inherit; }
-.bl button[aria-pressed=true] { background: var(--navy); color: #fff; border-color: var(--navy); }
 
 @media (max-width: 61.99rem) {
   .cad-grid { grid-template-columns: minmax(0, 1fr); grid-template-areas: "t" "f" "p"; }
@@ -255,13 +245,10 @@
   .sim-sesion { width: 100%; }
   .sim-reporte { width: 78%; top: 11.4rem; }
   .sim-planes td:nth-child(2) { font-size: .875rem; }
-  .bl { left: 6px; right: 6px; bottom: 6px; }
 }
-
 /* Libros del abanico: solo la tapa; las hojas de los cerrados no asoman en el borde del celular. */
 .l3-libro:not(.es) :is(.l3-hoja, .l3-der) { visibility: hidden; }
 .footer-bottom a { white-space: nowrap; }
 .portada .footer-bottom a:focus-visible { outline: 3px solid var(--off-white); outline-offset: 2px; }
-@media (max-width: 39.99rem) { .bl-n { display: none; } .bl button { padding: .6rem .8rem; } .bl { right: auto; } }
 /* A 320-359 px la botonera ocupa tres renglones y tocaba el pie del libro abierto. */
 @media (max-width: 359.98px) { .l3 { height: calc(var(--b) * 2.2 + 12rem); } .l3-escena { bottom: 11.5rem; } }

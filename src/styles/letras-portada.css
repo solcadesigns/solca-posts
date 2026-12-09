@@ -1,5 +1,4 @@
-/* Letras candidatas para titulares de la portada (9 dic 2026). Las tres se declaran aquí; el navegador solo descarga la que se usa.
-   Cuando Oscar elija, se queda una y se borran las otras dos (aquí y en public/fuentes). Generadas con kit-diseno-web/recursos/fuente.py. */
+/* Letra de titulares de la portada: Besley (elegida por Oscar el 9 dic 2026). Generada con kit-diseno-web/recursos/fuente.py. */
 /* Besley: subset en español de «Besley». Licencia OFL 1.1, ver besley.OFL.txt
    Cifras: solo proporcionales. Precarga solo el titular visible:
    <link rel="preload" href="/fuentes/besley.woff2" as="font" type="font/woff2" crossorigin> */
@@ -52,67 +51,3 @@
   line-gap-override: 0.00%;
 }
 :root { --fuente-besley: "Besley", "Besley respaldo", "Besley respaldo 2", serif; }
-/* Big Shoulders: subset en español de «Big Shoulders». Licencia OFL 1.1, ver big-shoulders.OFL.txt
-   Cifras: solo proporcionales. Precarga solo el titular visible:
-   <link rel="preload" href="/fuentes/big-shoulders.woff2" as="font" type="font/woff2" crossorigin> */
-@font-face {
-  font-family: "Big Shoulders";
-  src: url("/fuentes/big-shoulders.woff2") format("woff2");
-  font-weight: 600 900;
-  font-style: normal;
-  font-display: swap;
-  unicode-range: U+20-7E, U+A0-FF, U+131, U+152-153, U+2013-2014, U+2018-201A, U+201C-201E, U+2022, U+2026, U+2039-203A, U+20AC, U+2122, U+2190-2193, U+2212;
-}
-@font-face {
-  font-family: "Big Shoulders respaldo";
-  src: local("Arial Bold"), local("Arial-BoldMT");
-  font-weight: 600 900;
-  font-style: normal;
-  size-adjust: 78.06%;
-  ascent-override: 126.24%;
-  descent-override: 27.48%;
-  line-gap-override: 0.00%;
-}
-@font-face {
-  font-family: "Big Shoulders respaldo 2";
-  src: local("Roboto Bold"), local("Roboto-Bold");
-  font-weight: 600 900;
-  font-style: normal;
-  size-adjust: 83.00%;
-  ascent-override: 118.73%;
-  descent-override: 25.84%;
-  line-gap-override: 0.00%;
-}
-:root { --fuente-big-shoulders: "Big Shoulders", "Big Shoulders respaldo", "Big Shoulders respaldo 2", sans-serif; }
-/* Darker Grotesque: subset en español de «Darker Grotesque». Licencia OFL 1.1, ver darker-grotesque.OFL.txt
-   Cifras: solo proporcionales. Precarga solo el titular visible:
-   <link rel="preload" href="/fuentes/darker-grotesque.woff2" as="font" type="font/woff2" crossorigin> */
-@font-face {
-  font-family: "Darker Grotesque";
-  src: url("/fuentes/darker-grotesque.woff2") format("woff2");
-  font-weight: 600 900;
-  font-style: normal;
-  font-display: swap;
-  unicode-range: U+20-7E, U+A0-FF, U+131, U+152-153, U+2013-2014, U+2018-201A, U+201C-201E, U+2022, U+2026, U+2039-203A, U+20AC, U+2122, U+2190-2193, U+2212;
-}
-@font-face {
-  font-family: "Darker Grotesque respaldo";
-  src: local("Arial Bold"), local("Arial-BoldMT");
-  font-weight: 600 900;
-  font-style: normal;
-  size-adjust: 80.65%;
-  ascent-override: 131.43%;
-  descent-override: 36.70%;
-  line-gap-override: 0.00%;
-}
-@font-face {
-  font-family: "Darker Grotesque respaldo 2";
-  src: local("Roboto Bold"), local("Roboto-Bold");
-  font-weight: 600 900;
-  font-style: normal;
-  size-adjust: 85.76%;
-  ascent-override: 123.61%;
-  descent-override: 34.52%;
-  line-gap-override: 0.00%;
-}
-:root { --fuente-darker-grotesque: "Darker Grotesque", "Darker Grotesque respaldo", "Darker Grotesque respaldo 2", sans-serif; }

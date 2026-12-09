@@ -26,7 +26,7 @@ import { leerRespuestas, respuestasATexto, textoVacanteBuscador, clasificacionGu
 
 /** 11 nov 2026: texto libre + respuestas de las preguntas (cada respuesta ≤ ~500 caracteres, máximo 5). */
 const MAX_TEXTO_CON_RESPUESTAS = 4_500;
-const REFS = new Set(['cv', 'vacantes', 'linkedin', 'correo', 'directo']);
+const REFS = new Set(['cv', 'vacantes', 'linkedin', 'correo', 'home', 'directo']);
 
 export const prerender = false;
 

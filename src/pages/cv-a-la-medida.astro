@@ -1,7 +1,7 @@
 ---
 /**
- * /cv-a-la-medida · CV a la medida (6 nov 2026). Producto de pago, noindex y sin enlaces desde el sitio hasta que
- * Oscar decida abrirlo (decisión en ../consultoria/investigacion/2026-11-plan-revisor-cv.md).
+ * /cv-a-la-medida · CV a la medida (6 nov 2026). Producto de pago. Abierto e indexado desde el 9 dic 2026 (decisión de Oscar),
+ * enlazado desde la portada (paso 3 de la cadena de vacantes). Plan original en ../consultoria/investigacion/2026-11-plan-revisor-cv.md.
  *
  * Flujo: formulario → /api/cv-medida-checkout (guarda el pedido 4 días y abre Stripe) → webhook al pagar →
  * cola del cron → correo con el DOCX. Estados por query: ?pago=ok (después de pagar) y ?pago=cancelado.
@@ -22,7 +22,7 @@ import { navLinks, esActual } from '../lib/nav';
 <BaseLayout
   title="CV a la medida de una vacante · Solca"
   description="Tu CV reescrito para una vacante concreta, en Word y en español o inglés según la vacante, con un resumen de qué requisitos cumples."
-  noindex={true}
+  noindex={false}
 >
 
 <nav class="nav">

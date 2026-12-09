@@ -12,10 +12,9 @@ export const PORTADA_VERSION = 'portada-v2';
 export const INGENIERIA_INVERSA: { lista: boolean; href: string | null } = { lista: false, href: null };
 
 /**
- * CV a la medida ($119) como paso 3 de la cadena. /cv-a-la-medida sigue en noindex y el pago depende de las llaves de Stripe;
- * mientras sea false el paso no sale en producción (la vista previa sí lo muestra). Oscar decide cuándo abrirlo.
+ * CV a la medida ($119) como paso 3 de la cadena. Abierto por Oscar el 9 dic 2026; false lo quita de la portada sin tocar la página.
  */
-export const CV_MEDIDA_EN_PORTADA = false;
+export const CV_MEDIDA_EN_PORTADA = true;
 
 /** Vista previa de diseño: barra de letras y paso reservado. Nunca en el build de producción. */
 export const VISTA_PREVIA = import.meta.env.PUBLIC_PORTADA_VISTA === '1';

@@ -99,7 +99,7 @@ const ALLOWED_EVENTS = new Set([
 // 9 dic 2026: + portada (antes la portada no registraba visitas).
 const ALLOWED_PAGES = new Set(['quiz-rol', 'revisar-cv', 'blog', 'vacantes', 'libro', 'encuesta-curso', 'comparar-cv', 'portada']);
 // Uso de la portada: libro abierto, verbos, letra de la vista previa o clic a un CTA (cta:<caso>). tag = versión.
-const PORTADA_USO_RE = /^(libro:(pm|msl|cr|fv|consulting)|verbos:(academia|industria)|letra:[1-3]|cta:[a-z0-9-]{2,40})$/;
+const PORTADA_USO_RE = /^(libro:(pm|msl|cr|fv|consulting)|verbos:(academia|industria)|cta:[a-z0-9-]{2,40})$/;
 const PORTADA_VERSION_RE = /^portada-v[0-9]{1,2}$/;
 
 const SHARE_PRODUCT_RE = /^(quiz-rol|simulador-entrevistas|vacantes|revisar-cv):(linkedin|whatsapp|copy)$/;
