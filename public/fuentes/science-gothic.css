@@ -1,0 +1,36 @@
+/* Science Gothic: subset en español de «Science Gothic». Licencia OFL 1.1, ver science-gothic.OFL.txt
+   Cifras: tabulares con tnum. Precarga solo el titular visible:
+   <link rel="preload" href="/fuentes/science-gothic.woff2" as="font" type="font/woff2" crossorigin> */
+@font-face {
+  font-family: "Science Gothic";
+  src: url("/fuentes/science-gothic.woff2") format("woff2");
+  font-weight: 800;
+  font-style: normal;
+  font-stretch: 50% 150%;
+  font-display: swap;
+  unicode-range: U+20-7E, U+A0-FF, U+131, U+152-153, U+2013-2014, U+2018-201A, U+201C-201E, U+2022, U+2026, U+2039-203A, U+20AC, U+2122, U+2190-2193, U+2212;
+}
+@font-face {
+  font-family: "Science Gothic respaldo";
+  src: local("Arial Bold"), local("Arial-BoldMT");
+  font-weight: 800;
+  font-style: normal;
+  size-adjust: 130.56%;
+  ascent-override: 83.34%;
+  descent-override: 29.72%;
+  line-gap-override: 0.00%;
+}
+@font-face {
+  font-family: "Science Gothic respaldo 2";
+  src: local("Roboto Bold"), local("Roboto-Bold");
+  font-weight: 800;
+  font-style: normal;
+  size-adjust: 138.82%;
+  ascent-override: 78.38%;
+  descent-override: 27.95%;
+  line-gap-override: 0.00%;
+}
+:root { --fuente-science-gothic: "Science Gothic", "Science Gothic respaldo", "Science Gothic respaldo 2", sans-serif; }
+
+/* Precios y tablas */
+.cifras-science-gothic { font-family: var(--fuente-science-gothic); font-variant-numeric: lining-nums tabular-nums; }

@@ -1,0 +1,34 @@
+---
+// Pares tomados tal cual de la tabla "Traducción uno" del artículo enlazado.
+const pares = [['Estudié', 'Analicé'], ['Colaboré en', 'Coordiné'], ['Trabajé con', 'Negocié con'], ['Escribí', 'Documenté'], ['Aprendí', 'Implementé']];
+---
+<section class="vb" aria-labelledby="vb-t" data-modo="industria">
+  <div class="container vb-grid">
+    <div class="vb-texto">
+      <h2 id="vb-t">El mismo trabajo se lee distinto según qué verbo abre la línea</h2>
+      <p>Los verbos académicos comunican actividad. Los de industria comunican agencia, decisión y responsabilidad.</p>
+      <div class="vb-sw" role="group" aria-label="Idioma del CV" hidden>
+        <button type="button" data-m="academia" aria-pressed="false">Academia</button><button type="button" data-m="industria" aria-pressed="true">Industria</button>
+      </div>
+      <a class="vb-link" href="/blog/habilidades-project-management-cv-pharma-traducir-academia/">Cómo traducir tu CV sin inventar nada</a>
+    </div>
+    <ul class="vb-lista">
+      {pares.map(([a, b], i) => <li style={`--i:${i}`}><span class="vb-a">{a}</span><span class="sr-only"> se traduce como </span><span class="vb-b">{b}</span></li>)}
+    </ul>
+  </div>
+</section>
+<script>
+  const s = document.querySelector<HTMLElement>('.vb')!, sw = s.querySelector<HTMLElement>('.vb-sw')!, bs = [...sw.querySelectorAll('button')];
+  sw.hidden = false; s.classList.add('viva');
+  const poner = (m: string) => { s.dataset.modo = m; bs.forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.m === m))); };
+  let tocado = false;
+  bs.forEach((b) => b.addEventListener('click', () => {
+    tocado = true; poner(b.dataset.m!);
+    navigator.sendBeacon?.('/api/simulator-events', new Blob([JSON.stringify({ event: 'portada_uso', product: 'verbos:' + b.dataset.m, path: location.pathname, ...((window as any).__attr ? (window as any).__attr() : {}) })], { type: 'application/json' }));
+  }));
+  // Al llegar, los verbos académicos se traducen una sola vez.
+  if (!matchMedia('(prefers-reduced-motion: reduce)').matches && s.getBoundingClientRect().top > innerHeight * .6) {
+    poner('academia');
+    new IntersectionObserver(([x], o) => { if (x.isIntersecting) { o.disconnect(); setTimeout(() => { if (!tocado) poner('industria'); }, 900); } }, { threshold: .55 }).observe(s.querySelector('.vb-lista')!);
+  }
+</script>

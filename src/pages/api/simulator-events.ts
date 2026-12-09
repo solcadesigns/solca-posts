@@ -90,6 +90,8 @@ const ALLOWED_EVENTS = new Set([
   // 8 dic 2026: la oferta del curso entró en pantalla en el reporte (product = curso-reporte; plan = gratis | basico).
   // El clic llega como book_clicked con tag sim-reporte-pagina.
   'offer_viewed',
+  // dic 2026: uso de la portada (product = libro:<modulo> | verbos:<academia|industria>).
+  'portada_uso',
 ]);
 
 // 22 oct 2026: + buscador de vacantes.
@@ -136,6 +138,9 @@ export const POST: APIRoute = async ({ request, locals, clientAddress }) => {
     return jsonResponse({ error: 'invalid_product' }, 400);
   }
 
+  if (event === 'portada_uso' && !/^(libro:(pm|msl|cr|fv|consulting)|verbos:(academia|industria))$/.test(typeof body.product === 'string' ? body.product : '')) {
+    return jsonResponse({ error: 'invalid_product' }, 400);
+  }
   if (event === 'offer_viewed' && body.product !== 'curso-reporte') {
     return jsonResponse({ error: 'invalid_product' }, 400);
   }

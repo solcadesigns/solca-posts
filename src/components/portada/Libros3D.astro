@@ -1,0 +1,68 @@
+---
+// Los cinco libros en abanico. El rol elegido sale, viene al frente y se abre.
+// Texto de las páginas: src/lib/libros.ts (manuscritos). CSS 3D: el texto es HTML real.
+// Sin JavaScript queda abierto el primero y los demás se ven en abanico.
+import { LIBROS } from '../../lib/libros';
+const corto: Record<string, string> = { pm: 'Project Manager', msl: 'MSL', cr: 'Clinical Research', fv: 'Farmacovigilancia', consulting: 'Consultoría' };
+const HOJAS = 6;
+---
+<div class="l3" data-activo="0">
+  <div class="l3-sol" aria-hidden="true"></div>
+  <div class="l3-escena">
+    {LIBROS.map((l, i) => (
+      <article class:list={['l3-libro', i === 0 && 'es']} data-i={i} data-libro={l.modulo} style={`--i:${i};--a:${[0, -33, -11, 11, 33][i]}deg`} aria-label={l.titulo} inert={i !== 0}>
+        <div class="l3-contra"></div>
+        <div class="l3-pagina l3-der">
+          <p class="l3-cab"><span class="l3-movil">{l.titulo}</span><span class="l3-esc">Cinco módulos</span></p>
+          <ol>{l.modulos.map((m) => <li>{m.titulo}</li>)}</ol>
+          <a href={`/libros/${l.slug}/?ref=home-3d`}>Ver qué incluye</a>
+        </div>
+        {Array.from({ length: HOJAS }, (_, h) => <div class="l3-hoja" style={`--h:${h}`} aria-hidden="true"><i></i><i></i></div>)}
+        <div class="l3-hoja l3-ult">
+          <div class="l3-pagina l3-izq"><p class="l3-cab">{l.titulo}</p>{l.resultados.slice(0, 2).map((t) => <p>{t}</p>)}</div>
+          <i aria-hidden="true"></i>
+        </div>
+        <div class="l3-tapa" aria-hidden="true">
+          <img src={`/covers/web/${l.modulo}-640.webp`} srcset={`/covers/web/${l.modulo}-320.webp 320w, /covers/web/${l.modulo}-640.webp 640w`} sizes="300px" width="640" height="988" alt="" decoding="async" />
+          <i></i>
+        </div>
+      </article>
+    ))}
+  </div>
+  <div class="l3-nav" role="group" aria-label="Elige un rol y abre su libro" hidden>
+    {LIBROS.map((l, i) => <button type="button" data-i={i} aria-pressed={i === 0 ? 'true' : 'false'}>{corto[l.modulo]}</button>)}
+  </div>
+</div>
+<script>
+  const r = document.querySelector<HTMLElement>('.l3')!;
+  const libros = [...r.querySelectorAll<HTMLElement>('.l3-libro')], nav = r.querySelector<HTMLElement>('.l3-nav')!, botones = [...nav.querySelectorAll('button')];
+  const quieto = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const ANG = [-33, -11, 11, 33]; let activo = 0, reloj = 0;
+  nav.hidden = false;
+  const medir = (product: string) => {
+    const w = window as any, u = w.__utm || {};
+    navigator.sendBeacon?.('/api/simulator-events', new Blob([JSON.stringify({ event: 'portada_uso', product, path: location.pathname, utm_source: u.utm_source, utm_medium: u.utm_medium, utm_campaign: u.utm_campaign, referrer: document.referrer || undefined, ...(w.__attr ? w.__attr() : {}) })], { type: 'application/json' }));
+  };
+  const elegir = (i: number) => {
+    if (i === activo) return; activo = i; clearTimeout(reloj);
+    botones.forEach((b, j) => b.setAttribute('aria-pressed', String(j === i)));
+    const antes = libros.find((l) => l.classList.contains('es'));
+    const pasar = () => {
+      let k = 0;
+      libros.forEach((l, j) => { const es = j === i; l.classList.toggle('es', es); l.classList.remove('cerrando'); l.inert = !es; if (!es) l.style.setProperty('--a', ANG[k++] + 'deg'); });
+    };
+    // Primero se cierra el que estaba abierto; luego cambian de lugar.
+    if (quieto || !antes) pasar(); else { antes.classList.add('cerrando'); reloj = window.setTimeout(pasar, 330); }
+    medir('libro:' + libros[i].dataset.libro);
+  };
+  botones.forEach((b) => b.addEventListener('click', () => elegir(Number(b.dataset.i))));
+  r.querySelector('.l3-escena')!.addEventListener('click', (e) => {
+    // Los libros del abanico están inertes para teclado y lector: el clic se resuelve por posición.
+    if ((e.target as HTMLElement).closest('a')) return;
+    const m = e as MouseEvent, hit = libros.filter((l) => !l.classList.contains('es')).map((l) => ({ l, b: l.querySelector('.l3-tapa')!.getBoundingClientRect() })).filter(({ b }) => m.clientX > b.left && m.clientX < b.right && m.clientY > b.top && m.clientY < b.bottom);
+    if ((e.target as HTMLElement).closest('.l3-libro.es') || !hit.length) return;
+    hit.sort((p, q) => Math.abs((p.b.left + p.b.right) / 2 - m.clientX) - Math.abs((q.b.left + q.b.right) / 2 - m.clientX)); elegir(Number(hit[0].l.dataset.i));
+  });
+  // El libro abierto se inclina un poco hacia el cursor.
+  if (!quieto && matchMedia('(hover: hover) and (min-width: 60rem)').matches) r.closest('section')!.addEventListener('pointermove', (e) => { r.style.setProperty('--mx', ((e.clientX / innerWidth - .5) * 2).toFixed(3)); r.style.setProperty('--my', ((e.clientY / innerHeight - .5) * 2).toFixed(3)); }, { passive: true });
+</script>
