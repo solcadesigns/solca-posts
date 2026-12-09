@@ -10,7 +10,7 @@
  * Muestra el conteo de requisitos indispensables y la lista por nombre. Sin consejos de redacción.
  */
 import BaseLayout from '../layouts/BaseLayout.astro';
-import { CONSENT_COMMON, CONSENT_MSG, CONSENT_TEXT, privacidadHtml } from '../lib/consent';
+import { CONSENT_MSG, CONSENT_TEXT, privacidadHtml } from '../lib/consent';
 import { COTEJO_MIN_CV, COTEJO_MAX_CV, COTEJO_MIN_VACANTE, COTEJO_MAX_VACANTE, COTEJO_MAX_DETALLE } from '../lib/cv-cotejo';
 import { CVM_PRECIO_TEXTO } from '../lib/cv-medida';
 import { cotejoPublico } from '../lib/cotejo-publico';
@@ -105,7 +105,7 @@ import { navLinks, esActual } from '../lib/nav';
           <input type="checkbox" id="consent" />
           <span set:html={consentPrivacidadHtml} />
         </label>
-        <p class="consent-common">{CONSENT_COMMON}</p>
+        <p class="consent-common">No vendemos ni compartimos tu correo con fines comerciales.</p>
       </div>
 
       <p id="form-error" class="cvm-error" role="alert" hidden></p>

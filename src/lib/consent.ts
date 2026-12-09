@@ -318,7 +318,9 @@ export class ConsentLookup {
       if (this.db) {
         try {
           const rows = await this.db
-            .prepare('SELECT consent_version, marketing, revocado_at FROM consentimientos WHERE email_hash = ? LIMIT 50')
+            .prepare(
+              // La comparación ('cotejo') no muestra casilla comercial: su marketing = 0 no es una respuesta y no cambia el permiso.
+            "SELECT consent_version, marketing, revocado_at FROM consentimientos WHERE email_hash = ? AND form != 'cotejo' LIMIT 50")
             .bind(await emailHashFull(target))
             .all<{ consent_version: string; marketing: number; revocado_at: string | null }>();
           for (const r of rows.results ?? []) {

@@ -1531,7 +1531,6 @@ import { navLinks, esActual } from '../lib/nav';
   });
 
   // ---- "Avísame cuando esté disponible" (CV adaptado a una vacante) ----
-  document.getElementById('cotejo-link')?.addEventListener('click', () => cvStep('puente_cotejo'));
   const waitlistBtn = document.getElementById('waitlist-btn') as HTMLButtonElement | null;
   waitlistBtn?.addEventListener('click', async () => {
     if (!waitlistBtn || !lastEmail) return;
