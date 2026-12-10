@@ -21,6 +21,9 @@ const ref = `libro-${libro.slug}`;
 const linkSimulador = `/simulador-entrevistas/?modulo=${libro.modulo}&ref=${ref}`;
 const linkVacantes = `/vacantes/?rol=${libro.rol}&ref=${ref}`;
 import { navLinks, esActual } from '../../lib/nav';
+// dic 2026: identidad de la portada (páginas de herramientas).
+import '../../styles/letras-portada.css';
+import '../../styles/herramientas.css';
 ---
 
 <BaseLayout
@@ -37,42 +40,65 @@ import { navLinks, esActual } from '../../lib/nav';
   </div>
 </nav>
 
-<section class="lb-hero">
-  <div class="container lb-hero-grid">
+<div class="herr herr-libro">
+<section class="herr-cab lb-hero">
+  <div class="container herr-cab-grid lb-hero-grid">
     <div>
-      <div class="eyebrow eyebrow-light"><span class="dot"></span><span>Colección Solca · Libro digital</span></div>
+      <p class="herr-ante">Colección Solca · Libro digital</p>
       <h1>{libro.titulo}</h1>
       <p class="lb-sub">{libro.subtitulo}</p>
-      <p class="lb-intro">{libro.intro}</p>
+      <p class="herr-lead lb-intro">{libro.intro}</p>
       <div class="lb-ctas">
         <a href={libro.hotmart} class="btn btn-orange btn-large lb-comprar" target="_blank" rel="noopener">Comprar en Hotmart</a>
       </div>
       <p class="lb-garantia">Pago seguro en Hotmart, con garantía de 15 días: si no te sirve, pides el reembolso desde tu cuenta.</p>
     </div>
-    <div class="lb-portada">
-      <img src={libro.portada} alt={`Portada · ${libro.titulo}`} width="360" />
-    </div>
+    {/* Pieza del encabezado (dic 2026): la portada y, detrás, el índice real del libro (src/lib/libros.ts).
+        Sin JavaScript se ve la portada y el índice completo sigue abajo, en #indice. */}
+    <figure class="lbp" data-lbp data-slug={libro.slug}>
+      <div class="lbp-pila">
+        <div class="lbp-obj lbp-portada lb-portada" data-pos="0" data-vista="portada">
+          <img src={libro.portada} alt={`Portada · ${libro.titulo}`} width="360" height="556" />
+        </div>
+        <div class="lbp-obj lbp-indice herr-hoja" data-pos="1" data-vista="indice" aria-hidden="true">
+          <p class="lbp-tit">Índice</p>
+          <ol class="lbp-lista">
+            {libro.modulos.map((m, i) => <li><span>Módulo {i + 1}</span>{m.titulo}</li>)}
+          </ol>
+          <p class="lbp-pie"><a class="herr-link" href="#indice" tabindex="-1">Ver el índice completo</a></p>
+        </div>
+      </div>
+      <div class="herr-sw lbp-sw" role="group" aria-label="Ver portada o índice" hidden>
+        <button type="button" data-vista="portada" aria-pressed="true">Portada</button>
+        <button type="button" data-vista="indice" aria-pressed="false">Índice</button>
+      </div>
+    </figure>
   </div>
 </section>
 
 <section class="lb-seccion">
-  <div class="container lb-angosto">
-    <h2 class="section-title">Al terminarlo tendrás</h2>
+  <div class="container lb-dos">
+    <h2 class="herr-sec-tit">Al terminarlo tendrás</h2>
     <ul class="lb-resultados">
       {libro.resultados.map((r) => <li>{r}</li>)}
     </ul>
   </div>
 </section>
 
-<section class="lb-seccion lb-alt">
-  <div class="container lb-angosto">
-    <h2 class="section-title">Qué hay dentro</h2>
-    <p class="section-lead">Cinco módulos progresivos: del rol desde cero a tus primeros noventa días y el uso responsable de IA.</p>
-    <ol class="lb-modulos">
+<section class="lb-seccion lb-alt" id="indice">
+  <div class="container">
+    <div class="lb-dos lb-dos-cab">
+      <h2 class="herr-sec-tit">Qué hay dentro</h2>
+      <p class="lb-lead">Cinco módulos progresivos: del rol desde cero a tus primeros noventa días y el uso responsable de IA.</p>
+    </div>
+    <ol class="lb-modulos herr-hoja">
       {libro.modulos.map((m, i) => (
         <li>
-          <h3><span>Módulo {i + 1}</span>{m.titulo}</h3>
-          <ul>{m.temas.map((t) => <li>{t}</li>)}</ul>
+          <span class="lb-num" aria-hidden="true">{i + 1}</span>
+          <div>
+            <h3><span>Módulo {i + 1}</span>{m.titulo}</h3>
+            <ul>{m.temas.map((t) => <li>{t}</li>)}</ul>
+          </div>
         </li>
       ))}
     </ol>
@@ -82,38 +108,44 @@ import { navLinks, esActual } from '../../lib/nav';
   </div>
 </section>
 
-<section class="lb-seccion">
-  <div class="container lb-angosto">
-    <h2 class="section-title">Para quién es</h2>
-    <p>Para profesionales con formación en ciencias biológicas, biomédicas o de la salud —PhD, MD, PharmD, QFB, biología, química, biotecnología y afines— que quieren entrar a industria farmacéutica en LATAM o España. No necesitas experiencia previa en industria: el módulo 1 parte desde cero y el módulo 4 cubre tus primeros noventa días.</p>
-    <p>Las cifras salariales citan su fuente pública.</p>
-    <div class="lb-ctas">
-      <a href={libro.hotmart} class="btn btn-orange btn-large lb-comprar" target="_blank" rel="noopener">Comprar en Hotmart</a>
+<section class="lb-seccion lb-quien herr-banda">
+  <div class="container lb-dos">
+    <h2>Para quién es</h2>
+    <div>
+      <p>Para profesionales con formación en ciencias biológicas, biomédicas o de la salud —PhD, MD, PharmD, QFB, biología, química, biotecnología y afines— que quieren entrar a industria farmacéutica en LATAM o España. No necesitas experiencia previa en industria: el módulo 1 parte desde cero y el módulo 4 cubre tus primeros noventa días.</p>
+      <p>Las cifras salariales citan su fuente pública.</p>
+      <div class="lb-ctas">
+        <a href={libro.hotmart} class="btn btn-marino btn-large lb-comprar" target="_blank" rel="noopener">Comprar en Hotmart</a>
+      </div>
     </div>
   </div>
 </section>
 
-<section class="lb-seccion lb-alt">
-  <div class="container lb-angosto">
-    <h2 class="section-title">Complementa la lectura</h2>
-    <div class="lb-herramientas">
-      <a href={linkVacantes} class="lb-herr">
-        <strong>Vacantes de este rol</strong>
-        <span>Ofertas abiertas en LATAM y España, tomadas de los portales de cada empresa.</span>
-      </a>
-      <a href={linkSimulador} class="lb-herr">
-        <strong>Simulador de entrevistas</strong>
-        <span>Practica con preguntas del rol y recibe un reporte de lo que tienes que reforzar.</span>
-      </a>
-    </div>
-    <h3 class="lb-otros-tit">Otros libros de la colección</h3>
-    <div class="lb-otros">
-      {otros.map((o) => (
-        <a href={`/libros/${o.slug}/`} class="lb-otro">
-          <img src={o.portada} alt="" width="72" loading="lazy" />
-          <span>{o.titulo}</span>
-        </a>
-      ))}
+<section class="lb-seccion">
+  <div class="container lb-dos">
+    <h2 class="herr-sec-tit">Complementa la lectura</h2>
+    <div>
+      <ul class="lb-herramientas">
+        <li>
+          <a href={linkVacantes} class="lb-herr herr-link">Vacantes de este rol</a>
+          <span>Ofertas abiertas en LATAM y España, tomadas de los portales de cada empresa.</span>
+        </li>
+        <li>
+          <a href={linkSimulador} class="lb-herr herr-link">Simulador de entrevistas</a>
+          <span>Practica con preguntas del rol y recibe un reporte de lo que tienes que reforzar.</span>
+        </li>
+      </ul>
+      <h3 class="lb-otros-tit">Otros libros de la colección</h3>
+      <ul class="lb-otros">
+        {otros.map((o) => (
+          <li>
+            <a href={`/libros/${o.slug}/`} class="lb-otro">
+              <img src={o.portada} alt="" width="72" height="111" loading="lazy" />
+              <span>{o.titulo}</span>
+            </a>
+          </li>
+        ))}
+      </ul>
     </div>
   </div>
 </section>
@@ -142,6 +174,7 @@ import { navLinks, esActual } from '../../lib/nav';
     <p>© 2026 Oscar Omar Solís Castro · Solca · Ciencia y Consultoría. · <a href="/privacidad" style="color: inherit; text-decoration: underline;">Aviso de privacidad</a></p>
   </div>
 </footer>
+</div>
 <div id="lb-ctx" hidden data-libro={libro.modulo}></div>
 </BaseLayout>
 
@@ -164,41 +197,114 @@ import { navLinks, esActual } from '../../lib/nav';
   })();
 </script>
 
+<script>
+  // Pieza del encabezado (dic 2026): portada e índice del libro como dos objetos apilados; la botonera trae uno al frente.
+  // Sin rotación automática (página de compra). Medición: pieza_uso product = libros:<vista>-<slug> (tag = versión del diseño).
+  const lbp = document.querySelector<HTMLElement>('[data-lbp]');
+  if (lbp) {
+    const sw = lbp.querySelector<HTMLElement>('.lbp-sw');
+    if (sw) sw.hidden = false;
+    const objs = Array.from(lbp.querySelectorAll<HTMLElement>('.lbp-obj'));
+    const botones = Array.from(lbp.querySelectorAll<HTMLButtonElement>('.lbp-sw button'));
+    botones.forEach((b) => b.addEventListener('click', () => {
+      if (b.getAttribute('aria-pressed') === 'true') return;
+      const vista = b.dataset.vista ?? 'portada';
+      botones.forEach((o) => o.setAttribute('aria-pressed', o === b ? 'true' : 'false'));
+      objs.forEach((o) => {
+        const frente = o.dataset.vista === vista;
+        o.dataset.pos = frente ? '0' : '1';
+        if (frente) o.removeAttribute('aria-hidden'); else o.setAttribute('aria-hidden', 'true');
+        o.querySelectorAll('a').forEach((a) => { if (frente) a.removeAttribute('tabindex'); else a.setAttribute('tabindex', '-1'); });
+      });
+      try {
+        const u = (window as unknown as { __utm?: Record<string, string> }).__utm ?? {};
+        const attr = (window as unknown as { __attr?: () => Record<string, unknown> }).__attr?.() ?? {};
+        const body = JSON.stringify({ event: 'pieza_uso', product: `libros:${vista}-${lbp.dataset.slug ?? ''}`.slice(0, 39), tag: 'herr-v1', path: location.pathname, ...u, referrer: document.referrer || undefined, ...attr });
+        navigator.sendBeacon?.('/api/simulator-events', new Blob([body], { type: 'application/json' }));
+      } catch { /* medición best-effort */ }
+    }));
+  }
+</script>
+
 <style>
-  .lb-hero { background: var(--navy-deep); color: var(--off-white); padding: 64px 0; }
-  .lb-hero-grid { display: grid; grid-template-columns: 1.4fr 1fr; gap: 48px; align-items: center; }
-  .lb-hero h1 { font-size: clamp(2rem, 5vw, 3rem); line-height: 1.1; margin: 12px 0 8px; }
-  .lb-sub { color: var(--orange-soft); font-weight: 600; margin: 0 0 16px; }
-  .lb-intro { color: var(--off-white-mute); font-size: 1.1rem; max-width: 620px; }
-  .lb-ctas { margin-top: 24px; }
-  .lb-garantia { font-size: 0.9rem; color: var(--off-white-mute); margin-top: 12px; }
-  .lb-portada { display: flex; justify-content: center; }
-  .lb-portada img { width: 100%; max-width: 340px; height: auto; border-radius: 6px; box-shadow: 0 20px 48px rgba(0,0,0,0.35); }
-  .lb-seccion { padding: 64px 0; background: var(--bg); }
+  [hidden] { display: none !important; }
+  .lb-hero h1 { margin-bottom: .6rem; }
+  .lb-sub { color: var(--orange); font-weight: 600; font-size: 1rem; margin: 0 0 1.2rem; }
+  .lb-ctas { margin-top: 1.6rem; }
+  .lb-ctas .btn { min-height: 48px; }
+  .lb-garantia { font-size: .9375rem; line-height: 1.5; color: var(--off-white-mute); margin: .9rem 0 0; max-width: 34em; }
+
+  /* Pieza: portada al frente, índice detrás (o al revés). Misma mecánica de pila que /vacantes. */
+  .lbp { margin: 0; justify-self: center; width: min(100%, 25rem); }
+  .lbp-pila { display: grid; padding: 0 2rem 2rem 0; }
+  .lbp-obj { grid-area: 1 / 1; transform-origin: 30% 100%;
+    transition: translate .6s var(--curva), rotate .6s var(--curva), scale .6s var(--curva), box-shadow .6s; }
+  .lbp-obj[data-pos="0"] { z-index: 2; }
+  .lbp-obj[data-pos="1"] { z-index: 1; translate: 1.4rem 1.5rem; rotate: 3.5deg; scale: .95; }
+  .lbp-indice[data-pos="1"] > * { visibility: hidden; }
+  .lbp-portada img { display: block; width: 100%; height: auto; border-radius: 2px; box-shadow: 0 24px 50px -20px rgb(0 0 0 / .6); }
+  .lbp-indice { padding: 1.6rem 1.6rem 1.3rem; display: flex; flex-direction: column; }
+  .lbp-tit { font: var(--tit-w) 1.6rem/1.1 var(--tit); color: var(--navy-deep); margin: 0 0 1rem; }
+  .lbp-lista { list-style: none; margin: 0; padding: 0; }
+  .lbp-lista li { padding: .7rem 0; border-top: 1px solid var(--rule); font-weight: 600; color: var(--text); line-height: 1.35; font-size: .9875rem; }
+  .lbp-lista span { display: block; font-size: .8125rem; font-weight: 700; color: var(--naranja-texto); margin-bottom: .15rem; }
+  .lbp-pie { margin: auto 0 0; padding-top: .9rem; font-size: .9375rem; }
+  .lbp-pie a { display: inline-block; padding: .3rem 0; }
+  .lbp-sw { margin-top: .2rem; }
+  .lbp-sw button { min-width: 6.5rem; }
+
+  /* Secciones. */
+  .lb-seccion { padding: clamp(3rem, 6vw, 5rem) 0; background: var(--bg); }
   .lb-alt { background: #fff; }
-  .lb-angosto { max-width: 860px; }
-  .lb-resultados { list-style: none; padding: 0; margin: 24px 0 0; display: grid; gap: 14px; }
-  .lb-resultados li { padding-left: 32px; position: relative; font-size: 1.05rem; line-height: 1.5; }
-  .lb-resultados li::before { content: '✓'; position: absolute; left: 0; top: 0; color: var(--orange); font-weight: 700; }
-  .lb-modulos { list-style: none; padding: 0; margin: 24px 0; display: grid; gap: 16px; }
-  .lb-modulos > li { border: 1px solid var(--rule); border-radius: var(--radius); padding: 18px 22px; background: var(--bg); }
-  .lb-modulos h3 { margin: 0 0 8px; font-size: 1.1rem; color: var(--navy); }
-  .lb-modulos h3 span { display: block; font-size: 0.8rem; text-transform: uppercase; letter-spacing: 0.06em; color: var(--orange); margin-bottom: 2px; }
-  .lb-modulos ul { margin: 0; padding-left: 18px; color: var(--text-mute); line-height: 1.6; }
-  .lb-extras { display: flex; flex-wrap: wrap; gap: 8px; padding: 0; list-style: none; }
-  .lb-extras li { background: var(--blue-soft); color: var(--navy); border-radius: 999px; padding: 6px 14px; font-size: 0.9rem; }
-  .lb-herramientas { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 14px; margin-top: 20px; }
-  .lb-herr { display: block; border: 1px solid var(--rule); border-radius: var(--radius); padding: 18px; text-decoration: none; color: var(--text); background: var(--bg); }
-  .lb-herr:hover { border-color: var(--orange); }
-  .lb-herr strong { display: block; color: var(--navy); margin-bottom: 4px; }
-  .lb-herr span { color: var(--text-mute); font-size: 0.95rem; }
-  .lb-otros-tit { margin: 40px 0 12px; font-size: 1.05rem; color: var(--navy); }
-  .lb-otros { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 12px; }
-  .lb-otro { display: flex; align-items: center; gap: 12px; text-decoration: none; color: var(--text); font-weight: 600; }
-  .lb-otro img { width: 56px; height: auto; border-radius: 3px; box-shadow: var(--shadow-sm); }
-  @media (max-width: 760px) {
-    .lb-hero-grid { grid-template-columns: 1fr; gap: 32px; }
-    .lb-portada { order: -1; }
-    .lb-portada img { max-width: 200px; }
+  .lb-dos { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 2fr); gap: 1rem 4rem; align-items: start; }
+  .lb-dos-cab { margin-bottom: 2rem; align-items: end; }
+  .lb-dos-cab .herr-sec-tit { margin: 0; }
+  .lb-lead { margin: 0; color: var(--text-mute); font-size: 1.0625rem; line-height: 1.55; max-width: 38em; }
+  .lb-resultados { list-style: none; padding: 0; margin: 0; counter-reset: r; }
+  .lb-resultados li { position: relative; padding: 1rem 0 1rem 2.6rem; border-top: 1px solid var(--rule); font-size: 1.0625rem; line-height: 1.55; counter-increment: r; }
+  .lb-resultados li:first-child { border-top: 0; padding-top: 0; }
+  .lb-resultados li::before { content: counter(r); position: absolute; left: 0; top: .85rem; font: var(--tit-w) 1.4rem/1 var(--tit); color: var(--naranja-texto); font-variant-numeric: tabular-nums; }
+  .lb-resultados li:first-child::before { top: -.15rem; }
+
+  /* Índice del libro como hoja. */
+  .lb-modulos { list-style: none; margin: 0; padding: .4rem clamp(1.2rem, 3vw, 2.4rem); }
+  .lb-modulos > li { display: grid; grid-template-columns: 4rem minmax(0, 1fr); gap: 1.2rem; padding: 1.5rem 0; border-top: 1px solid var(--rule); }
+  .lb-modulos > li:first-child { border-top: 0; }
+  .lb-num { font: var(--tit-w) clamp(2.2rem, 3.5vw, 3rem)/1 var(--tit); color: var(--navy); font-variant-numeric: tabular-nums; }
+  .lb-modulos h3 { margin: 0 0 .6rem; font: 700 1.1875rem/1.3 Inter, sans-serif; color: var(--navy-deep); }
+  .lb-modulos h3 span { display: block; font-size: .8125rem; font-weight: 700; color: var(--naranja-texto); margin-bottom: .2rem; }
+  .lb-modulos ul { margin: 0; padding-left: 1.1rem; color: var(--text); line-height: 1.6; columns: 2 16rem; column-gap: 2.5rem; }
+  .lb-modulos ul li { break-inside: avoid; margin-bottom: .3rem; }
+  .lb-extras { list-style: none; display: flex; flex-wrap: wrap; gap: .4rem 2rem; padding: 0; margin: 1.6rem 0 0; font-size: .9375rem; color: var(--text-mute); }
+  .lb-extras li { padding-left: 1rem; border-left: 3px solid var(--orange); }
+
+  .lb-quien h2 { font-size: clamp(1.75rem, 2.9vw, 2.6rem); line-height: 1.05; color: var(--navy-deep); margin: 0; }
+  .lb-quien p { margin: 0 0 1rem; color: var(--navy-deep); font-size: 1.0625rem; line-height: 1.6; max-width: 40em; }
+  .lb-quien .lb-ctas { margin-top: 1.4rem; }
+
+  .lb-herramientas { list-style: none; padding: 0; margin: 0; }
+  .lb-herramientas li { padding: 1rem 0; border-top: 1px solid var(--rule); display: grid; gap: .25rem; }
+  .lb-herramientas li:first-child { border-top: 0; padding-top: 0; }
+  .lb-herr { font-size: 1.0625rem; justify-self: start; padding: .2rem 0; }
+  .lb-herramientas span { color: var(--text-mute); font-size: .9375rem; line-height: 1.5; }
+  .lb-otros-tit { margin: 2.4rem 0 1rem; font: 700 1.0625rem/1.3 Inter, sans-serif; color: var(--navy); }
+  .lb-otros { list-style: none; padding: 0; margin: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 13rem), 1fr)); gap: 1rem 1.5rem; }
+  .lb-otro { display: flex; align-items: center; gap: .9rem; min-height: 44px; color: var(--text); font-weight: 600; line-height: 1.3; }
+  .lb-otro img { width: 52px; height: auto; border-radius: 2px; box-shadow: 0 8px 18px -8px rgb(0 0 0 / .45); flex: none; }
+  .lb-otro:hover { color: var(--navy); opacity: 1; }
+  .lb-otro:hover span { text-decoration: underline; text-decoration-color: var(--orange); text-underline-offset: .2em; }
+
+  @media (max-width: 61.99rem) {
+    .lb-dos { grid-template-columns: minmax(0, 1fr); }
+    .lbp { justify-self: start; width: min(100%, 22rem); }
+  }
+  @media (max-width: 47.99rem) {
+    .lb-modulos > li { grid-template-columns: minmax(0, 1fr); gap: .3rem; }
+    .lb-num { display: none; }
+  }
+  @media (max-width: 29.99rem) {
+    .lbp-pila { padding: 0 1.2rem 1.3rem 0; }
+    .lbp-obj[data-pos="1"] { translate: .8rem .9rem; }
+    .lbp-indice { padding: 1.2rem 1.1rem 1rem; }
   }
 </style>

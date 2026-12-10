@@ -39,6 +39,35 @@ if (vacanteId) {
   }
 }
 import { navLinks, esActual } from '../lib/nav';
+// dic 2026: identidad de la portada (páginas de herramientas).
+import '../styles/letras-portada.css';
+import '../styles/herramientas.css';
+// Pieza del encabezado: cómo se clasifica cada requisito de la vacante. Sale de las reglas reales del código
+// (src/lib/cv-cotejo.ts: OBLIGACION, PREFERENCIA, exigenciaImplicita y prioridadPorMarca) y del texto legal de esta
+// misma página. Las señales son palabras literales de esas listas o de sus comentarios. Si el código cambia, cambia aquí.
+const PRIORIDADES = [
+  {
+    id: 'indispensable',
+    boton: 'Indispensable',
+    def: 'La vacante lo presenta como obligatorio: required, must, excluyente, un mínimo, años de experiencia o un título que pide.',
+    senales: ['required', 'must', 'requisitos', 'se requiere', 'excluyente', 'minimum qualifications', '3+ years', 'mínimo 2 años', 'licenciatura', 'bachelor', 'PhD'],
+    nota: 'Son los que cuenta el resultado principal de la comparación.',
+  },
+  {
+    id: 'deseable',
+    boton: 'Deseable',
+    def: 'La vacante lo marca como preferido: preferred, nice to have, a plus, deseable.',
+    senales: ['preferred', 'nice to have', 'a plus', 'deseable', 'se valora', 'preferente', 'de preferencia', 'desirable'],
+    nota: 'La marca del propio requisito gana sobre la de su sección: un «deseable» dentro de una lista de requisitos es deseable.',
+  },
+  {
+    id: 'sin-indicar',
+    boton: 'Sin indicar',
+    def: 'La vacante no da ninguna señal de obligación ni de preferencia.',
+    senales: ['Qualifications', 'What you bring', 'Experience and skills'],
+    nota: 'Si la vacante no especifica cuáles son indispensables, el resultado cuenta todos los requisitos.',
+  },
+];
 ---
 <BaseLayout
   ogImage="/og/comparar-cv.png?v=20261119"
@@ -59,12 +88,44 @@ import { navLinks, esActual } from '../lib/nav';
   </div>
 </nav>
 
-<section class="cvm-hero">
-  <div class="container cvm-hero-inner">
-    <h1 class="cvm-title">Compara tu CV con <em>una vacante</em></h1>
-    <p class="cvm-lead">Identificamos cuántos requisitos indispensables de la vacante aparecen en tu CV, cuáles aparecen parcialmente y cuáles faltan.<br />Gratis.</p>
+<div class="herr herr-comparar">
+<header class="herr-cab cmp-cab">
+  <div class="container herr-cab-grid">
+    <div>
+      <p class="herr-ante">Comparación gratis del CV con una vacante</p>
+      <h1>Compara tu CV con <em>una vacante</em></h1>
+      <p class="herr-lead">Identificamos cuántos requisitos indispensables de la vacante aparecen en tu CV, cuáles aparecen parcialmente y cuáles faltan.<br />Gratis.</p>
+    </div>
+    <figure class="cmp" data-cmp data-pri="indispensable">
+      <figcaption class="cmp-cap">Cómo clasificamos cada requisito de la vacante</figcaption>
+      <div class="herr-sw cmp-sw" role="group" aria-label="Elegir tipo de requisito" hidden>
+        {PRIORIDADES.map((p, i) => <button type="button" data-pri={p.id} aria-pressed={i === 0 ? 'true' : 'false'}>{p.boton}</button>)}
+      </div>
+      <div class="herr-hoja cmp-hoja">
+        {PRIORIDADES.map((p, i) => (
+          <div class="cmp-pri" data-pri={p.id} hidden={i !== 0}>
+            <p class="cmp-tit">{p.boton}</p>
+            <p class="cmp-def">{p.def}</p>
+            <p class="cmp-lbl">{p.id === 'sin-indicar' ? 'Encabezados neutros, por ejemplo' : 'Señales que busca en el texto de la vacante'}</p>
+            <ul class="cmp-senales">
+              {p.senales.map((s, j) => <li style={`--i:${j}`}><mark>{s}</mark></li>)}
+            </ul>
+            <p class="cmp-nota">{p.nota}</p>
+          </div>
+        ))}
+        <div class="cmp-estados">
+          <p class="cmp-lbl">Después, cada requisito se busca en tu CV</p>
+          <ul>
+            <li class="cmp-e cmp-e-cumple">Aparece en tu CV</li>
+            <li class="cmp-e cmp-e-parcial">Aparece parcialmente</li>
+            <li class="cmp-e cmp-e-no">No aparece en tu CV</li>
+          </ul>
+          <p class="cmp-pie">Sin una cita literal de tu CV, el requisito no cuenta como cumplido.</p>
+        </div>
+      </div>
+    </figure>
   </div>
-</section>
+</header>
 
 <section class="cvm-body" id="cot-inicio">
   <div class="container cvm-col">
@@ -212,6 +273,7 @@ import { navLinks, esActual } from '../lib/nav';
     </form>
   </div>
 </section>
+</div>
 
 <div id="cot-config" hidden
   data-min-cv={COTEJO_MIN_CV} data-max-cv={COTEJO_MAX_CV}
@@ -601,71 +663,146 @@ import { navLinks, esActual } from '../lib/nav';
   });
 </script>
 
+<script>
+  // Pieza del encabezado (dic 2026): cómo se clasifica cada requisito. Sin JavaScript se ve «Indispensable»;
+  // con JavaScript la botonera cambia de tipo y las señales se resaltan una tras otra.
+  // Medición: pieza_uso product = comparar:<tipo> (tag = versión del diseño).
+  const cmp = document.querySelector<HTMLElement>('[data-cmp]');
+  if (cmp) {
+    const sw = cmp.querySelector<HTMLElement>('.cmp-sw');
+    if (sw) sw.hidden = false;
+    const botones = Array.from(cmp.querySelectorAll<HTMLButtonElement>('.cmp-sw button'));
+    const panes = Array.from(cmp.querySelectorAll<HTMLElement>('.cmp-pri'));
+    botones.forEach((b) => b.addEventListener('click', () => {
+      const id = b.dataset.pri ?? '';
+      if (b.getAttribute('aria-pressed') === 'true') return;
+      botones.forEach((o) => o.setAttribute('aria-pressed', o === b ? 'true' : 'false'));
+      panes.forEach((p) => { p.hidden = p.dataset.pri !== id; });
+      cmp.dataset.pri = id;
+      cmp.classList.remove('mov'); void cmp.offsetWidth; cmp.classList.add('mov');
+      try {
+        const u = (window as unknown as { __utm?: Record<string, string> }).__utm ?? {};
+        const attr = (window as unknown as { __attr?: () => Record<string, unknown> }).__attr?.() ?? {};
+        const body = JSON.stringify({ event: 'pieza_uso', product: `comparar:${id}`, tag: 'herr-v1', path: location.pathname, ...u, referrer: document.referrer || undefined, ...attr });
+        navigator.sendBeacon?.('/api/simulator-events', new Blob([body], { type: 'application/json' }));
+      } catch { /* medición best-effort */ }
+    }));
+    // Al entrar en pantalla, las señales del primer tipo se resaltan una vez.
+    if (!matchMedia('(prefers-reduced-motion: reduce)').matches) {
+      const io = new IntersectionObserver((es) => { if (es.some((e) => e.isIntersecting)) { cmp.classList.add('mov'); io.disconnect(); } });
+      io.observe(cmp);
+    }
+  }
+</script>
+
 <style>
-  .cvm-hero { background: linear-gradient(135deg, var(--navy) 0%, var(--navy-deep) 100%); color: var(--off-white); padding: 48px 0 36px; }
-  .cvm-hero-inner { max-width: 760px; }
-  .cvm-title { font-family: 'Inter', sans-serif; font-weight: 900; font-size: clamp(28px, 5vw, 42px); line-height: 1.1; color: var(--off-white); margin: 0 0 12px; }
-  .cvm-title em { font-style: normal; color: var(--orange); }
-  .cvm-lead { font-size: 17px; line-height: 1.6; color: var(--off-white-mute); max-width: 680px; }
-  .cvm-body { background: var(--bg); padding: 40px 0 80px; }
-  .cvm-col { max-width: 760px; }
-  .cvm-card { background: var(--off-white); border-radius: var(--radius); box-shadow: var(--shadow-sm); padding: 32px; }
+  /* Encabezado y pieza: hoja con las reglas de clasificación (src/lib/cv-cotejo.ts). */
+  .cmp { margin: 0; }
+  .cmp-cap { font-size: .8125rem; color: var(--off-white-mute); margin-bottom: .8rem; }
+  .cmp-sw { margin-bottom: -1px; }
+  .cmp-hoja { padding: 1.6rem 1.7rem 1.3rem; min-height: 25rem; display: flex; flex-direction: column; }
+  .cmp-tit { font: var(--tit-w) clamp(1.4rem, 2vw, 1.75rem)/1.1 var(--tit); color: var(--navy); margin: 0 0 .5rem; }
+  .cmp-def { font-size: 1rem; line-height: 1.5; color: var(--text); margin: 0 0 1rem; overflow-wrap: anywhere; }
+  .cmp-lbl { font-size: .8125rem; font-weight: 700; color: var(--navy); margin: 0 0 .5rem; }
+  .cmp-senales { list-style: none; margin: 0 0 1rem; padding: 0; display: flex; flex-wrap: wrap; gap: .45rem .4rem; }
+  .cmp-senales li { font-size: .9375rem; line-height: 1.2; }
+  .cmp-senales mark { display: inline-block; color: var(--navy-deep); font-weight: 600; padding: .3rem .5rem; border: 1px solid var(--rule); border-radius: 2px;
+    background: linear-gradient(rgb(232 122 60 / .28), rgb(232 122 60 / .28)) no-repeat 0 0 / 100% 100%; }
+  .cmp.mov .cmp-pri:not([hidden]) .cmp-senales mark { animation: cmp-marca .5s var(--curva) both; animation-delay: calc(var(--i) * 90ms); }
+  @keyframes cmp-marca { from { background-size: 0% 100%; } }
+  .cmp-nota { font-size: .875rem; line-height: 1.5; color: var(--text-mute); margin: 0; }
+  .cmp-estados { margin-top: auto; padding-top: 1rem; border-top: 2px solid var(--navy); }
+  .cmp-estados ul { list-style: none; margin: 0 0 .7rem; padding: 0; display: flex; flex-wrap: wrap; gap: .5rem; }
+  .cmp-e { font-size: .8125rem; font-weight: 700; padding: .25rem .6rem; border-radius: 999px; }
+  .cmp-e-cumple { background: #E7F3EC; color: #1F6B45; }
+  .cmp-e-parcial { background: #FFF6E5; color: #8A5A00; }
+  .cmp-e-no { background: #F6E3E0; color: #B23A2A; }
+  .cmp-pie { font-size: .8125rem; color: var(--text-mute); line-height: 1.45; margin: 0; }
+  /* En los pasos siguientes (resultado, preguntas, resumen) la pieza se oculta para que el paso quede arriba. */
+  .herr-comparar:has(#cot-resultado:not([hidden]), #cot-inicio[hidden]) .cmp { display: none; }
+  .herr-comparar:has(#cot-resultado:not([hidden]), #cot-inicio[hidden]) .cmp-cab { padding-bottom: 2rem; }
+
+  /* Cuerpo: hojas de papel con borde marino, como los formularios de los pilotos. */
+  .cvm-body { background: var(--bg); padding: clamp(2.5rem, 6vw, 4.5rem) 0 clamp(3.5rem, 7vw, 6rem); }
+  .cvm-col { max-width: 48rem; }
+  .cvm-card { background: #fff; border: 1px solid var(--rule); border-top: 6px solid var(--navy); border-radius: 2px; padding: clamp(1.3rem, 3vw, 2rem); }
   .cvm-card[hidden], .field[hidden], .cvm-form[hidden] { display: none !important; }
-  .cvm-card p, .cvm-card li { font-size: 15px; line-height: 1.6; color: var(--text); }
-  .cvm-card a { color: var(--blue-mid); text-decoration: underline; }
-  .cvm-letra { font-size: 13px !important; color: var(--text-mute) !important; margin-top: 16px; }
-  .cvm-aviso { background: #FFF6E5; border: 1px solid #E8C77A; border-radius: 8px; padding: 10px 12px; }
-  .cvm-form { display: flex; flex-direction: column; gap: 18px; }
-  .field { display: flex; flex-direction: column; gap: 6px; }
-  .field label, .cot-label { font-family: 'Inter', sans-serif; font-weight: 600; font-size: 14px; color: var(--text); }
-  .field input[type='email'], .field textarea { padding: 12px 14px; border: 1.5px solid var(--rule); border-radius: 8px; font-family: 'Inter', sans-serif; font-size: 15px; color: var(--text); background: white; }
+  .cvm-card p, .cvm-card li { font-size: .9375rem; line-height: 1.6; color: var(--text); overflow-wrap: anywhere; }
+  .cvm-card a { color: var(--navy); text-decoration: underline; text-decoration-color: var(--orange); text-underline-offset: .2em; }
+  .cvm-letra { font-size: .8125rem !important; color: var(--text-mute) !important; margin-top: 1rem; }
+  .cvm-aviso { background: #FFF6E5; border-left: 3px solid var(--orange); padding: .7rem .9rem; margin: 0; }
+  .cvm-form { display: flex; flex-direction: column; gap: 1.2rem; }
+  .field { display: flex; flex-direction: column; gap: .4rem; min-width: 0; }
+  .field label, .cot-label { font-family: Inter, sans-serif; font-weight: 600; font-size: .875rem; color: var(--text); }
+  .field input[type='email'], .field textarea, .field select { padding: .8rem .9rem; min-height: 48px; border: 1px solid #b9c0cc; border-radius: 4px; font: 1rem Inter, sans-serif; color: var(--text); background: #fff; max-width: 100%; }
+  .field input[type='file'] { font: .9375rem Inter, sans-serif; min-height: 44px; max-width: 100%; }
   .field textarea { resize: vertical; line-height: 1.5; }
-  .field select { padding: 12px 14px; border: 1.5px solid var(--rule); border-radius: 8px; font-family: 'Inter', sans-serif; font-size: 15px; color: var(--text); background: white; }
-  .ingles-fila { display: flex; flex-wrap: wrap; gap: 8px; }
-  .ingles-fila select { flex: 1 1 200px; }
-  .field input:focus, .field textarea:focus { outline: 0; border-color: var(--orange); }
-  .field-help { font-size: 12px; color: var(--text-mute); }
+  .ingles-fila { display: flex; flex-wrap: wrap; gap: .5rem; }
+  .ingles-fila select { flex: 1 1 12rem; min-width: 0; }
+  .field :is(input, textarea, select):focus { outline: 3px solid var(--orange); outline-offset: 1px; border-color: var(--navy); }
+  .field-help { font-size: .8125rem; color: var(--text-mute); margin: 0; }
   .field-help[hidden] { display: none; }
-  .optional-label { font-weight: 400; color: var(--text-mute); font-size: 13px; }
-  .consent-field { padding: 12px 14px; background: var(--bg); border-radius: 8px; border: 1px solid var(--rule); }
-  .consent-label { display: flex; align-items: flex-start; gap: 12px; cursor: pointer; font-size: 14px; line-height: 1.5; font-weight: 400; }
-  .consent-label input[type='checkbox'] { flex-shrink: 0; margin-top: 2px; width: 18px; height: 18px; }
-  .consent-common { margin: 10px 0 0; font-size: 14px; }
-  .cvm-error { color: #B23A2A; font-size: 14px; margin: 0; }
+  .optional-label { font-weight: 400; color: var(--text-mute); font-size: .8125rem; }
+  .consent-field { padding: .9rem 1rem; background: var(--bg); border: 1px solid var(--rule); border-radius: 2px; }
+  .consent-label { display: flex; align-items: flex-start; gap: .7rem; cursor: pointer; font-size: .875rem; line-height: 1.5; font-weight: 400; }
+  .consent-label + .consent-label { margin-top: .6rem; }
+  .consent-label input[type='checkbox'] { flex-shrink: 0; margin-top: .15rem; width: 1.15rem; height: 1.15rem; }
+  .consent-label :global(a) { color: var(--navy); text-decoration: underline; }
+  .consent-note { margin: .3rem 0 0 1.85rem; font-size: .875rem; }
+  .consent-common { margin: .6rem 0 0; font-size: .875rem; }
+  .cvm-error { color: #B23A2A; font-size: .875rem; margin: 0; }
   .cvm-error[hidden] { display: none !important; }
+  .cvm-card .btn { min-height: 48px; display: inline-flex; align-items: center; justify-content: center; text-align: center; }
   .cot-vac { margin: 0; }
-  .cot-linkbtn { background: none; border: 0; padding: 0; color: var(--blue-mid); text-decoration: underline; cursor: pointer; font: inherit; font-size: 14px; }
-  .cot-puesto { font-size: 14px !important; color: var(--text-mute) !important; margin: 0 0 4px; }
-  .cot-titular { font-family: 'Inter', sans-serif; font-size: 24px; font-weight: 800; color: var(--navy); margin: 0 0 4px; }
-  .cot-sub { margin: 0 0 18px; }
-  .cvm-card h3 { font-family: 'Inter', sans-serif; font-size: 16px; font-weight: 800; color: var(--navy); margin: 18px 0 8px; }
+  .cot-linkbtn { background: none; border: 0; padding: .6rem 0; min-height: 44px; color: var(--navy); font: 600 .9375rem Inter, sans-serif; text-decoration: underline; text-decoration-color: var(--orange); text-decoration-thickness: 2px; text-underline-offset: .2em; cursor: pointer; }
+  .cot-linkbtn:hover { color: var(--navy-deep); text-decoration-color: var(--navy-deep); }
+
+  /* Resultado */
+  .cot-puesto { font-size: .875rem !important; color: var(--text-mute) !important; margin: 0 0 .3rem; }
+  .cot-titular { font-family: var(--tit); font-weight: var(--tit-w); font-size: clamp(1.5rem, 2.6vw, 2.1rem); line-height: 1.1; color: var(--navy); margin: 0 0 .4rem; }
+  .cot-sub { margin: 0 0 1.2rem; }
+  .cvm-card h3 { font: 700 1rem/1.3 Inter, sans-serif; color: var(--navy); margin: 1.4rem 0 .4rem; }
   .cvm-card h3[hidden] { display: none; }
   .cot-lista { list-style: none; padding: 0; margin: 0; }
-  .cot-lista :global(li) { padding: 8px 0; border-bottom: 1px solid var(--rule); }
-  .cot-lista :global(.cot-estado) { display: inline-block; min-width: 150px; font-size: 13px; font-weight: 600; border-radius: 999px; padding: 2px 10px; margin-right: 8px; }
+  .cot-lista :global(li) { padding: .7rem 0; border-top: 1px solid var(--rule); }
+  .cot-lista :global(li:last-child) { border-bottom: 1px solid var(--rule); }
+  .cot-lista :global(.cot-estado) { display: inline-block; min-width: 10.5rem; font-size: .8125rem; font-weight: 700; border-radius: 999px; padding: .15rem .65rem; margin-right: .5rem; }
   .cot-lista :global(.cot-cumple .cot-estado) { background: #E7F3EC; color: #1F6B45; }
   .cot-lista :global(.cot-parcial .cot-estado) { background: #FFF6E5; color: #8A5A00; }
   .cot-lista :global(.cot-no_aparece .cot-estado) { background: #F6E3E0; color: #B23A2A; }
-  .cot-lista :global(.cot-sugerencia) { margin: 6px 0 0; font-size: 14px; color: #4A5568; }
-  .cot-siguiente { margin-top: 20px; padding: 14px 16px; background: var(--bg); border-radius: 8px; border: 1px solid var(--rule); }
-  .cot-siguiente p { margin: 0; }
-  .cot-siguiente h3 { margin: 0 0 6px !important; }
+  .cot-lista :global(.cot-sugerencia) { margin: .4rem 0 0; font-size: .875rem; color: #4A5568; }
+  .cot-siguiente { margin-top: 1.6rem; padding: 1.2rem 1.3rem; background: var(--navy-deep); color: var(--off-white); border-radius: 2px; }
+  .cot-siguiente p { margin: 0; color: var(--off-white-mute) !important; }
+  .cot-siguiente h3 { font-family: var(--tit) !important; font-weight: var(--tit-w) !important; font-size: 1.3rem !important; color: #fff !important; margin: 0 0 .5rem !important; }
   .cot-siguiente h3[hidden] { display: none; }
-  .cot-siguiente .btn { margin-top: 10px; }
-  #otra { margin-top: 16px; }
+  .cot-siguiente .btn { margin-top: 1rem; }
+  .cot-siguiente :focus-visible { outline-color: var(--orange); }
+  #otra { margin-top: .8rem; }
   .cot-paso[hidden], #cot-inicio[hidden] { display: none !important; }
-  .cot-progreso { font-size: 13px !important; color: var(--text-mute) !important; margin: 0 0 10px; }
-  .cot-q { font-family: 'Inter', sans-serif; font-size: 20px; font-weight: 800; color: var(--navy); margin: 2px 0 8px; }
-  .cot-opciones { border: 0; padding: 0; margin: 12px 0; display: flex; flex-direction: column; gap: 10px; }
-  .cot-opciones label { display: flex; gap: 10px; align-items: center; padding: 12px 14px; border: 1.5px solid var(--rule); border-radius: 8px; background: white; cursor: pointer; font-size: 15px; }
-  .cot-opciones label:has(input:checked) { border-color: var(--orange); }
-  .cot-botones { display: flex; flex-wrap: wrap; gap: 16px; align-items: center; margin-top: 8px; }
-  .cot-precio { font-size: 17px !important; color: var(--navy) !important; margin: 6px 0 0; }
-  .cot-recibes { padding-left: 20px; margin: 0 0 8px; }
-  #s-respuestas :global(.cot-resp) { display: flex; flex-direction: column; gap: 6px; margin-bottom: 12px; }
-  #s-respuestas :global(.cot-resp label) { font-size: 14px; color: var(--text); }
-  #s-respuestas :global(textarea) { padding: 10px 12px; border: 1.5px solid var(--rule); border-radius: 8px; font-family: 'Inter', sans-serif; font-size: 15px; resize: vertical; }
-  #s-volver { margin-top: 8px; align-self: flex-start; }
-  @media (max-width: 640px) { .cvm-card { padding: 22px; } .cot-lista :global(.cot-estado) { min-width: 0; display: block; width: fit-content; margin-bottom: 4px; } }
+
+  /* Preguntas y resumen */
+  .cot-progreso { font-size: .8125rem !important; font-weight: 600; color: var(--naranja-texto) !important; margin: 0 0 .6rem; }
+  .cot-q { font-family: var(--tit); font-weight: var(--tit-w); font-size: clamp(1.35rem, 2.3vw, 1.8rem); line-height: 1.15; color: var(--navy); margin: .2rem 0 .6rem; }
+  .cot-opciones { border: 0; padding: 0; margin: 1rem 0; display: flex; flex-direction: column; gap: .6rem; min-width: 0; }
+  .cot-opciones label { display: flex; gap: .7rem; align-items: center; padding: .8rem 1rem; min-height: 48px; border: 1px solid #b9c0cc; border-radius: 4px; background: #fff; cursor: pointer; font-size: .9375rem; }
+  .cot-opciones label:has(input:checked) { border-color: var(--navy); box-shadow: inset 4px 0 0 var(--orange); background: var(--papel); }
+  .cot-botones { display: flex; flex-wrap: wrap; gap: 1rem; align-items: center; margin-top: .5rem; }
+  .cot-botones .btn { padding: .8rem 1.6rem; }
+  .cot-botones .btn:disabled { opacity: .55; cursor: not-allowed; }
+  .cot-precio { margin: .6rem 0 0; }
+  .cot-precio strong { font: var(--tit-w) clamp(1.6rem, 2.6vw, 2.1rem)/1.1 var(--tit); color: var(--navy-deep); }
+  #s-respuestas :global(.cot-resp) { display: flex; flex-direction: column; gap: .4rem; margin-bottom: .9rem; }
+  #s-respuestas :global(.cot-resp label) { font-size: .875rem; color: var(--text); }
+  #s-respuestas :global(textarea) { padding: .7rem .9rem; border: 1px solid #b9c0cc; border-radius: 4px; font: 1rem Inter, sans-serif; resize: vertical; max-width: 100%; }
+  #s-respuestas :global(textarea:focus) { outline: 3px solid var(--orange); outline-offset: 1px; }
+  #s-volver { align-self: flex-start; }
+
+  @media (max-width: 61.99rem) {
+    .cmp { max-width: 34rem; }
+  }
+  @media (max-width: 47.99rem) {
+    .cmp-hoja { padding: 1.3rem 1.2rem 1.1rem; min-height: 0; }
+    .cot-lista :global(.cot-estado) { min-width: 0; display: block; width: fit-content; margin-bottom: .3rem; }
+  }
 </style>
 </BaseLayout>

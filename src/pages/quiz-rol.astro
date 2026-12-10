@@ -155,7 +155,112 @@ const QUESTIONS = [
     ],
   },
 ];
+// ROLE_DATA · usa `ctaTitle`, `ctaDesc`, `ctaURL`, `ctaLabel` de forma
+// unificada. Los 5 roles apuntan a su libro en Hotmart.
+// dic 2026: se movió del <script> al frontmatter sin cambiar un carácter de su contenido; el script lo recibe
+// por define:vars y la hoja de roles del encabezado lo lee aquí (una sola fuente).
+const ROLE_DATA = {
+  PM: {
+    name: 'Project Manager clínico',
+    short: 'PM',
+    explanation:
+      'Tu perfil indica que prosperas coordinando recursos, personas y tiempos para que las cosas pasen. Project Manager clínico en pharma LATAM es la traducción natural de una formación en ciencias de la vida cuya fortaleza fue la disciplina de planificación, gestión de stakeholders y entrega de resultados a plazo. Los PMs clínicos coordinan ensayos, lanzamientos, submissions regulatorias y programas de post-market. Rol cross-functional con alta visibilidad ejecutiva.',
+    ctaEyebrow: 'Libro recomendado',
+    ctaTitle: 'De Doctorado a Project Manager',
+    ctaDesc:
+      '116 páginas · 24 figuras. Cubre metodologías Waterfall, Agile, Scrum, Kanban traducidas al lenguaje pharma. Salarios LATAM por país. Módulo de IA para PMs.',
+    ctaLabel: 'Ver en Hotmart →',
+    ctaURL: cta.libroPM,
+  },
+  MSL: {
+    name: 'Medical Science Liaison',
+    short: 'MSL',
+    explanation:
+      'Tu perfil apunta hacia MSL: rol científico-estratégico, no comercial. Es el match natural para perfiles cuya fortaleza es la lectura crítica de literatura, la traducción de evidencia compleja en decisiones y el diálogo con expertos médicos. Un MSL construye relaciones con KOLs, traduce data clínica a contexto terapéutico, no vende productos pero sí informa decisiones médicas con rigor científico.',
+    ctaEyebrow: 'Libro recomendado',
+    ctaTitle: 'De Doctorado a MSL',
+    ctaDesc:
+      '193 páginas · 35 figuras. Cubre compliance LATAM por país (5), preparación para certificaciones (BCMAS, MAPS, MSL Society) y el reverse-engineering del rol que necesitas en entrevista.',
+    ctaLabel: 'Ver en Hotmart →',
+    ctaURL: cta.libroMSL,
+  },
+  CR: {
+    name: 'Clinical Research',
+    short: 'CR',
+    explanation:
+      'Tu perfil encaja con investigación clínica: rigor operativo, ejecución de protocolos exigentes, atención al detalle bajo presión regulatoria. Es el match natural para perfiles disciplinados que disfrutan procesos estrictos y trabajo cercano a sitios, datos y pacientes. Roles típicos: CRA (Clinical Research Associate), CRS (Clinical Research Specialist), CTM (Clinical Trial Manager).',
+    ctaEyebrow: 'Libro recomendado',
+    ctaTitle: 'De Doctorado a Clinical Research',
+    ctaDesc:
+      '198 páginas · 33 figuras. Incluye ICH E6(R3) actualizado a 2025, compliance LATAM por 5 países y módulo nuevo de IA en clinical research.',
+    ctaLabel: 'Ver en Hotmart →',
+    ctaURL: cta.libroCR,
+  },
+  FV: {
+    name: 'Farmacovigilancia',
+    short: 'FV',
+    explanation:
+      'Tu perfil encaja con farmacovigilancia, el área que vigila la seguridad de los medicamentos a partir de los reportes de eventos adversos. Como Drug Safety Associate (DSA) procesas reportes individuales de seguridad (ICSR, Individual Case Safety Report): verificas los criterios mínimos del caso, codificas los eventos con MedDRA, evalúas la causalidad preliminar y escribes la narrativa, con plazos regulatorios estrictos. Contratan sobre todo CROs (organizaciones de investigación por contrato) y BPOs (empresas de tercerización de procesos), además de los laboratorios farmacéuticos. Acepta perfiles de licenciatura o maestría en ciencias de la vida y pide inglés técnico: B2 escrito y B1 hablado como mínimo real.',
+    ctaEyebrow: 'Libro recomendado',
+    ctaTitle: 'Farmacovigilancia LATAM · Guía para el primer empleo',
+    ctaDesc:
+      '79 páginas · 8 figuras. Cubre ICSR y MedDRA, agencias LATAM (COFEPRIS, ANMAT, INVIMA, ISP, DIGEMID) + España, salarios por país con fuentes (DataMéxico, SalaryExpert, Glassdoor), 15 preguntas de entrevista con respuestas modelo, y módulo de IA para FV con marco FDA/EMA enero 2026.',
+    ctaLabel: 'Ver en Hotmart →',
+    ctaURL: cta.libroFV,
+  },
+  Consulting: {
+    name: 'Consultoría en ciencias de la vida',
+    short: 'Consultoría',
+    explanation:
+      'Tu perfil encaja con consultoría en ciencias de la vida: trabajas en una firma que atiende a varias farmacéuticas, biotecnológicas o empresas de dispositivos médicos, por proyectos con principio y fin. Según el caso entrevistas médicos y pagadores, haces investigación documental, construyes modelos de ingresos o analizas datos del cliente, y sintetizas los hallazgos en una presentación con una recomendación. Cambias de proyecto cada pocas semanas, así que aprendes rápido áreas terapéuticas nuevas y trabajas con problemas abiertos que no traen un marco claro. Lo razonable es esperar inglés de trabajo además del idioma local.',
+    ctaEyebrow: 'Libro recomendado',
+    ctaTitle: 'Consultoría en ciencias de la vida',
+    ctaDesc:
+      '185 páginas · 36 figuras. Cubre las herramientas del oficio (árboles de problemas, escenarios, pronóstico basado en pacientes, pirámide de Minto), referencias salariales con su fuente, seis casos de entrevista resueltos y un módulo de IA en consultoría.',
+    ctaLabel: 'Ver en Hotmart →',
+    ctaURL: cta.libroConsulting,
+  },
+};
+
+// Pantalla «qué rol crees que te queda» (self-match). Mismos textos y data-self-match que antes; la hoja del
+// encabezado reutiliza nombre y descripción de los cinco roles.
+const SELF_MATCH = [
+  { id: 'PM', name: 'Project Manager clínico (PM)', sub: 'Coordino proyectos, plazos y equipos cross-funcionales' },
+  { id: 'MSL', name: 'Medical Science Liaison (MSL)', sub: 'Diálogo científico con KOLs, traducción de evidencia' },
+  { id: 'CR', name: 'Clinical Research (CRA / CTM)', sub: 'Monitoreo de ensayos clínicos bajo ICH/GCP' },
+  { id: 'FV', name: 'Farmacovigilancia (Drug Safety Associate)', sub: 'Reportes de eventos adversos, codificación con MedDRA y plazos regulatorios' },
+  { id: 'Consulting', name: 'Consultoría en ciencias de la vida', sub: 'Proyectos de estrategia que rotan entre clientes de pharma y biotech' },
+  { id: 'NS', name: 'No tengo idea / no estoy seguro', sub: 'Quiero que el quiz me lo diga' },
+];
+
+// Pieza del encabezado (dic 2026): hoja con los cinco roles que evalúa el quiz. Cada rol muestra lo que esta página
+// ya dice de él: nombre y descripción de SELF_MATCH y el libro recomendado de ROLE_DATA (título, extensión y temas).
+// El enlace va a la ficha del libro en /libros/<slug> (src/lib/libros.ts). Medición: pieza_uso quiz:rol-<id> y quiz:libro-<id>.
+const PIEZA = [
+  { key: 'PM', id: 'pm', slug: 'project-manager' },
+  { key: 'MSL', id: 'msl', slug: 'msl' },
+  { key: 'CR', id: 'cr', slug: 'clinical-research' },
+  { key: 'FV', id: 'fv', slug: 'farmacovigilancia' },
+  { key: 'Consulting', id: 'consultoria', slug: 'consultoria' },
+].map((r) => {
+  const d = ROLE_DATA[r.key as keyof typeof ROLE_DATA];
+  const sm = SELF_MATCH.find((x) => x.id === r.key)!;
+  const corte = d.ctaDesc.indexOf('. ');
+  return {
+    ...r,
+    boton: d.short,
+    nombre: sm.name,
+    sub: sm.sub,
+    libroAnte: d.ctaEyebrow,
+    libro: d.ctaTitle,
+    libroMeta: corte > 0 ? d.ctaDesc.slice(0, corte) : '',
+    libroDesc: corte > 0 ? d.ctaDesc.slice(corte + 2) : d.ctaDesc,
+  };
+});
 import { navLinks, esActual } from '../lib/nav';
+// dic 2026: identidad de la portada (páginas de herramientas).
+import '../styles/letras-portada.css';
+import '../styles/herramientas.css';
 ---
 <BaseLayout
   ogImage="/og/quiz-rol.png?v=20261119"
@@ -175,7 +280,99 @@ import { navLinks, esActual } from '../lib/nav';
   </div>
 </nav>
 
+<div class="herr herr-quiz">
 <section class="quiz-app-section">
+  <!-- ============ EMAIL GATE (pantalla inicial) ============ -->
+  <!-- dic 2026: la pantalla inicial lleva el encabezado de herramienta (texto + hoja de roles) y el formulario debajo.
+       Sigue siendo .screen#welcome: el script la oculta y la muestra igual que antes. -->
+  <div class="screen welcome active" id="welcome">
+    <header class="herr-cab quiz-cab">
+      <div class="container herr-cab-grid">
+        <div>
+          <p class="herr-ante">Quiz · 2 minutos</p>
+          <h1 class="quiz-h1">¿Qué rol en pharma <em>te queda mejor?</em></h1>
+          <p class="herr-lead quiz-lead">
+            Doce preguntas sobre cómo trabajas, qué te energiza y qué prefieres. Al final te digo cuál de los cinco roles pharma LATAM más comunes es tu mejor match: <strong>Project Manager clínico</strong>, <strong>Medical Science Liaison</strong>, <strong>Clinical Research</strong>, <strong>Farmacovigilancia</strong> o <strong>Consultoría en ciencias de la vida</strong>.
+          </p>
+          <ul class="quiz-features">
+            <li>Resultado inmediato basado en tus respuestas</li>
+            <li>Explicación del por qué ese rol te conviene</li>
+            <li>Recomendación de libro o curso Solca según el match</li>
+          </ul>
+          <p class="quiz-cab-cta"><a href="#gate-form" class="btn btn-naranja btn-large">Empezar el quiz</a></p>
+        </div>
+        <figure class="qr" data-qr data-rol={PIEZA[0].id}>
+          <figcaption class="qr-cap">Los cinco roles del quiz</figcaption>
+          <div class="herr-sw qr-sw" role="group" aria-label="Elegir rol" hidden>
+            {PIEZA.map((r, i) => <button type="button" data-rol={r.id} aria-pressed={i === 0 ? 'true' : 'false'} aria-label={r.nombre}>{r.boton}</button>)}
+          </div>
+          <div class="qr-hoja herr-hoja">
+            {PIEZA.map((r, i) => (
+              <div class="qr-rol" data-rol={r.id} hidden={i !== 0}>
+                <p class="qr-tit">{r.nombre}</p>
+                <p class="qr-sub">{r.sub}</p>
+                <div class="qr-libro">
+                  <p class="qr-libro-ante">{r.libroAnte}</p>
+                  <p class="qr-libro-tit"><a class="herr-link" href={`/libros/${r.slug}`} data-qr-libro={r.id}>{r.libro}</a></p>
+                  {r.libroMeta && <p class="qr-libro-meta"><span class="herr-sello">{r.libroMeta}</span></p>}
+                  <p class="qr-libro-desc">{r.libroDesc}</p>
+                </div>
+              </div>
+            ))}
+          </div>
+        </figure>
+      </div>
+    </header>
+
+    <div class="quiz-gate">
+      <div class="container quiz-gate-wrap">
+        <form id="gate-form" class="gate-form" novalidate>
+          <h3 class="gate-form-heading">Antes de empezar:</h3>
+          <div class="gate-form-grid">
+            <div class="gate-field">
+              <label for="gate-name">Tu nombre</label>
+              <input type="text" id="gate-name" name="name" placeholder="Nombre" required minlength="2" maxlength="80" autocomplete="given-name" />
+            </div>
+            <div class="gate-field">
+              <label for="gate-email">Tu email</label>
+              <input type="email" id="gate-email" name="email" placeholder="tu@email.com" required autocomplete="email" />
+            </div>
+            <div class="gate-field gate-field-full">
+              <label for="gate-country">País (opcional)</label>
+              <select id="gate-country" name="country">
+                <option value="">Selecciona</option>
+                <option value="México">México</option>
+                <option value="Brasil">Brasil</option>
+                <option value="Argentina">Argentina</option>
+                <option value="Colombia">Colombia</option>
+                <option value="Chile">Chile</option>
+                <option value="España">España</option>
+                <option value="Perú">Perú</option>
+                <option value="Ecuador">Ecuador</option>
+                <option value="Otro LATAM">Otro LATAM</option>
+                <option value="Otro">Otro</option>
+              </select>
+            </div>
+            <div class="gate-field gate-field-full">
+              <label class="gate-consent-label">
+                <input type="checkbox" id="gate-consent" name="consent" required />
+                <span set:html={consentPrivacidadHtml} />
+              </label>
+              <label class="gate-consent-label">
+                <input type="checkbox" id="gate-marketing" name="marketing" />
+                <span>{consentQuiz.marketing}</span>
+              </label>
+              <p class="gate-consent-note">{consentQuiz.nota}</p>
+              <p class="gate-consent-common">{CONSENT_COMMON}</p>
+            </div>
+          </div>
+          <button type="submit" class="btn btn-orange btn-large btn-block" id="gate-submit">Empezar el quiz →</button>
+          <p class="gate-fineprint">Toma ~2 minutos. Respuestas instantáneas, sin tarjeta de crédito.</p>
+        </form>
+      </div>
+    </div>
+  </div>
+
   <div class="container quiz-app-container">
     <div class="progress-wrap" id="progress-wrap" hidden>
       <div class="progress-meta">
@@ -185,96 +382,17 @@ import { navLinks, esActual } from '../lib/nav';
       <div class="progress-bar"><div class="progress-fill" id="progress-fill"></div></div>
     </div>
 
-    <!-- ============ EMAIL GATE (pantalla inicial) ============ -->
-    <div class="screen welcome active" id="welcome">
-      <div class="eyebrow">
-        <span class="dot"></span>
-        <span>Quiz · 2 minutos</span>
-      </div>
-      <h1 class="quiz-h1">¿Qué rol en pharma <em>te queda mejor</em>?</h1>
-      <p class="quiz-lead">
-        Doce preguntas sobre cómo trabajas, qué te energiza y qué prefieres. Al final te digo cuál de los cinco roles pharma LATAM más comunes es tu mejor match: <strong>Project Manager clínico</strong>, <strong>Medical Science Liaison</strong>, <strong>Clinical Research</strong>, <strong>Farmacovigilancia</strong> o <strong>Consultoría en ciencias de la vida</strong>.
-      </p>
-      <ul class="quiz-features">
-        <li>Resultado inmediato basado en tus respuestas</li>
-        <li>Explicación del por qué ese rol te conviene</li>
-        <li>Recomendación de libro o curso Solca según el match</li>
-      </ul>
-
-      <form id="gate-form" class="gate-form" novalidate>
-        <h3 class="gate-form-heading">Antes de empezar:</h3>
-        <div class="gate-form-grid">
-          <div class="gate-field">
-            <label for="gate-name">Tu nombre</label>
-            <input type="text" id="gate-name" name="name" placeholder="Nombre" required minlength="2" maxlength="80" autocomplete="given-name" />
-          </div>
-          <div class="gate-field">
-            <label for="gate-email">Tu email</label>
-            <input type="email" id="gate-email" name="email" placeholder="tu@email.com" required autocomplete="email" />
-          </div>
-          <div class="gate-field gate-field-full">
-            <label for="gate-country">País (opcional)</label>
-            <select id="gate-country" name="country">
-              <option value="">Selecciona</option>
-              <option value="México">México</option>
-              <option value="Brasil">Brasil</option>
-              <option value="Argentina">Argentina</option>
-              <option value="Colombia">Colombia</option>
-              <option value="Chile">Chile</option>
-              <option value="España">España</option>
-              <option value="Perú">Perú</option>
-              <option value="Ecuador">Ecuador</option>
-              <option value="Otro LATAM">Otro LATAM</option>
-              <option value="Otro">Otro</option>
-            </select>
-          </div>
-          <div class="gate-field gate-field-full">
-            <label class="gate-consent-label">
-              <input type="checkbox" id="gate-consent" name="consent" required />
-              <span set:html={consentPrivacidadHtml} />
-            </label>
-            <label class="gate-consent-label">
-              <input type="checkbox" id="gate-marketing" name="marketing" />
-              <span>{consentQuiz.marketing}</span>
-            </label>
-            <p class="gate-consent-note">{consentQuiz.nota}</p>
-            <p class="gate-consent-common">{CONSENT_COMMON}</p>
-          </div>
-        </div>
-        <button type="submit" class="btn btn-orange btn-large btn-block" id="gate-submit">Empezar el quiz →</button>
-        <p class="gate-fineprint">Toma ~2 minutos. Respuestas instantáneas, sin tarjeta de crédito.</p>
-      </form>
-    </div>
-
     <!-- ============ SELF-MATCH · qué rol creen que les queda ============ -->
     <div class="screen self-match-screen" id="self-match" hidden>
       <h2 class="question-text">Antes de empezar el quiz: ¿qué rol crees que es el que más encaja contigo?</h2>
       <p class="self-match-helper">Esto no afecta el resultado del quiz — es solo para entender mejor cómo se perciben quienes pasan de la ciencia a la industria. Vamos a comparar tu respuesta con el resultado del quiz al final.</p>
       <div class="options">
-        <button type="button" class="option-btn" data-self-match="PM">
-          <span class="option-btn-name">Project Manager clínico (PM)</span>
-          <span class="option-btn-sub">Coordino proyectos, plazos y equipos cross-funcionales</span>
-        </button>
-        <button type="button" class="option-btn" data-self-match="MSL">
-          <span class="option-btn-name">Medical Science Liaison (MSL)</span>
-          <span class="option-btn-sub">Diálogo científico con KOLs, traducción de evidencia</span>
-        </button>
-        <button type="button" class="option-btn" data-self-match="CR">
-          <span class="option-btn-name">Clinical Research (CRA / CTM)</span>
-          <span class="option-btn-sub">Monitoreo de ensayos clínicos bajo ICH/GCP</span>
-        </button>
-        <button type="button" class="option-btn" data-self-match="FV">
-          <span class="option-btn-name">Farmacovigilancia (Drug Safety Associate)</span>
-          <span class="option-btn-sub">Reportes de eventos adversos, codificación con MedDRA y plazos regulatorios</span>
-        </button>
-        <button type="button" class="option-btn" data-self-match="Consulting">
-          <span class="option-btn-name">Consultoría en ciencias de la vida</span>
-          <span class="option-btn-sub">Proyectos de estrategia que rotan entre clientes de pharma y biotech</span>
-        </button>
-        <button type="button" class="option-btn" data-self-match="NS">
-          <span class="option-btn-name">No tengo idea / no estoy seguro</span>
-          <span class="option-btn-sub">Quiero que el quiz me lo diga</span>
-        </button>
+        {SELF_MATCH.map((r) => (
+          <button type="button" class="option-btn" data-self-match={r.id}>
+            <span class="option-btn-name">{r.name}</span>
+            <span class="option-btn-sub">{r.sub}</span>
+          </button>
+        ))}
       </div>
     </div>
 
@@ -302,11 +420,11 @@ import { navLinks, esActual } from '../lib/nav';
 
     <!-- ============ RESULT ============ -->
     <div class="screen result-screen" id="result" hidden>
-      <div class="eyebrow"><span class="dot"></span><span>Resultado</span></div>
+      <p class="herr-ante quiz-result-ante">Resultado</p>
       <h2 class="quiz-result-title">Tu match principal: <em id="result-role">—</em></h2>
       <p class="quiz-result-subtitle" id="result-subtitle"></p>
 
-      <div class="score-chart">
+      <div class="score-chart herr-hoja">
         <h3>Distribución de tu perfil</h3>
         <div id="score-rows"></div>
       </div>
@@ -388,596 +506,173 @@ import { navLinks, esActual } from '../lib/nav';
     <p>© 2026 Oscar Omar Solís Castro · Solca · Ciencia y Consultoría. · <a href="/privacidad" style="color: inherit; text-decoration: underline;">Aviso de privacidad</a></p>
   </div>
 </footer>
+</div>
 
 <style>
+  /* dic 2026: identidad de la portada (src/styles/herramientas.css). Mismas clases que usa el script; cambia la piel. */
   [hidden] { display: none !important; }
 
-  .quiz-app-section {
-    background: var(--bg);
-    padding: 50px 0 80px;
-    min-height: calc(100vh - 80px);
-  }
-  .quiz-app-container { max-width: 720px; }
-
-  .progress-wrap { margin-bottom: 26px; }
-  .progress-meta {
-    display: flex;
-    justify-content: space-between;
-    font-family: 'Space Grotesk', sans-serif;
-    font-size: 12px;
-    color: var(--text-mute);
-    font-weight: 600;
-    letter-spacing: 0.06em;
-    text-transform: uppercase;
-    margin-bottom: 8px;
-  }
-  .progress-bar {
-    height: 6px;
-    background: var(--rule);
-    border-radius: 3px;
-    overflow: hidden;
-  }
-  .progress-fill {
-    height: 100%;
-    background: var(--orange);
-    border-radius: 3px;
-    transition: width 0.3s ease;
-    width: 0%;
-  }
+  .quiz-app-section { background: var(--bg); min-height: calc(100vh - 80px); padding: 0 0 clamp(3rem, 6vw, 5rem); }
+  .herr-quiz .quiz-app-container { max-width: 48rem; padding-top: clamp(2rem, 5vw, 3.5rem); }
+  /* Con la pantalla inicial activa el contenedor de preguntas queda vacío: sin espacio extra. */
+  .herr-quiz .quiz-app-container:not(:has(.screen.active)) { padding-top: 0; }
 
   /* Screen system · clave: por default ocultas, solo .active visible */
   .screen { display: none; }
   .screen.active { display: block; }
 
-  /* ============ Welcome / Email Gate ============ */
-  .quiz-h1 {
-    font-family: 'Inter', sans-serif;
-    font-weight: 900;
-    font-size: clamp(30px, 5vw, 44px);
-    line-height: 1.1;
-    color: var(--navy);
-    letter-spacing: -0.02em;
-    margin: 14px 0 14px;
-  }
-  .quiz-h1 em { font-style: normal; color: var(--orange); }
-  .quiz-lead {
-    font-size: 17px;
-    line-height: 1.6;
-    color: var(--text);
-    margin-bottom: 22px;
-  }
-  .quiz-features { list-style: none; margin: 0 0 30px; padding: 0; }
-  .quiz-features li {
-    font-size: 14px;
-    padding: 8px 0 8px 22px;
-    position: relative;
-    color: var(--text);
-  }
-  .quiz-features li::before {
-    content: '';
-    position: absolute;
-    left: 0; top: 16px;
-    width: 12px; height: 2px;
-    background: var(--orange);
-  }
+  /* ============ Encabezado (pantalla inicial) ============ */
+  .quiz-h1 em { font-style: normal; }
+  .quiz-lead strong { color: #fff; font-weight: 600; }
+  .quiz-features { list-style: none; margin: 1.8rem 0 0; padding: 0; border-top: 1px solid rgb(247 245 238 / .25); }
+  .quiz-features li { position: relative; padding: .6rem 0 .6rem 1.4rem; border-bottom: 1px solid rgb(247 245 238 / .25); font-size: .9375rem; line-height: 1.45; color: var(--off-white); }
+  .quiz-features li::before { content: ''; position: absolute; left: 0; top: 1.15rem; width: .7rem; height: 2px; background: var(--orange); }
+  .quiz-cab-cta { margin: 1.8rem 0 0; }
+  .quiz-cab-cta .btn { display: inline-flex; align-items: center; justify-content: center; min-height: 48px; width: auto; }
 
-  .gate-form {
-    background: var(--off-white);
-    border: 1px solid var(--rule);
-    border-radius: 14px;
-    padding: 28px 30px;
-    box-shadow: var(--shadow-sm);
-    margin-top: 8px;
-  }
-  .gate-form-heading {
-    font-family: 'Inter', sans-serif;
-    font-weight: 700;
-    font-size: 15px;
-    color: var(--navy);
-    margin-bottom: 16px;
-  }
-  .gate-form-grid {
-    display: grid;
-    grid-template-columns: 1fr 1fr;
-    gap: 14px;
-    margin-bottom: 16px;
-  }
-  .gate-field { display: flex; flex-direction: column; gap: 5px; }
+  /* Hoja de roles: cinco hojas apiladas; al cambiar de rol el contenido entra en orden. */
+  .qr { margin: 0; isolation: isolate; }
+  .qr-cap { font-size: .8125rem; color: var(--off-white-mute); margin-bottom: .8rem; }
+  .qr-sw { margin-bottom: -1px; }
+  .qr-hoja { position: relative; padding: 1.6rem 1.7rem 1.5rem; min-height: 24rem; }
+  /* Bordes de las otras hojas, detrás (decorativo). */
+  .qr-hoja::before, .qr-hoja::after { content: ''; position: absolute; left: .7rem; right: .7rem; height: 100%; bottom: -.45rem; background: #ece8dc; border-radius: 2px; z-index: -1; }
+  .qr-hoja::after { left: 1.4rem; right: 1.4rem; bottom: -.9rem; background: #d9d3c3; z-index: -2; }
+  .qr-tit { font: var(--tit-w) clamp(1.35rem, 2vw, 1.7rem)/1.15 var(--tit); color: var(--navy); margin: 0 0 .6rem; overflow-wrap: anywhere; }
+  .qr-sub { font-size: 1.0625rem; line-height: 1.5; color: var(--text); margin: 0 0 1.3rem; }
+  .qr-libro { border-top: 2px solid var(--navy); padding-top: 1rem; }
+  .qr-libro-ante { font-size: .8125rem; font-weight: 700; color: var(--naranja-texto); margin: 0 0 .35rem; }
+  .qr-libro-tit { font: var(--tit-w) 1.25rem/1.25 var(--tit); margin: 0 0 .7rem; }
+  .qr-libro-tit .herr-link { font-weight: inherit; display: inline-block; padding: .55rem 0; }
+  .qr-libro-meta { margin: 0 0 .8rem; }
+  .qr-libro-meta .herr-sello { color: var(--navy); white-space: normal; }
+  .qr-libro-desc { font-size: .9375rem; line-height: 1.55; color: var(--text-mute); margin: 0; }
+  .qr.mov .qr-rol:not([hidden]) > * { animation: qr-entra .45s var(--curva) both; }
+  .qr.mov .qr-rol:not([hidden]) > :nth-child(2) { animation-delay: 70ms; }
+  .qr.mov .qr-rol:not([hidden]) > :nth-child(3) { animation-delay: 140ms; }
+  @keyframes qr-entra { from { opacity: 0; translate: 1.2rem 0; } }
+
+  /* ============ Formulario inicial ============ */
+  .quiz-gate { padding: clamp(3rem, 6vw, 5rem) 0 0; }
+  .herr-quiz .quiz-gate-wrap { max-width: 48rem; }
+  .gate-form { background: #fff; border: 1px solid var(--rule); border-top: 6px solid var(--navy); padding: 1.8rem 1.8rem 1.5rem; }
+  .gate-form-heading { font: var(--tit-w) clamp(1.5rem, 2.4vw, 2rem)/1.1 var(--tit); color: var(--navy); margin: 0 0 1.3rem; }
+  .gate-form-grid { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 1rem; margin-bottom: 1.2rem; }
+  .gate-field { display: flex; flex-direction: column; gap: .4rem; min-width: 0; }
   .gate-field-full { grid-column: 1 / -1; }
-  .gate-field label {
-    font-family: 'Inter', sans-serif;
-    font-weight: 600;
-    font-size: 13px;
-    color: var(--text);
-  }
+  .gate-field label { font-weight: 600; font-size: .875rem; color: var(--text); }
   .gate-field input[type="text"],
   .gate-field input[type="email"],
-  .gate-field select {
-    padding: 12px 14px;
-    border: 1.5px solid var(--rule);
-    border-radius: 8px;
-    font-family: 'Inter', sans-serif;
-    font-size: 15px;
-    color: var(--text);
-    background: white;
-    transition: border-color 0.15s;
-  }
-  .gate-field input:focus,
-  .gate-field select:focus {
-    outline: 0;
-    border-color: var(--orange);
-  }
-  .gate-consent-label {
-    display: flex;
-    align-items: flex-start;
-    gap: 10px;
-    font-size: 14px;
-    line-height: 1.5;
-    color: var(--text);
-    cursor: pointer;
-    padding: 8px 0;
-  }
-  .gate-consent-note { margin: -4px 0 6px 26px; font-size: 14px; line-height: 1.5; color: var(--text); }
-  .gate-consent-common { margin: 4px 0 0; font-size: 14px; line-height: 1.5; color: var(--text); }
-  .gate-consent-label input[type="checkbox"] {
-    flex-shrink: 0;
-    margin-top: 2px;
-    width: 16px;
-    height: 16px;
-  }
-  .gate-fineprint {
-    font-size: 12px;
-    color: var(--text-mute);
-    text-align: center;
-    margin-top: 10px;
-  }
-  @media (max-width: 540px) {
-    .gate-form-grid { grid-template-columns: 1fr; }
-    .gate-form { padding: 22px 18px; }
-  }
+  .gate-field select { padding: .8rem .9rem; min-height: 48px; border: 1px solid #b9c0cc; border-radius: 4px; font: 1rem Inter, sans-serif; color: var(--text); background: #fff; width: 100%; }
+  .gate-field input:focus, .gate-field select:focus { outline: 3px solid var(--orange); outline-offset: 1px; border-color: var(--navy); }
+  .gate-field .gate-consent-label { display: flex; align-items: flex-start; gap: .6rem; font-size: .875rem; line-height: 1.5; color: var(--text); cursor: pointer; padding: .5rem 0; font-weight: 400; }
+  .gate-consent-label :global(a) { color: var(--navy); text-decoration: underline; }
+  .gate-consent-note { margin: -.2rem 0 .4rem 1.7rem; font-size: .875rem; line-height: 1.5; color: var(--text); }
+  .gate-consent-common { margin: .3rem 0 0; font-size: .875rem; line-height: 1.5; color: var(--text); }
+  .gate-consent-label input[type="checkbox"] { flex: none; margin-top: .2rem; width: 1.1rem; height: 1.1rem; }
+  #gate-submit { min-height: 50px; }
+  .gate-fineprint { font-size: .8125rem; color: var(--text-mute); text-align: center; margin: .8rem 0 0; }
 
-  /* ============ Self-match screen ============ */
-  .self-match-helper {
-    font-size: 14px;
-    color: var(--text-mute);
-    margin-bottom: 24px;
-    line-height: 1.55;
-  }
-  .option-btn {
-    display: flex;
-    flex-direction: column;
-    align-items: flex-start;
-    width: 100%;
-    text-align: left;
-    background: #fff;
-    border: 1px solid var(--rule);
-    border-radius: 12px;
-    padding: 18px 22px;
-    margin-bottom: 12px;
-    cursor: pointer;
-    transition: border-color 0.15s ease, background 0.15s ease, transform 0.05s ease;
-    font-family: inherit;
-  }
-  .option-btn:hover {
-    border-color: var(--orange);
-    background: #FFF8F3;
-  }
-  .option-btn:active { transform: scale(0.995); }
-  .option-btn-name {
-    font-family: 'Space Grotesk', sans-serif;
-    font-size: 16px;
-    font-weight: 700;
-    color: var(--navy);
-    margin-bottom: 4px;
-  }
-  .option-btn-sub {
-    font-size: 13px;
-    color: var(--text-mute);
-    line-height: 1.45;
-  }
+  /* ============ Progreso ============ */
+  .progress-wrap { margin-bottom: 1.6rem; }
+  .progress-meta { display: flex; justify-content: space-between; font-size: .875rem; font-weight: 600; color: var(--text-mute); margin-bottom: .5rem; font-variant-numeric: tabular-nums; }
+  .progress-bar { height: 6px; background: var(--rule); overflow: hidden; }
+  .progress-fill { height: 100%; background: var(--navy); transition: width .3s ease; width: 0%; }
 
-  /* ============ Question screens ============ */
-  .question-text {
-    font-family: 'Inter', sans-serif;
-    font-size: clamp(20px, 3.4vw, 26px);
-    font-weight: 800;
-    color: var(--navy);
-    line-height: 1.25;
-    margin: 14px 0 24px;
-    letter-spacing: -0.01em;
-  }
+  /* ============ Self-match ============ */
+  .self-match-helper { font-size: .9375rem; color: var(--text-mute); margin: 0 0 1.5rem; line-height: 1.55; }
+  .option-btn { display: flex; flex-direction: column; align-items: flex-start; width: 100%; text-align: left; background: #fff; border: 1px solid var(--rule); border-left: 4px solid var(--navy); border-radius: 4px; padding: 1rem 1.3rem; cursor: pointer; transition: border-color .15s ease, background .15s ease; font-family: inherit; min-height: 44px; }
+  .option-btn:hover { border-color: var(--navy); border-left-color: var(--orange); background: var(--papel); }
+  .option-btn-name { font-size: 1.0625rem; font-weight: 700; color: var(--navy); margin-bottom: .25rem; }
+  .option-btn-sub { font-size: .875rem; color: var(--text-mute); line-height: 1.45; }
 
-  /* Options · siempre vertical, una por línea */
-  .options {
-    display: flex;
-    flex-direction: column;
-    gap: 12px;
-  }
-  .option {
-    position: relative;
-    background: var(--off-white);
-    border: 1.5px solid var(--rule);
-    border-radius: 12px;
-    padding: 16px 18px 16px 52px;
-    cursor: pointer;
-    transition: border-color 0.15s, background 0.15s, transform 0.1s;
-    font-size: 15px;
-    line-height: 1.5;
-    color: var(--text);
-    display: block;
-    width: 100%;
-    user-select: none;
-    text-align: left;
-  }
-  .option:hover {
-    border-color: var(--orange);
-    background: rgba(232, 116, 58, 0.04);
-  }
-  .option:active { transform: scale(0.995); }
-  .option input[type="radio"] {
-    position: absolute;
-    opacity: 0;
-    pointer-events: none;
-  }
-  .option .radio-circle {
-    position: absolute;
-    left: 18px;
-    top: 50%;
-    transform: translateY(-50%);
-    width: 22px;
-    height: 22px;
-    border-radius: 50%;
-    border: 2px solid var(--rule);
-    background: white;
-    transition: border-color 0.15s;
-  }
-  .option .radio-circle::after {
-    content: '';
-    position: absolute;
-    top: 50%;
-    left: 50%;
-    width: 10px;
-    height: 10px;
-    border-radius: 50%;
-    background: var(--orange);
-    transform: translate(-50%, -50%) scale(0);
-    transition: transform 0.15s;
-  }
-  .option input[type="radio"]:checked ~ .radio-circle {
-    border-color: var(--orange);
-  }
-  .option input[type="radio"]:checked ~ .radio-circle::after {
-    transform: translate(-50%, -50%) scale(1);
-  }
-  .option:has(input[type="radio"]:checked) {
-    border-color: var(--orange);
-    background: rgba(232, 116, 58, 0.06);
-  }
-  .option-label {
-    display: block;
-    width: 100%;
-  }
+  /* ============ Preguntas ============ */
+  .question-text { font-size: clamp(1.45rem, 3vw, 2rem); color: var(--navy); line-height: 1.15; margin: 0 0 1.5rem; }
+  .options { display: flex; flex-direction: column; gap: .7rem; }
+  .option { position: relative; background: #fff; border: 1px solid var(--rule); border-radius: 4px; padding: 1rem 1.1rem 1rem 3.2rem; cursor: pointer; transition: border-color .15s, background .15s; font-size: 1rem; line-height: 1.5; color: var(--text); display: block; width: 100%; user-select: none; text-align: left; }
+  .option:hover { border-color: var(--navy); background: var(--papel); }
+  .option input[type="radio"] { position: absolute; opacity: 0; pointer-events: none; }
+  .option:has(input[type="radio"]:focus-visible) { outline: 3px solid var(--orange); outline-offset: 2px; }
+  .option .radio-circle { position: absolute; left: 1.1rem; top: 50%; transform: translateY(-50%); width: 22px; height: 22px; border-radius: 50%; border: 2px solid #8a93a8; background: #fff; transition: border-color .15s; }
+  .option .radio-circle::after { content: ''; position: absolute; top: 50%; left: 50%; width: 10px; height: 10px; border-radius: 50%; background: var(--navy); transform: translate(-50%, -50%) scale(0); transition: transform .15s; }
+  .option input[type="radio"]:checked ~ .radio-circle { border-color: var(--navy); }
+  .option input[type="radio"]:checked ~ .radio-circle::after { transform: translate(-50%, -50%) scale(1); }
+  .option:has(input[type="radio"]:checked) { border-color: var(--navy); box-shadow: inset 4px 0 0 var(--orange); background: var(--papel); }
+  .option-label { display: block; width: 100%; overflow-wrap: anywhere; }
 
-  .nav-buttons {
-    display: flex;
-    justify-content: space-between;
-    align-items: center;
-    margin-top: 32px;
-    gap: 12px;
-  }
-  .btn-back {
-    background: transparent;
-    border: 0;
-    color: var(--text-mute);
-    font-size: 14px;
-    cursor: pointer;
-    padding: 8px 12px;
-    font-family: inherit;
-  }
-  .btn-back:hover { color: var(--navy); }
+  .nav-buttons { display: flex; justify-content: space-between; align-items: center; margin-top: 2rem; gap: .8rem; }
+  .nav-buttons .btn { min-height: 48px; width: auto; }
+  .btn-back { background: transparent; border: 0; color: var(--navy); font-size: .9375rem; font-weight: 600; cursor: pointer; padding: .6rem .8rem; min-height: 44px; font-family: inherit; text-decoration: underline; text-decoration-color: var(--orange); text-underline-offset: .2em; }
+  .btn-back:hover { color: var(--navy-deep); }
   .btn-back:disabled { opacity: 0; pointer-events: none; }
 
-  /* ============ Result ============ */
-  .quiz-result-title {
-    font-family: 'Inter', sans-serif;
-    font-weight: 900;
-    font-size: clamp(28px, 5vw, 42px);
-    line-height: 1.1;
-    color: var(--navy);
-    letter-spacing: -0.02em;
-    margin: 10px 0 8px;
-  }
-  .quiz-result-title em { font-style: normal; color: var(--orange); }
-  .quiz-result-subtitle {
-    font-size: 14px;
-    color: var(--text-mute);
-    margin-bottom: 28px;
-  }
+  /* ============ Resultado ============ */
+  .quiz-result-ante { color: var(--text-mute); margin-bottom: .6rem; }
+  .quiz-result-title { font-size: clamp(2rem, 4.4vw, 3.2rem); line-height: 1.02; color: var(--navy); margin: 0 0 .8rem; }
+  .quiz-result-title em { display: block; font-style: normal; color: var(--naranja-texto); }
+  .quiz-result-subtitle { font-size: 1rem; line-height: 1.5; color: var(--text); margin: 0 0 1.8rem; }
 
-  .score-chart {
-    background: var(--off-white);
-    border: 1px solid var(--rule);
-    border-radius: 16px;
-    padding: 24px;
-    margin-bottom: 22px;
-  }
-  .score-chart h3 {
-    font-family: 'Space Grotesk', sans-serif;
-    font-size: 12px;
-    font-weight: 600;
-    letter-spacing: 0.12em;
-    text-transform: uppercase;
-    color: var(--text-mute);
-    margin-bottom: 18px;
-  }
+  .score-chart { padding: 1.5rem 1.6rem; margin-bottom: 1.4rem; }
+  .score-chart h3 { font-size: .9375rem; font-weight: 700; color: var(--navy); margin: 0 0 1rem; }
   /* :global() necesario: las filas se generan dinámicamente via innerHTML
      y no reciben el hash de scope de Astro. */
-  :global(.score-row) {
-    display: flex;
-    align-items: center;
-    gap: 24px;
-    padding: 18px 24px;
-    margin-bottom: 12px;
-    background: #fff;
-    border: 1px solid #E0DCD3;
-    border-radius: 12px;
-  }
-  :global(.score-row:last-child) { margin-bottom: 0; }
-  :global(.score-row-name) {
-    font-family: 'Space Grotesk', sans-serif;
-    font-size: 20px;
-    font-weight: 700;
-    color: #1B3A6B;
-    min-width: 56px;
-    letter-spacing: 0.02em;
-  }
-  :global(.score-row-bar) {
-    flex: 1;
-    height: 12px;
-    background: #E0DCD3;
-    border-radius: 6px;
-    overflow: hidden;
-  }
-  :global(.score-row-fill) {
-    height: 100%;
-    border-radius: 6px;
-    transition: width 0.6s ease;
-  }
-  :global(.score-row.top) {
-    background: #FFF4EC;
-    border: 2px solid #E8743A;
-    box-shadow: 0 0 0 4px rgba(232, 116, 58, 0.10);
-  }
-  :global(.score-row.top .score-row-name) { color: #E8743A; }
-  :global(.score-row.top .score-row-fill) { background: #E8743A; }
-  :global(.score-row:not(.top) .score-row-fill) { background: #99AFC7; opacity: 0.55; }
+  .herr-quiz :global(.score-row) { display: grid; grid-template-columns: 7.5rem minmax(0, 1fr); align-items: center; gap: 1rem; padding: .75rem 0; border-top: 1px solid var(--rule); }
+  .herr-quiz :global(.score-row-name) { font: var(--tit-w) 1.2rem/1.1 var(--tit); color: var(--navy); overflow-wrap: anywhere; }
+  .herr-quiz :global(.score-row-bar) { height: 12px; background: #e6e2d6; overflow: hidden; }
+  .herr-quiz :global(.score-row-fill) { height: 100%; transition: width .6s ease; }
+  .herr-quiz :global(.score-row.top .score-row-name) { color: var(--naranja-texto); }
+  .herr-quiz :global(.score-row.top .score-row-fill) { background: var(--orange); }
+  .herr-quiz :global(.score-row:not(.top) .score-row-fill) { background: #8ea3bf; }
 
-  .quiz-explanation {
-    background: linear-gradient(135deg, var(--navy) 0%, var(--navy-deep) 100%);
-    color: var(--off-white);
-    border-radius: 14px;
-    padding: 28px 30px;
-    margin-bottom: 22px;
-  }
-  .quiz-explanation h3 {
-    font-family: 'Space Grotesk', sans-serif;
-    font-size: 12px;
-    font-weight: 700;
-    letter-spacing: 0.16em;
-    text-transform: uppercase;
-    color: var(--orange);
-    margin-bottom: 12px;
-  }
-  .quiz-explanation p {
-    font-size: 15px;
-    line-height: 1.65;
-    color: var(--off-white);
-  }
+  .quiz-explanation { background: var(--navy); color: var(--off-white); padding: 1.6rem 1.7rem; margin-bottom: 1.4rem; border-radius: 2px; }
+  .quiz-explanation h3 { font: var(--tit-w) 1.35rem/1.15 var(--tit); color: #fff; margin: 0 0 .7rem; }
+  .quiz-explanation p { font-size: 1rem; line-height: 1.65; color: var(--off-white); margin: 0; }
 
-  .book-rec {
-    background: var(--off-white);
-    border: 1px solid var(--rule);
-    border-left: 4px solid var(--orange);
-    border-radius: 12px;
-    padding: 22px 24px;
-    margin-bottom: 14px;
-  }
-  .book-rec-eyebrow {
-    font-family: 'Space Grotesk', sans-serif;
-    font-weight: 700;
-    font-size: 11px;
-    letter-spacing: 0.16em;
-    text-transform: uppercase;
-    color: var(--orange);
-    margin-bottom: 8px;
-  }
-  .book-rec h4 {
-    font-family: 'Inter', sans-serif;
-    font-size: 20px;
-    font-weight: 800;
-    color: var(--navy);
-    margin-bottom: 6px;
-    letter-spacing: -0.005em;
-  }
-  .book-rec p {
-    font-size: 14px;
-    color: var(--text-mute);
-    margin-bottom: 14px;
-    line-height: 1.55;
-  }
-  .book-rec a {
-    display: inline-flex;
-    align-items: center;
-    gap: 8px;
-    background: var(--orange);
-    color: white;
-    text-decoration: none;
-    padding: 10px 22px;
-    border-radius: 8px;
-    font-weight: 600;
-    font-size: 14px;
-    transition: background 0.15s;
-  }
-  .book-rec a:hover { background: var(--orange-soft); opacity: 1; }
-  .book-rec.secondary { border-left-color: var(--blue-mid); opacity: 0.94; }
-  .book-rec.secondary .book-rec-eyebrow { color: var(--blue-mid); }
-  .book-rec.secondary a {
-    background: transparent;
-    color: var(--navy);
-    border: 1.5px solid var(--navy);
-  }
-  .book-rec.secondary a:hover { background: var(--navy); color: white; }
+  /* Tarjetas de libro y siguiente paso: se generan por innerHTML, por eso van con :global(). */
+  .herr-quiz :global(.book-rec) { background: #fff; border: 1px solid var(--rule); border-top: 6px solid var(--orange); padding: 1.4rem 1.5rem; margin-bottom: 1rem; }
+  .herr-quiz :global(.book-rec-eyebrow) { font-size: .8125rem; font-weight: 700; color: var(--naranja-texto); margin-bottom: .4rem; }
+  .herr-quiz :global(.book-rec h4) { font: var(--tit-w) 1.35rem/1.2 var(--tit); color: var(--navy); margin: 0 0 .5rem; }
+  .herr-quiz :global(.book-rec p) { font-size: .9375rem; color: var(--text); margin: 0 0 1rem; line-height: 1.55; }
+  .herr-quiz :global(.book-rec a) { display: inline-flex; align-items: center; min-height: 44px; background: var(--orange); color: var(--navy-deep); text-decoration: none; padding: .6rem 1.3rem; border-radius: 4px; font-weight: 700; font-size: .9375rem; transition: background .15s; }
+  .herr-quiz :global(.book-rec a:hover) { background: var(--navy-deep); color: #fff; opacity: 1; }
+  .herr-quiz :global(.book-rec.secondary) { border-top-color: var(--navy); }
+  .herr-quiz :global(.book-rec.secondary .book-rec-eyebrow) { color: var(--navy); }
+  .herr-quiz :global(.book-rec.secondary a) { background: transparent; color: var(--navy); border: 2px solid var(--navy); }
+  .herr-quiz :global(.book-rec.secondary a:hover) { background: var(--navy); color: #fff; }
 
-  .result-confirmation {
-    background: rgba(232, 116, 58, 0.08);
-    border: 1px solid rgba(232, 116, 58, 0.22);
-    border-radius: 10px;
-    padding: 14px 18px;
-    margin: 18px 0;
-  }
-  .result-confirmation p {
-    font-size: 13px;
-    line-height: 1.55;
-    color: var(--text);
-    margin: 0;
-  }
+  .result-confirmation { background: var(--orange-light); border-left: 4px solid var(--orange); padding: 1rem 1.2rem; margin: 1.2rem 0; }
+  .result-confirmation p { font-size: .9375rem; line-height: 1.55; color: var(--text); margin: 0; }
   .result-confirmation strong { color: var(--navy); font-weight: 700; }
 
-  .quiz-result-footer {
-    display: flex;
-    justify-content: center;
-    margin-top: 32px;
-    padding-top: 20px;
-    border-top: 1px solid var(--rule);
-  }
-  .retake-btn {
-    background: transparent;
-    border: 0;
-    color: var(--text-mute);
-    font-size: 13px;
-    cursor: pointer;
-    padding: 8px 14px;
-    text-decoration: underline;
-    font-family: inherit;
-  }
-  .retake-btn:hover { color: var(--orange); }
+  .quiz-result-footer { display: flex; justify-content: center; margin-top: 2rem; padding-top: 1.2rem; border-top: 1px solid var(--rule); }
+  .retake-btn { background: transparent; border: 0; color: var(--navy); font-size: .9375rem; font-weight: 600; cursor: pointer; padding: .6rem 1rem; min-height: 44px; text-decoration: underline; text-decoration-color: var(--orange); text-underline-offset: .2em; font-family: inherit; }
+  .retake-btn:hover { color: var(--navy-deep); }
 
   /* ============ Share strip ============ */
-  .share-strip {
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    gap: 12px;
-    margin-top: 30px;
-    padding-top: 24px;
-    border-top: 1px solid var(--rule);
+  .share-strip { display: flex; flex-direction: column; align-items: center; gap: .8rem; margin-top: 2rem; padding-top: 1.5rem; border-top: 1px solid var(--rule); }
+  .share-strip-label { font-size: .875rem; font-weight: 600; color: var(--text-mute); }
+  .share-strip-buttons { display: flex; flex-wrap: wrap; justify-content: center; gap: .6rem; }
+  .share-btn { width: 44px; height: 44px; display: flex; align-items: center; justify-content: center; background: #fff; border: 1px solid var(--rule); border-radius: 50%; color: var(--navy); cursor: pointer; transition: background .15s ease, color .15s ease, border-color .15s ease; padding: 0; }
+  .share-btn:hover { background: var(--navy); border-color: var(--navy); color: #fff; }
+  .share-btn.share-btn-copied { background: var(--navy); border-color: var(--navy); color: #fff; }
+
+  @media (max-width: 61.99rem) {
+    .qr { max-width: 34rem; }
   }
-  .share-strip-label {
-    font-family: 'Space Grotesk', sans-serif;
-    font-size: 11px;
-    font-weight: 600;
-    letter-spacing: 0.14em;
-    text-transform: uppercase;
-    color: var(--text-mute);
+  @media (max-width: 47.99rem) {
+    .qr-hoja { padding: 1.3rem 1.2rem 1.2rem; min-height: 0; }
+    .gate-form { padding: 1.4rem 1.1rem 1.2rem; }
+    .herr-quiz :global(.score-row) { grid-template-columns: 5.5rem minmax(0, 1fr); }
   }
-  .share-strip-buttons {
-    display: flex;
-    gap: 10px;
-  }
-  .share-btn {
-    width: 38px;
-    height: 38px;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    background: #fff;
-    border: 1px solid var(--rule);
-    border-radius: 50%;
-    color: var(--navy);
-    cursor: pointer;
-    transition: all 0.15s ease;
-    padding: 0;
-  }
-  .share-btn:hover {
-    background: var(--orange);
-    border-color: var(--orange);
-    color: #fff;
-    transform: translateY(-1px);
-  }
-  .share-btn:active { transform: scale(0.95); }
-  .share-btn.share-btn-copied {
-    background: var(--navy);
-    border-color: var(--navy);
-    color: #fff;
+  @media (max-width: 29.99rem) {
+    .gate-form-grid { grid-template-columns: minmax(0, 1fr); }
+    .qr-sw button { padding: .8rem .7rem; }
+    .nav-buttons .btn { padding-left: 1rem; padding-right: 1rem; }
   }
 </style>
 
-<script define:vars={{ QUESTIONS, cta, QUIZ_VERSION, CONSENT_ERR }}>
-  // ROLE_DATA · usa `ctaTitle`, `ctaDesc`, `ctaURL`, `ctaLabel` de forma
-  // unificada. Los 5 roles apuntan a su libro en Hotmart.
-  const ROLE_DATA = {
-    PM: {
-      name: 'Project Manager clínico',
-      short: 'PM',
-      explanation:
-        'Tu perfil indica que prosperas coordinando recursos, personas y tiempos para que las cosas pasen. Project Manager clínico en pharma LATAM es la traducción natural de una formación en ciencias de la vida cuya fortaleza fue la disciplina de planificación, gestión de stakeholders y entrega de resultados a plazo. Los PMs clínicos coordinan ensayos, lanzamientos, submissions regulatorias y programas de post-market. Rol cross-functional con alta visibilidad ejecutiva.',
-      ctaEyebrow: 'Libro recomendado',
-      ctaTitle: 'De Doctorado a Project Manager',
-      ctaDesc:
-        '116 páginas · 24 figuras. Cubre metodologías Waterfall, Agile, Scrum, Kanban traducidas al lenguaje pharma. Salarios LATAM por país. Módulo de IA para PMs.',
-      ctaLabel: 'Ver en Hotmart →',
-      ctaURL: cta.libroPM,
-    },
-    MSL: {
-      name: 'Medical Science Liaison',
-      short: 'MSL',
-      explanation:
-        'Tu perfil apunta hacia MSL: rol científico-estratégico, no comercial. Es el match natural para perfiles cuya fortaleza es la lectura crítica de literatura, la traducción de evidencia compleja en decisiones y el diálogo con expertos médicos. Un MSL construye relaciones con KOLs, traduce data clínica a contexto terapéutico, no vende productos pero sí informa decisiones médicas con rigor científico.',
-      ctaEyebrow: 'Libro recomendado',
-      ctaTitle: 'De Doctorado a MSL',
-      ctaDesc:
-        '193 páginas · 35 figuras. Cubre compliance LATAM por país (5), preparación para certificaciones (BCMAS, MAPS, MSL Society) y el reverse-engineering del rol que necesitas en entrevista.',
-      ctaLabel: 'Ver en Hotmart →',
-      ctaURL: cta.libroMSL,
-    },
-    CR: {
-      name: 'Clinical Research',
-      short: 'CR',
-      explanation:
-        'Tu perfil encaja con investigación clínica: rigor operativo, ejecución de protocolos exigentes, atención al detalle bajo presión regulatoria. Es el match natural para perfiles disciplinados que disfrutan procesos estrictos y trabajo cercano a sitios, datos y pacientes. Roles típicos: CRA (Clinical Research Associate), CRS (Clinical Research Specialist), CTM (Clinical Trial Manager).',
-      ctaEyebrow: 'Libro recomendado',
-      ctaTitle: 'De Doctorado a Clinical Research',
-      ctaDesc:
-        '198 páginas · 33 figuras. Incluye ICH E6(R3) actualizado a 2025, compliance LATAM por 5 países y módulo nuevo de IA en clinical research.',
-      ctaLabel: 'Ver en Hotmart →',
-      ctaURL: cta.libroCR,
-    },
-    FV: {
-      name: 'Farmacovigilancia',
-      short: 'FV',
-      explanation:
-        'Tu perfil encaja con farmacovigilancia, el área que vigila la seguridad de los medicamentos a partir de los reportes de eventos adversos. Como Drug Safety Associate (DSA) procesas reportes individuales de seguridad (ICSR, Individual Case Safety Report): verificas los criterios mínimos del caso, codificas los eventos con MedDRA, evalúas la causalidad preliminar y escribes la narrativa, con plazos regulatorios estrictos. Contratan sobre todo CROs (organizaciones de investigación por contrato) y BPOs (empresas de tercerización de procesos), además de los laboratorios farmacéuticos. Acepta perfiles de licenciatura o maestría en ciencias de la vida y pide inglés técnico: B2 escrito y B1 hablado como mínimo real.',
-      ctaEyebrow: 'Libro recomendado',
-      ctaTitle: 'Farmacovigilancia LATAM · Guía para el primer empleo',
-      ctaDesc:
-        '79 páginas · 8 figuras. Cubre ICSR y MedDRA, agencias LATAM (COFEPRIS, ANMAT, INVIMA, ISP, DIGEMID) + España, salarios por país con fuentes (DataMéxico, SalaryExpert, Glassdoor), 15 preguntas de entrevista con respuestas modelo, y módulo de IA para FV con marco FDA/EMA enero 2026.',
-      ctaLabel: 'Ver en Hotmart →',
-      ctaURL: cta.libroFV,
-    },
-    Consulting: {
-      name: 'Consultoría en ciencias de la vida',
-      short: 'Consultoría',
-      explanation:
-        'Tu perfil encaja con consultoría en ciencias de la vida: trabajas en una firma que atiende a varias farmacéuticas, biotecnológicas o empresas de dispositivos médicos, por proyectos con principio y fin. Según el caso entrevistas médicos y pagadores, haces investigación documental, construyes modelos de ingresos o analizas datos del cliente, y sintetizas los hallazgos en una presentación con una recomendación. Cambias de proyecto cada pocas semanas, así que aprendes rápido áreas terapéuticas nuevas y trabajas con problemas abiertos que no traen un marco claro. Lo razonable es esperar inglés de trabajo además del idioma local.',
-      ctaEyebrow: 'Libro recomendado',
-      ctaTitle: 'Consultoría en ciencias de la vida',
-      ctaDesc:
-        '185 páginas · 36 figuras. Cubre las herramientas del oficio (árboles de problemas, escenarios, pronóstico basado en pacientes, pirámide de Minto), referencias salariales con su fuente, seis casos de entrevista resueltos y un módulo de IA en consultoría.',
-      ctaLabel: 'Ver en Hotmart →',
-      ctaURL: cta.libroConsulting,
-    },
-  };
-
+<script define:vars={{ QUESTIONS, cta, QUIZ_VERSION, CONSENT_ERR, ROLE_DATA }}>
+  // ROLE_DATA llega del frontmatter (dic 2026); antes se declaraba aquí con el mismo contenido.
   const state = {
     currentIndex: 0,
     answers: new Array(QUESTIONS.length).fill(null),
@@ -1338,6 +1033,36 @@ import { navLinks, esActual } from '../lib/nav';
       }
     });
   });
+</script>
+
+<script>
+  // Hoja de roles del encabezado (dic 2026). Sin JavaScript se ve el primer rol; con JavaScript, la botonera cambia de rol.
+  // Medición: pieza_uso product = quiz:rol-<id> al cambiar de rol y quiz:libro-<id> al abrir la ficha del libro (tag = versión del diseño).
+  const qr = document.querySelector<HTMLElement>('[data-qr]');
+  if (qr) {
+    const pieza = (product: string) => {
+      try {
+        const u = (window as unknown as { __utm?: Record<string, string> }).__utm ?? {};
+        const attr = (window as unknown as { __attr?: () => Record<string, unknown> }).__attr?.() ?? {};
+        const body = JSON.stringify({ event: 'pieza_uso', product, tag: 'herr-v1', path: location.pathname, ...u, referrer: document.referrer || undefined, ...attr });
+        navigator.sendBeacon?.('/api/simulator-events', new Blob([body], { type: 'application/json' }));
+      } catch { /* medición best-effort */ }
+    };
+    const sw = qr.querySelector<HTMLElement>('.qr-sw');
+    if (sw) sw.hidden = false;
+    const botones = Array.from(qr.querySelectorAll<HTMLButtonElement>('.qr-sw button'));
+    const roles = Array.from(qr.querySelectorAll<HTMLElement>('.qr-rol'));
+    botones.forEach((b) => b.addEventListener('click', () => {
+      const id = b.dataset.rol ?? '';
+      if (b.getAttribute('aria-pressed') === 'true') return;
+      botones.forEach((o) => o.setAttribute('aria-pressed', o === b ? 'true' : 'false'));
+      roles.forEach((r) => { r.hidden = r.dataset.rol !== id; });
+      qr.dataset.rol = id;
+      if (!matchMedia('(prefers-reduced-motion: reduce)').matches) { qr.classList.remove('mov'); void qr.offsetWidth; qr.classList.add('mov'); }
+      pieza(`quiz:rol-${id}`);
+    }));
+    qr.querySelectorAll<HTMLAnchorElement>('[data-qr-libro]').forEach((a) => a.addEventListener('click', () => pieza(`quiz:libro-${a.dataset.qrLibro ?? ''}`)));
+  }
 </script>
 
 </BaseLayout>

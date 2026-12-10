@@ -21,6 +21,17 @@ const cursoURL = 'https://go.hotmart.com/B104495115T';
 const newsletterURL =
   'https://www.linkedin.com/build-relation/newsletter-follow?entityUrn=7432492458158120960';
 import { navLinks, esActual } from '../lib/nav';
+// dic 2026: identidad de la portada (páginas de herramientas, patrón de /vacantes y /simulador-entrevistas).
+import '../styles/letras-portada.css';
+import '../styles/herramientas.css';
+// Pieza del encabezado: qué revisa el analizador, por área. Sale tal cual de la rúbrica real
+// (src/lib/cv-review-rubric.ts: GRUPOS y CRITERIOS, los mismos que usan /api/cv-review y el reporte). Si la rúbrica cambia, cambia aquí.
+import { GRUPOS, CRITERIOS, RUBRIC_VERSION } from '../lib/cv-review-rubric';
+const AREAS = GRUPOS.map((g) => ({
+  id: g.id.replace(/_/g, '-'),
+  label: g.label,
+  criterios: CRITERIOS.filter((c) => c.grupo === g.id).map((c) => ({ n: c.id, nombre: c.nombre })),
+}));
 ---
 <BaseLayout
   ogImage="/og/revisar-cv.png?v=20261119"
@@ -41,29 +52,48 @@ import { navLinks, esActual } from '../lib/nav';
   </div>
 </nav>
 
+<div class="herr herr-rev">
 <!-- ==================== HERO ==================== -->
-<section class="cv-hero">
-  <div class="diagonals"></div>
-  <div class="container cv-hero-inner">
-    <div class="eyebrow">
-      <span class="dot"></span>
-      <span>Recurso gratuito</span>
+<header class="herr-cab cv-hero">
+  <div class="container herr-cab-grid">
+    <div>
+      <p class="herr-ante">Recurso gratuito</p>
+      <h1 class="cv-hero-title">Análisis profesional de <em>tu CV</em></h1>
+      <p class="herr-lead cv-hero-lead">
+        Pega tu CV y recibe feedback estructurado en 20 criterios de redacción y estructura para procesos de selección en la industria farmacéutica: coherencia, métricas, palabras clave, formato (una columna sin tablas ni gráficos facilita que los portales de empleo lean bien tu CV), posicionamiento profesional. Sin pago, sin compromiso.
+      </p>
+      <div class="cta-row">
+        <a href="#form" class="btn btn-naranja btn-large">Sube tu CV como PDF</a>
+      </div>
+      <ul class="herr-cifras cv-hero-meta">
+        <li><b>20</b>criterios evaluados</li>
+        <li><b>{AREAS.length}</b>áreas del reporte</li>
+        <li class="herr-cifra-nota">Análisis cualitativo · Recomendaciones accionables</li>
+      </ul>
     </div>
-    <h1 class="cv-hero-title">Análisis profesional de <em>tu CV</em></h1>
-    <p class="cv-hero-lead">
-      Pega tu CV y recibe feedback estructurado en 20 criterios de redacción y estructura para procesos de selección en la industria farmacéutica: coherencia, métricas, palabras clave, formato (una columna sin tablas ni gráficos facilita que los portales de empleo lean bien tu CV), posicionamiento profesional. Sin pago, sin compromiso.
-    </p>
-    <div class="cv-hero-meta">
-      <span class="meta-item"><span class="meta-dot"></span>Análisis cualitativo</span>
-      <span class="meta-item"><span class="meta-dot"></span>20 criterios evaluados</span>
-      <span class="meta-item"><span class="meta-dot"></span>Recomendaciones accionables</span>
-    </div>
+    <figure class="rv" data-rv data-area={AREAS[0]?.id}>
+      <figcaption class="rv-cap">Qué revisa el analizador, área por área</figcaption>
+      <div class="herr-sw rv-sw" role="group" aria-label="Elegir área" hidden>
+        {AREAS.map((a, i) => <button type="button" data-area={a.id} aria-pressed={i === 0 ? 'true' : 'false'}>{a.label}</button>)}
+      </div>
+      <div class="rv-hoja herr-hoja">
+        {AREAS.map((a, i) => (
+          <div class="rv-area" data-area={a.id} hidden={i !== 0}>
+            <p class="rv-tit">{a.label} <span class="rv-cuenta">{a.criterios.length} de 20</span></p>
+            <ol class="rv-lista">
+              {a.criterios.map((c, j) => <li style={`--i:${j}`}><span class="rv-n">{c.n}</span><span>{c.nombre}</span></li>)}
+            </ol>
+          </div>
+        ))}
+        <p class="rv-pie">Los 20 criterios son los mismos para todos los roles. Es una lectura de tu CV contra criterios de redacción y estructura; no predice si te van a llamar. <span class="rv-version">Rúbrica {RUBRIC_VERSION}</span></p>
+      </div>
+    </figure>
   </div>
-</section>
+</header>
 
 <!-- ==================== FORM ==================== -->
 <section class="cv-form-section" id="form">
-  <div class="container">
+  <div class="container cv-form-cols">
     <form id="cv-form" class="cv-form" novalidate>
       <div class="cv-form-grid">
         <div class="field full">
@@ -188,11 +218,21 @@ import { navLinks, esActual } from '../lib/nav';
         </div>
       </div>
     </form>
-    <ToolShare
-      herramienta="revisar-cv"
-      ruta="/revisar-cv"
-      texto="Herramienta que revisa tu CV contra 20 criterios para roles en la industria farmacéutica."
-    />
+    <aside class="cv-form-lado">
+      <h2 class="herr-sec-tit">Qué recibes</h2>
+      <ol class="recibes">
+        <li><b>Resumen</b> Es una lectura de tu CV contra criterios de redacción y estructura; no predice si te van a llamar.</li>
+        <li><b>Qué cambiar primero</b></li>
+        <li><b>Así se vería</b> Tomamos frases de tu CV y las reescribimos.</li>
+        <li><b>Detalle por área</b> {AREAS.map((a) => a.label).join(' · ')}</li>
+        <li><b>Siguiente paso sugerido</b></li>
+      </ol>
+      <ToolShare
+        herramienta="revisar-cv"
+        ruta="/revisar-cv"
+        texto="Herramienta que revisa tu CV contra 20 criterios para roles en la industria farmacéutica."
+      />
+    </aside>
   </div>
 </section>
 
@@ -230,10 +270,7 @@ import { navLinks, esActual } from '../lib/nav';
     </div>
 
     <header class="result-header">
-      <div class="eyebrow">
-        <span class="dot"></span>
-        <span>Análisis de CV</span>
-      </div>
+      <p class="result-ante">Análisis de CV</p>
       <h2 id="result-title">Análisis de CV</h2>
       <p class="result-meta" id="result-meta"></p>
       <div class="result-actions result-actions-top">
@@ -362,76 +399,56 @@ import { navLinks, esActual } from '../lib/nav';
     <p>© 2026 Oscar Omar Solís Castro · Solca · Ciencia y Consultoría. · <a href="/privacidad" style="color: inherit; text-decoration: underline;">Aviso de privacidad</a></p>
   </div>
 </footer>
+</div>
 
 <style>
   /* Aseguramos que el atributo HTML `hidden` siempre gana sobre `display: flex/grid`.
      Sin esta regla, .pdf-warning[hidden] se ve igualmente porque su display: flex lo override. */
   [hidden] { display: none !important; }
 
-  /* ============ CV Hero ============ */
-  .cv-hero {
-    position: relative;
-    background:
-      radial-gradient(ellipse at 80% 15%, rgba(232,116,58,0.13) 0%, transparent 55%),
-      radial-gradient(ellipse at 15% 90%, rgba(42,107,172,0.18) 0%, transparent 55%),
-      linear-gradient(135deg, var(--navy) 0%, var(--navy-deep) 100%);
-    color: var(--off-white);
-    padding: 80px 0 70px;
-    overflow: hidden;
-  }
-  .cv-hero-inner { position: relative; z-index: 2; max-width: 820px; }
-  .cv-hero-title {
-    font-family: 'Inter', sans-serif;
-    font-weight: 900;
-    font-size: clamp(32px, 5vw, 56px);
-    line-height: 1.05;
-    letter-spacing: -0.02em;
-    margin-bottom: 18px;
-    color: var(--off-white);
-  }
-  .cv-hero-title em { font-style: normal; color: var(--orange); }
-  .cv-hero-lead {
-    font-size: 18px;
-    line-height: 1.55;
-    color: var(--off-white-mute);
-    margin-bottom: 24px;
-    max-width: 720px;
-  }
-  .cv-hero-meta {
-    display: flex;
-    gap: 22px;
-    flex-wrap: wrap;
-    margin-top: 10px;
-  }
-  .meta-item {
-    display: inline-flex;
-    align-items: center;
-    gap: 8px;
-    font-family: 'Space Grotesk', sans-serif;
-    font-weight: 600;
-    font-size: 13px;
-    letter-spacing: 0.06em;
-    text-transform: uppercase;
-    color: var(--off-white-mute);
-  }
-  .meta-dot {
-    width: 6px; height: 6px; border-radius: 50%;
-    background: var(--orange);
-  }
+  /* ============ Encabezado (identidad de la portada) ============ */
+  .cta-row { display: flex; flex-wrap: wrap; gap: .8rem; margin: 2rem 0 0; }
+  .cta-row .btn { min-height: 48px; width: auto; display: inline-flex; align-items: center; justify-content: center; }
+  .cv-hero-lead { overflow-wrap: anywhere; }
+
+  /* Hoja de criterios por área: al cambiar de área los criterios entran uno tras otro. */
+  .rv { margin: 0; min-width: 0; }
+  .rv-cap { font-size: .8125rem; color: var(--off-white-mute); margin-bottom: .8rem; }
+  .rv-sw { margin-bottom: -1px; }
+  .rv-sw button { font-size: .875rem; padding: .7rem .8rem; }
+  .rv-hoja { padding: 1.6rem 1.7rem 1.3rem; min-height: 25rem; display: flex; flex-direction: column; }
+  .rv-tit { font: var(--tit-w) clamp(1.3rem, 1.9vw, 1.6rem)/1.15 var(--tit); color: var(--navy); margin: 0 0 1rem; display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: .3rem 1rem; }
+  .rv-cuenta { font: 600 .8125rem/1.2 Inter, sans-serif; color: var(--text-mute); white-space: nowrap; }
+  .rv-lista { list-style: none; margin: 0; padding: 0; }
+  .rv-lista li { display: grid; grid-template-columns: 2.4rem minmax(0, 1fr); gap: .6rem; align-items: baseline; padding: .65rem 0; border-top: 1px solid var(--rule); font-size: 1rem; line-height: 1.4; color: var(--text); overflow-wrap: anywhere; }
+  .rv-n { font: var(--tit-w) 1.25rem/1 var(--tit); color: var(--naranja-texto); font-variant-numeric: tabular-nums; }
+  .rv-pie { margin: auto 0 0; padding-top: 1rem; border-top: 2px solid var(--navy); font-size: .8125rem; color: var(--text-mute); line-height: 1.45; }
+  .rv-version { white-space: nowrap; }
+  .rv.mov .rv-area:not([hidden]) .rv-lista li { animation: rv-entra .45s var(--curva) both; animation-delay: calc(var(--i) * 70ms); }
+  @keyframes rv-entra { from { opacity: 0; translate: 1.2rem 0; } }
 
   /* ============ Form ============ */
-  .cv-form-section { background: var(--bg); padding: 70px 0; }
+  .cv-form-section { background: var(--bg); padding: clamp(3.5rem, 7vw, 6rem) 0; }
+  .cv-form-cols { display: grid; grid-template-columns: minmax(0, 1.6fr) minmax(0, 1fr); gap: 2rem clamp(2rem, 5vw, 4.5rem); align-items: start; }
+  .cv-form { min-width: 0; }
   .cv-form-grid {
     display: grid;
-    grid-template-columns: 1fr 1fr;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
     gap: 18px;
-    max-width: 820px;
-    margin: 0 auto;
-    background: var(--off-white);
-    padding: 36px;
-    border-radius: var(--radius);
-    box-shadow: var(--shadow-md);
+    background: #fff;
+    padding: clamp(1.3rem, 3vw, 2.2rem);
+    border: 1px solid var(--rule);
+    border-top: 6px solid var(--navy);
+    border-radius: 2px;
+    box-shadow: 0 24px 50px -34px rgb(15 39 72 / .45);
   }
+  /* Lo que trae el análisis: lista numerada, al lado del formulario. */
+  .cv-form-lado { min-width: 0; }
+  .recibes { list-style: none; counter-reset: r; margin: 0 0 2rem; padding: 0; }
+  .recibes li { counter-increment: r; display: grid; grid-template-columns: 2.2rem minmax(0, 1fr); column-gap: .6rem; padding: .9rem 0; border-top: 1px solid var(--rule); font-size: .9375rem; line-height: 1.5; color: var(--text); overflow-wrap: anywhere; }
+  .recibes li:last-child { border-bottom: 1px solid var(--rule); }
+  .recibes li::before { content: counter(r); grid-row: span 2; font: var(--tit-w) 1.4rem/1 var(--tit); color: var(--naranja-texto); }
+  .recibes b { display: block; color: var(--navy); font-size: 1rem; }
   .field { display: flex; flex-direction: column; gap: 6px; }
   .field.full { grid-column: 1 / -1; }
   .field label {
@@ -442,18 +459,22 @@ import { navLinks, esActual } from '../lib/nav';
   }
   .field input, .field select, .field textarea {
     padding: 12px 14px;
-    border: 1.5px solid var(--rule);
-    border-radius: 8px;
+    min-height: 48px;
+    border: 1px solid #b9c0cc;
+    border-radius: 4px;
     font-family: 'Inter', sans-serif;
-    font-size: 15px;
+    font-size: 1rem;
     color: var(--text);
     background: white;
     transition: border-color 0.2s;
+    max-width: 100%;
   }
   .field input:focus, .field select:focus, .field textarea:focus {
-    outline: 0;
-    border-color: var(--orange);
+    outline: 3px solid var(--orange);
+    outline-offset: 1px;
+    border-color: var(--navy);
   }
+  .field textarea, .textarea-wrapper textarea { width: 100%; box-sizing: border-box; }
   .field textarea {
     resize: vertical;
     min-height: 220px;
@@ -461,7 +482,7 @@ import { navLinks, esActual } from '../lib/nav';
     font-family: 'Inter', sans-serif;
   }
   .field-help {
-    font-size: 12px;
+    font-size: 13px;
     color: var(--text-mute);
     margin-top: 4px;
   }
@@ -477,13 +498,15 @@ import { navLinks, esActual } from '../lib/nav';
     flex-wrap: wrap;
     padding: 14px;
     background: var(--bg);
-    border: 1.5px dashed var(--rule);
-    border-radius: 8px;
+    border: 2px dashed #b9c0cc;
+    border-radius: 2px;
     margin-bottom: 4px;
   }
   .upload-wrap input[type="file"] {
     flex: 1;
-    min-width: 200px;
+    min-width: 0;
+    max-width: 100%;
+    min-height: 44px;
     padding: 0;
     border: 0;
     background: transparent;
@@ -492,10 +515,10 @@ import { navLinks, esActual } from '../lib/nav';
     color: var(--text);
   }
   .upload-wrap input[type="file"]::file-selector-button {
-    padding: 8px 14px;
+    padding: 12px 16px;
     margin-right: 12px;
     border: 0;
-    border-radius: 6px;
+    border-radius: 4px;
     background: var(--navy);
     color: var(--off-white);
     font-family: 'Inter', sans-serif;
@@ -511,7 +534,7 @@ import { navLinks, esActual } from '../lib/nav';
     color: var(--text-mute);
     font-family: 'Inter', sans-serif;
   }
-  .upload-status.success { color: var(--orange); font-weight: 600; }
+  .upload-status.success { color: var(--naranja-texto); font-weight: 600; }
   .upload-status.error { color: #C04040; font-weight: 600; }
 
   .textarea-collapsed {
@@ -548,15 +571,15 @@ import { navLinks, esActual } from '../lib/nav';
     align-items: flex-start;
     gap: 16px;
     background: rgba(232,116,58,0.06);
-    border: 1.5px solid rgba(232,116,58,0.30);
+    border: 1px solid rgba(232,116,58,0.30);
     border-left: 4px solid var(--orange);
-    border-radius: 8px;
+    border-radius: 2px;
     padding: 18px 22px;
     margin: 6px 0 14px;
   }
   .pdf-warning-icon {
     flex-shrink: 0;
-    color: var(--orange);
+    color: var(--naranja-texto);
     margin-top: 2px;
   }
   .pdf-warning-content { flex: 1; min-width: 0; }
@@ -589,8 +612,6 @@ import { navLinks, esActual } from '../lib/nav';
     color: var(--text-mute) !important;
     font-weight: 600;
     margin: 8px 0 6px !important;
-    text-transform: uppercase;
-    letter-spacing: 0.06em;
   }
   .pdf-warning-actions {
     list-style: none;
@@ -599,7 +620,10 @@ import { navLinks, esActual } from '../lib/nav';
   }
   .pdf-warning-actions li { margin: 4px 0; }
   .pdf-warning-actions a {
-    color: var(--blue-mid);
+    color: var(--navy);
+    text-decoration: underline !important;
+    text-decoration-color: var(--orange) !important;
+    text-underline-offset: .2em;
     font-weight: 600;
     font-size: 14px;
     text-decoration: none;
@@ -612,7 +636,7 @@ import { navLinks, esActual } from '../lib/nav';
     font-style: italic;
     margin: 6px 0 0 !important;
   }
-  .consent-field { padding: 12px 14px; background: var(--bg); border-radius: 8px; border: 1px solid var(--rule); }
+  .consent-field { padding: 14px 16px; background: var(--papel); border-radius: 2px; border: 1px solid var(--rule); }
   .consent-label {
     display: flex;
     align-items: flex-start;
@@ -630,16 +654,17 @@ import { navLinks, esActual } from '../lib/nav';
     flex-shrink: 0;
     margin-top: 2px;
     width: 18px; height: 18px;
+    min-height: 0;
   }
-  @media (max-width: 720px) {
-    .cv-form-grid { grid-template-columns: 1fr; padding: 24px; }
-  }
+  .consent-label :global(a) { color: var(--navy); text-decoration: underline; }
+  #submit-btn { min-height: 52px; }
 
   /* ============ Loading ============ */
-  .cv-loading { background: var(--bg); padding: 80px 0; }
+  .cv-loading { background: var(--bg); padding: clamp(3.5rem, 7vw, 6rem) 0; }
   .loading-card {
-    background: var(--off-white);
-    border-radius: var(--radius);
+    background: var(--papel);
+    border-top: 6px solid var(--navy);
+    border-radius: 2px;
     padding: 48px 30px;
     max-width: 540px;
     margin: 0 auto;
@@ -647,14 +672,12 @@ import { navLinks, esActual } from '../lib/nav';
     box-shadow: var(--shadow-md);
   }
   .loading-card h2 {
-    font-family: 'Inter', sans-serif;
-    font-weight: 800;
-    font-size: 24px;
+    font-size: clamp(1.5rem, 2.4vw, 1.9rem);
     color: var(--navy);
     margin: 18px 0 8px;
   }
   .loading-card p { color: var(--text-mute); font-size: 15px; margin-bottom: 6px; }
-  .loading-fineprint { font-size: 12px; color: var(--text-mute); }
+  .loading-fineprint { font-size: 13px; color: var(--text-mute); }
   .spinner {
     width: 48px; height: 48px;
     border: 4px solid var(--rule);
@@ -666,8 +689,9 @@ import { navLinks, esActual } from '../lib/nav';
   @keyframes spin { to { transform: rotate(360deg); } }
 
   /* ============ Result ============ */
-  .cv-result { background: var(--bg); padding: 60px 0 90px; }
-  .cv-result .container { max-width: 820px; }
+  .cv-result { background: var(--bg); padding: clamp(2.5rem, 6vw, 4rem) 0 clamp(3.5rem, 7vw, 6rem); }
+  .cv-result .container { max-width: 52rem; }
+  .result-ante { font-size: .9375rem; font-weight: 600; color: var(--naranja-texto); margin: 0 0 .6rem; }
 
   /* Brand header at top of result */
   .result-brand-header {
@@ -700,20 +724,16 @@ import { navLinks, esActual } from '../lib/nav';
     letter-spacing: -0.01em;
   }
   .result-brand-tag {
-    font-family: 'Space Grotesk', sans-serif;
+    font-family: 'Inter', sans-serif;
     font-weight: 600;
-    font-size: 11px;
-    letter-spacing: 0.18em;
-    text-transform: uppercase;
-    color: var(--orange);
+    font-size: 12px;
+    color: var(--naranja-texto);
   }
   .result-brand-meta {
-    font-size: 12px;
+    font-size: 13px;
     color: var(--text-mute);
-    font-family: 'Space Grotesk', sans-serif;
-    letter-spacing: 0.04em;
   }
-  .result-brand-meta a { color: var(--blue-mid); text-decoration: none; }
+  .result-brand-meta a { color: var(--navy); text-decoration: underline; text-decoration-color: var(--orange); text-underline-offset: .2em; }
   .result-brand-meta a:hover { text-decoration: underline; }
 
   .result-download-notice {
@@ -758,9 +778,8 @@ import { navLinks, esActual } from '../lib/nav';
   .result-header { margin-bottom: 26px; }
   .result-header .eyebrow { justify-content: flex-start; margin-bottom: 12px; }
   .result-header h2 {
-    font-family: 'Inter', sans-serif;
-    font-weight: 900;
-    font-size: clamp(28px, 4vw, 40px);
+    font-size: clamp(1.9rem, 3.6vw, 2.8rem);
+    overflow-wrap: anywhere;
     line-height: 1.1;
     color: var(--navy);
     letter-spacing: -0.015em;
@@ -769,16 +788,16 @@ import { navLinks, esActual } from '../lib/nav';
   /* Section card: shared base */
   .cv-result .result-feedback,
   .cv-result .result-observaciones {
-    background: var(--off-white);
-    border-radius: var(--radius);
+    background: #fff;
+    border-radius: 2px;
     padding: 32px 36px;
     margin-bottom: 22px;
     box-shadow: var(--shadow-sm);
   }
   .cv-result .result-feedback h3,
   .cv-result .result-observaciones h3 {
-    font-family: 'Inter', sans-serif;
-    font-weight: 800;
+    font-family: var(--tit);
+    font-weight: var(--tit-w);
     font-size: clamp(18px, 2.4vw, 22px);
     color: var(--navy);
     margin: 0 0 18px;
@@ -836,9 +855,10 @@ import { navLinks, esActual } from '../lib/nav';
 
   /* CTA card — fix specificity by adding parent context */
   .cv-result .result-cta {
-    background: linear-gradient(135deg, var(--navy) 0%, var(--navy-deep) 100%);
+    background: var(--navy-deep);
     color: var(--off-white);
-    border-radius: var(--radius);
+    border-top: 6px solid var(--orange);
+    border-radius: 2px;
     padding: 36px 40px;
     margin: 24px 0 22px;
     box-shadow: var(--shadow-md);
@@ -846,6 +866,7 @@ import { navLinks, esActual } from '../lib/nav';
     overflow: hidden;
   }
   .cv-result .result-cta::before {
+    display: none;
     content: '';
     position: absolute;
     bottom: -120px; left: -120px;
@@ -857,15 +878,11 @@ import { navLinks, esActual } from '../lib/nav';
   }
   .cv-result .result-cta > * { position: relative; z-index: 1; }
   .cv-result .result-cta h3 {
-    font-family: 'Inter', sans-serif;
-    font-weight: 800;
-    font-size: clamp(18px, 2.4vw, 22px);
-    color: var(--off-white);
+    font-family: var(--tit);
+    font-weight: var(--tit-w);
+    font-size: clamp(1.4rem, 2.4vw, 1.8rem);
+    color: #fff;
     margin: 0 0 18px;
-    padding-bottom: 12px;
-    border-bottom: 2px solid var(--orange);
-    display: inline-block;
-    letter-spacing: -0.005em;
   }
   .cv-result .result-cta p {
     color: var(--off-white-mute);
@@ -906,20 +923,19 @@ import { navLinks, esActual } from '../lib/nav';
   }
 
   /* ============ Error ============ */
-  .cv-error { background: var(--bg); padding: 80px 0; }
+  .cv-error { background: var(--bg); padding: clamp(3.5rem, 7vw, 6rem) 0; }
   .error-card {
-    background: var(--off-white);
-    border-radius: var(--radius);
+    background: var(--papel);
+    border-radius: 2px;
     padding: 36px;
     max-width: 540px;
     margin: 0 auto;
     text-align: center;
-    border-top: 4px solid var(--orange);
+    border-top: 6px solid var(--orange);
   }
+  .error-card .btn, .result-actions .btn { min-height: 48px; }
   .error-card h2 {
-    font-family: 'Inter', sans-serif;
-    font-weight: 800;
-    font-size: 22px;
+    font-size: clamp(1.5rem, 2.4vw, 1.9rem);
     color: var(--navy);
     margin-bottom: 10px;
   }
@@ -928,6 +944,20 @@ import { navLinks, esActual } from '../lib/nav';
     font-size: 15px;
     line-height: 1.5;
     margin-bottom: 22px;
+  }
+
+  @media (max-width: 61.99rem) {
+    .cv-form-cols { grid-template-columns: minmax(0, 1fr); }
+    .rv { max-width: 36rem; }
+  }
+  @media (max-width: 47.99rem) {
+    .cv-form-grid { grid-template-columns: minmax(0, 1fr); }
+    .rv-hoja { padding: 1.3rem 1.2rem 1.1rem; min-height: 0; }
+    .cv-result .result-cta { padding: 28px 22px; }
+  }
+  @media (max-width: 29.99rem) {
+    .rv-sw button { flex: 1 1 50%; }
+    .cta-row .btn { width: 100%; }
   }
 
   /* Print: strip nav, hero, form, footer; keep result + brand header */
@@ -952,15 +982,18 @@ import { navLinks, esActual } from '../lib/nav';
   .cv-result .result-meta { margin-top: 8px; color: var(--text-mute); font-size: 14px; }
   .cv-result .result-actions-top { justify-content: flex-start; margin: 16px 0 0; }
   .cv-result .result-card {
-    background: var(--off-white);
-    border-radius: var(--radius);
+    background: #fff;
+    border: 1px solid var(--rule);
+    border-top: 6px solid var(--navy);
+    border-radius: 2px;
     padding: 28px 32px;
     margin-bottom: 22px;
-    box-shadow: var(--shadow-sm);
+    box-shadow: none;
+    overflow-wrap: anywhere;
   }
   .cv-result .result-card h3 {
-    font-family: 'Inter', sans-serif;
-    font-weight: 800;
+    font-family: var(--tit);
+    font-weight: var(--tit-w);
     font-size: clamp(18px, 2.4vw, 22px);
     color: var(--navy);
     margin: 0 0 16px;
@@ -997,28 +1030,29 @@ import { navLinks, esActual } from '../lib/nav';
   .cv-result .prio-accion { font-weight: 700; color: var(--navy); margin: 2px 0 6px; line-height: 1.45; }
   .cv-result .prio-meta { font-size: 14px; color: var(--text); margin: 0 0 4px; line-height: 1.5; }
   .cv-result .prio-meta b { color: var(--text-mute); font-weight: 600; }
-  .cv-result .rewrite { border: 1px solid var(--rule); border-radius: 10px; padding: 14px 16px; margin-bottom: 14px; background: #fff; }
+  .cv-result .rewrite { border: 1px solid var(--rule); border-radius: 2px; padding: 14px 16px; margin-bottom: 14px; background: #fff; }
   .cv-result .rewrite p { margin: 0 0 8px; font-size: 15px; line-height: 1.5; }
   .cv-result .rewrite p:last-child { margin-bottom: 0; }
-  .cv-result .rw-label { display: inline-block; min-width: 68px; font-weight: 700; font-size: 12px; letter-spacing: 0.05em; text-transform: uppercase; color: var(--text-mute); }
+  .cv-result .rw-label { display: inline-block; min-width: 68px; font-weight: 700; font-size: 13px; color: var(--text-mute); }
   .cv-result .rw-despues { color: var(--navy); }
   .cv-result .rw-hueco { background: var(--orange-light); border: 1px dashed var(--orange); border-radius: 4px; padding: 0 4px; font-weight: 600; }
   .cv-result .rw-principio { font-size: 13px !important; color: var(--text-mute); }
   .cv-result details.grp { border-top: 1px solid var(--rule); }
   .cv-result details.grp:first-child { border-top: 0; }
   .cv-result details.grp > summary {
+    min-height: 44px;
     cursor: pointer; list-style: none; display: flex; justify-content: space-between; align-items: center; gap: 12px;
     padding: 14px 0; font-weight: 700; color: var(--navy); font-size: 16px;
   }
   .cv-result details.grp > summary::-webkit-details-marker { display: none; }
-  .cv-result details.grp > summary::before { content: '▸'; color: var(--orange); margin-right: 8px; transition: transform .15s; display: inline-block; }
+  .cv-result details.grp > summary::before { content: '▸'; color: var(--naranja-texto); margin-right: 8px; transition: transform .15s; display: inline-block; }
   .cv-result details.grp[open] > summary::before { transform: rotate(90deg); }
   .cv-result .grp-name { flex: 1; }
   .cv-result .grp-counts { font-weight: 600; font-size: 14px; display: inline-flex; gap: 10px; white-space: nowrap; }
   .cv-result .obs { padding: 0 0 14px; margin: 0 0 14px; border-bottom: 1px dashed var(--rule); }
   .cv-result .obs:last-child { border-bottom: 0; }
   .cv-result .obs-head { display: flex; flex-wrap: wrap; align-items: baseline; gap: 6px 10px; margin-bottom: 4px; }
-  .cv-result .obs-state { font-size: 12px; font-weight: 800; letter-spacing: 0.05em; text-transform: uppercase; }
+  .cv-result .obs-state { font-size: 13px; font-weight: 800; }
   .cv-result .obs-name { font-weight: 700; color: var(--navy); }
   .cv-result .obs p { margin: 0 0 4px; font-size: 15px; line-height: 1.5; color: var(--text); }
   .cv-result .obs-evid { font-size: 14px !important; color: var(--text-mute) !important; font-style: italic; }
@@ -1030,7 +1064,7 @@ import { navLinks, esActual } from '../lib/nav';
   .cv-result .bridge-done { margin: 10px 0 0; font-size: 14px; color: #2E7D5B; font-weight: 600; }
   .cv-result .result-useful { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; padding: 18px 24px; }
   .cv-result .useful-q { font-weight: 700; color: var(--navy); margin-right: 6px; }
-  .cv-result .btn-chip { border: 1.5px solid var(--navy); background: transparent; color: var(--navy); border-radius: 999px; padding: 6px 18px; font-weight: 700; cursor: pointer; }
+  .cv-result .btn-chip { border: 1.5px solid var(--navy); background: transparent; color: var(--navy); border-radius: 999px; padding: 6px 18px; min-height: 44px; min-width: 64px; font-weight: 700; cursor: pointer; }
   .cv-result .btn-chip:hover, .cv-result .btn-chip.is-picked { background: var(--navy); color: var(--off-white); }
   .cv-result .btn-chip:disabled { cursor: default; }
   .cv-result .useful-thanks { font-size: 14px; color: var(--text-mute); }
@@ -1039,7 +1073,7 @@ import { navLinks, esActual } from '../lib/nav';
   #cv-form .field-error { color: #B23A2A; font-size: 14px; font-weight: 600; margin: 6px 0 0; }
   #cv-form .cv-count.over { color: #B23A2A; font-weight: 700; }
   #cv-form .extract-help { margin: 0 0 6px; color: var(--navy); }
-  @media (max-width: 720px) {
+  @media (max-width: 47.99rem) {
     .cv-result .result-card { padding: 22px 18px; }
     .cv-result .priorities li { padding-left: 36px; }
   }
@@ -2109,6 +2143,37 @@ import { navLinks, esActual } from '../lib/nav';
   }
 
   // 6 nov 2026: la barra de compartir después del resultado se quitó (ToolShare, debajo del formulario, la reemplaza).
+</script>
+
+<script>
+  // Hoja de criterios por área (dic 2026). Sin JavaScript se ve la primera área; con JavaScript, la botonera cambia de área.
+  // Medición: pieza_uso product = revisar:<area> (tag = versión del diseño).
+  const rv = document.querySelector<HTMLElement>('[data-rv]');
+  if (rv) {
+    const sw = rv.querySelector<HTMLElement>('.rv-sw');
+    if (sw) sw.hidden = false;
+    const botones = Array.from(rv.querySelectorAll<HTMLButtonElement>('.rv-sw button'));
+    const areas = Array.from(rv.querySelectorAll<HTMLElement>('.rv-area'));
+    botones.forEach((b) => b.addEventListener('click', () => {
+      const id = b.dataset.area ?? '';
+      if (b.getAttribute('aria-pressed') === 'true') return;
+      botones.forEach((o) => o.setAttribute('aria-pressed', o === b ? 'true' : 'false'));
+      areas.forEach((a) => { a.hidden = a.dataset.area !== id; });
+      rv.dataset.area = id;
+      rv.classList.remove('mov'); void rv.offsetWidth; rv.classList.add('mov');
+      try {
+        const u = (window as unknown as { __utm?: Record<string, string> }).__utm ?? {};
+        const attr = (window as unknown as { __attr?: () => Record<string, unknown> }).__attr?.() ?? {};
+        const body = JSON.stringify({ event: 'pieza_uso', product: `revisar:${id}`, tag: 'herr-v1', path: location.pathname, ...u, referrer: document.referrer || undefined, ...attr });
+        navigator.sendBeacon?.('/api/simulator-events', new Blob([body], { type: 'application/json' }));
+      } catch { /* medición best-effort */ }
+    }));
+    // Al entrar en pantalla, los criterios de la primera área entran uno tras otro (una vez).
+    if (!matchMedia('(prefers-reduced-motion: reduce)').matches) {
+      const io = new IntersectionObserver((es) => { if (es.some((e) => e.isIntersecting)) { rv.classList.add('mov'); io.disconnect(); } });
+      io.observe(rv);
+    }
+  }
 </script>
 
 </BaseLayout>

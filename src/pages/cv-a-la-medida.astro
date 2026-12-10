@@ -18,6 +18,28 @@ const consentPrivacidadHtml = privacidadHtml('cv-medida');
 const pago = Astro.url.searchParams.get('pago');
 const estado = pago === 'ok' ? 'ok' : pago === 'cancelado' ? 'cancelado' : 'form';
 import { navLinks, esActual } from '../lib/nav';
+// dic 2026: identidad de la portada (páginas de herramientas).
+import '../styles/letras-portada.css';
+import '../styles/herramientas.css';
+// Pieza del encabezado: qué se ajusta en cada sección del CV. Las secciones y su orden son las del Word real
+// (src/lib/cv-medida-docx.ts, ETIQUETAS.es y armado del documento); cada regla resume la instrucción de esa sección
+// en el prompt (src/lib/cv-medida.ts, «FORMATO DEL CV») y los filtros del servidor. Si el código cambia, cambia aquí.
+const SECCIONES = [
+  { id: 'perfil', boton: 'Perfil', tit: 'Perfil profesional', lineas: [100, 96, 62],
+    regla: 'De 2 a 4 oraciones: quién eres profesionalmente, una evidencia concreta de tu CV y qué aportas a esta vacante, ligado a los requisitos indispensables que sí cumples. El titular describe tu perfil real y nunca copia el puesto de la vacante como si fuera tu cargo.' },
+  { id: 'experiencia', boton: 'Experiencia', tit: 'Experiencia', lineas: [58, 92, 84, 70],
+    regla: 'Orden cronológico inverso, con 2 a 5 viñetas por puesto relevante: verbo de acción, qué, cómo y resultado, priorizando lo que pide la vacante. El puesto se traduce literal y con el mismo rango, y las fechas no cambian. Si falta una cifra, la viñeta termina con un marcador como [n de muestras] para que la completes o la borres.' },
+  { id: 'educacion', boton: 'Educación', tit: 'Educación', lineas: [64, 48],
+    regla: 'Título, institución, ubicación y fechas como aparecen en tu CV, con un detalle breve si aplica.' },
+  { id: 'habilidades', boton: 'Habilidades', tit: 'Habilidades', lineas: [88],
+    regla: 'Hasta 12: las que la vacante pide y tú sí tienes, en una sola línea.' },
+  { id: 'certificaciones', boton: 'Certificaciones', tit: 'Certificaciones', lineas: [54], grupo: 'certificaciones',
+    regla: 'Certificaciones y publicaciones, cada una respaldada por tu CV. Las publicaciones van seleccionadas, no la bibliografía completa. Si no hay, la sección no aparece.' },
+  { id: 'publicaciones', tit: 'Publicaciones', lineas: [76], grupo: 'certificaciones' },
+  { id: 'idiomas', boton: 'Idiomas', tit: 'Idiomas', lineas: [40],
+    regla: 'El nivel solo si viene en tu CV, tal como viene: «avanzado» no se convierte en C1 ni C1 en «avanzado». Si indicas tu nivel MCER en el formulario, se usa para el inglés y dice si es autoevaluado o con examen.' },
+];
+const BOTONES = SECCIONES.filter((s) => s.boton);
 ---
 <BaseLayout
   title="CV a la medida de una vacante · Solca"
@@ -37,14 +59,46 @@ import { navLinks, esActual } from '../lib/nav';
   </div>
 </nav>
 
-<section class="cvm-hero">
-  <div class="container cvm-hero-inner">
-    <h1 class="cvm-title">CV a la medida de <em>una vacante</em></h1>
-    <p class="cvm-lead">
-      Subes tu CV y pegas la vacante que te interesa. Te enviamos por correo tu CV redactado para esa vacante, en Word editable y en español o inglés, según la vacante, con un resumen de qué requisitos cumples, cuáles en parte y cuáles no.
-    </p>
+<div class="herr herr-cvmedida">
+<header class="herr-cab cvp-cab">
+  <div class="container herr-cab-grid">
+    <div>
+      <p class="herr-ante">{CVM_PRECIO_TEXTO} · pago único</p>
+      <h1>CV a la medida de <em>una vacante</em></h1>
+      <p class="herr-lead">
+        Subes tu CV y pegas la vacante que te interesa. Te enviamos por correo tu CV redactado para esa vacante, en Word editable y en español o inglés, según la vacante, con un resumen de qué requisitos cumples, cuáles en parte y cuáles no.
+      </p>
+    </div>
+    <figure class="cvp" data-cvp data-sec="perfil">
+      <figcaption class="cvp-cap">Qué se ajusta en cada sección de tu CV</figcaption>
+      <div class="herr-sw cvp-sw" role="group" aria-label="Elegir sección del CV" hidden>
+        {BOTONES.map((b, i) => <button type="button" data-sec={b.id} aria-pressed={i === 0 ? 'true' : 'false'}>{b.boton}</button>)}
+      </div>
+      <div class="herr-hoja cvp-hoja">
+        <div class="cvp-doc">
+          <div class="cvp-contacto" aria-hidden="true"><span class="cvp-l cvp-nombre"></span><span class="cvp-l" style="--w:46%"></span></div>
+          <ol class="cvp-secs">
+            {SECCIONES.map((s, i) => (
+              <li class:list={['cvp-sec', { on: i === 0 }]} data-grupo={s.grupo ?? s.id}>
+                <span class="cvp-sec-tit">{s.tit}</span>
+                <span class="cvp-lineas" aria-hidden="true">{s.lineas.map((w, j) => <span class="cvp-l" style={`--w:${w}%;--i:${j}`}></span>)}</span>
+              </li>
+            ))}
+          </ol>
+        </div>
+        <div class="cvp-reglas">
+          {BOTONES.map((b, i) => (
+            <div class="cvp-regla" data-sec={b.id} hidden={i !== 0}>
+              <p class="cvp-regla-tit">{b.id === 'certificaciones' ? 'Certificaciones y publicaciones' : b.tit}</p>
+              <p>{b.regla}</p>
+            </div>
+          ))}
+          <p class="cvp-pie">Cada dato lleva una cita literal de tu CV o de tu texto; lo que no la tiene se quita. Una columna, sin tablas, con los títulos en el idioma de la vacante.</p>
+        </div>
+      </div>
+    </figure>
   </div>
-</section>
+</header>
 
 {estado === 'ok' && (
   <section class="cvm-body">
@@ -145,6 +199,7 @@ import { navLinks, esActual } from '../lib/nav';
     </div>
   </section>
 )}
+</div>
 
 <div id="cvm-config" hidden
   data-min-cv={CVM_MIN_CV} data-max-cv={CVM_MAX_CV}
@@ -286,41 +341,112 @@ import { navLinks, esActual } from '../lib/nav';
   });
 </script>
 
+<script>
+  // Pieza del encabezado (dic 2026): qué se ajusta en cada sección del CV. Sin JavaScript se ve «Perfil»;
+  // con JavaScript la botonera marca la sección en la hoja y sus líneas se vuelven a trazar.
+  // Medición: pieza_uso product = cvmedida:<seccion> (tag = versión del diseño).
+  const cvp = document.querySelector<HTMLElement>('[data-cvp]');
+  if (cvp) {
+    const sw = cvp.querySelector<HTMLElement>('.cvp-sw');
+    if (sw) sw.hidden = false;
+    const botones = Array.from(cvp.querySelectorAll<HTMLButtonElement>('.cvp-sw button'));
+    const reglas = Array.from(cvp.querySelectorAll<HTMLElement>('.cvp-regla'));
+    const secs = Array.from(cvp.querySelectorAll<HTMLElement>('.cvp-sec'));
+    botones.forEach((b) => b.addEventListener('click', () => {
+      const id = b.dataset.sec ?? '';
+      if (b.getAttribute('aria-pressed') === 'true') return;
+      botones.forEach((o) => o.setAttribute('aria-pressed', o === b ? 'true' : 'false'));
+      reglas.forEach((r) => { r.hidden = r.dataset.sec !== id; });
+      secs.forEach((s) => s.classList.toggle('on', s.dataset.grupo === id));
+      cvp.dataset.sec = id;
+      cvp.classList.remove('mov'); void cvp.offsetWidth; cvp.classList.add('mov');
+      try {
+        const u = (window as unknown as { __utm?: Record<string, string> }).__utm ?? {};
+        const attr = (window as unknown as { __attr?: () => Record<string, unknown> }).__attr?.() ?? {};
+        const body = JSON.stringify({ event: 'pieza_uso', product: `cvmedida:${id}`, tag: 'herr-v1', path: location.pathname, ...u, referrer: document.referrer || undefined, ...attr });
+        navigator.sendBeacon?.('/api/simulator-events', new Blob([body], { type: 'application/json' }));
+      } catch { /* medición best-effort */ }
+    }));
+    // Al entrar en pantalla, las líneas de la primera sección se trazan una vez.
+    if (!matchMedia('(prefers-reduced-motion: reduce)').matches) {
+      const io = new IntersectionObserver((es) => { if (es.some((e) => e.isIntersecting)) { cvp.classList.add('mov'); io.disconnect(); } });
+      io.observe(cvp);
+    }
+  }
+</script>
+
 <style>
-  .cvm-hero { background: linear-gradient(135deg, var(--navy) 0%, var(--navy-deep) 100%); color: var(--off-white); padding: 56px 0 44px; }
-  .cvm-hero-inner { max-width: 820px; }
-  .cvm-title { font-family: 'Inter', sans-serif; font-weight: 900; font-size: clamp(30px, 5vw, 46px); line-height: 1.1; color: var(--off-white); margin: 0 0 14px; }
-  .cvm-title em { font-style: normal; color: var(--orange); }
-  .cvm-lead { font-size: 17px; line-height: 1.6; color: var(--off-white-mute); max-width: 720px; }
-  .cvm-body { background: var(--bg); padding: 48px 0 80px; }
-  .cvm-grid { display: grid; grid-template-columns: 1fr 1.3fr; gap: 24px; align-items: start; }
-  .cvm-card { background: var(--off-white); border-radius: var(--radius); box-shadow: var(--shadow-sm); padding: 32px; }
-  .cvm-card h2 { font-family: 'Inter', sans-serif; font-size: 19px; font-weight: 800; color: var(--navy); margin: 0 0 10px; }
-  .cvm-card h2 + ul, .cvm-card ul { margin: 0 0 20px; padding-left: 20px; }
-  .cvm-card li, .cvm-card p { font-size: 15px; line-height: 1.6; color: var(--text); margin-bottom: 8px; }
-  .cvm-card a { color: var(--blue-mid); text-decoration: underline; }
-  .cvm-precio { font-size: 17px !important; color: var(--navy) !important; margin-top: 8px; }
-  .cvm-letra { font-size: 13px !important; color: var(--text-mute) !important; }
-  .cvm-aviso { background: #FFF6E5; border: 1px solid #E8C77A; border-radius: 8px; padding: 10px 12px; }
-  .cvm-form { display: flex; flex-direction: column; gap: 18px; }
-  .field { display: flex; flex-direction: column; gap: 6px; }
-  .field label { font-family: 'Inter', sans-serif; font-weight: 600; font-size: 14px; color: var(--text); }
-  .field input[type='email'], .field textarea { padding: 12px 14px; border: 1.5px solid var(--rule); border-radius: 8px; font-family: 'Inter', sans-serif; font-size: 15px; color: var(--text); background: white; }
+  /* Encabezado y pieza: hoja con las secciones del Word real (src/lib/cv-medida-docx.ts). */
+  .cvp { margin: 0; }
+  .cvp-cap { font-size: .8125rem; color: var(--off-white-mute); margin-bottom: .8rem; }
+  .cvp-sw { margin-bottom: -1px; }
+  .cvp-hoja { padding: 1.5rem 1.7rem 1.3rem; display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.1fr); gap: 1.4rem; min-height: 25rem; }
+  .cvp-doc { min-width: 0; }
+  .cvp-contacto { display: flex; flex-direction: column; align-items: center; gap: .35rem; padding-bottom: .7rem; margin-bottom: .4rem; border-bottom: 1px solid var(--rule); }
+  .cvp-l { display: block; height: .4rem; width: var(--w, 100%); background: #dde1e8; border-radius: 1px; transform-origin: left center; }
+  .cvp-nombre { --w: 58%; height: .65rem; background: #b9c0cc; }
+  .cvp-secs { list-style: none; margin: 0; padding: 0; }
+  .cvp-sec { padding: .45rem .5rem .5rem; margin: 0 -.5rem; border-left: 3px solid transparent; transition: background-color .25s, border-color .25s; }
+  .cvp-sec-tit { display: block; font: 700 .8125rem/1.2 Inter, sans-serif; color: var(--text-mute); padding-bottom: .25rem; margin-bottom: .3rem; border-bottom: 1px solid var(--rule); }
+  .cvp-lineas { display: flex; flex-direction: column; gap: .3rem; }
+  .cvp-sec.on { background: var(--orange-light); border-left-color: var(--orange); }
+  .cvp-sec.on .cvp-sec-tit { color: var(--navy-deep); border-bottom-color: var(--navy); }
+  .cvp-sec.on .cvp-l { background: var(--navy); opacity: .55; }
+  .cvp.mov .cvp-sec.on .cvp-l { animation: cvp-traza .5s var(--curva) both; animation-delay: calc(var(--i) * 110ms); }
+  @keyframes cvp-traza { from { transform: scaleX(0); } }
+  .cvp-reglas { min-width: 0; display: flex; flex-direction: column; }
+  .cvp-regla-tit { font: var(--tit-w) clamp(1.3rem, 1.9vw, 1.6rem)/1.15 var(--tit); color: var(--navy); margin: 0 0 .7rem; }
+  .cvp-regla p:not(.cvp-regla-tit) { font-size: .9375rem; line-height: 1.55; color: var(--text); margin: 0; overflow-wrap: anywhere; }
+  .cvp-pie { margin: auto 0 0; padding-top: 1rem; border-top: 2px solid var(--navy); font-size: .8125rem; color: var(--text-mute); line-height: 1.45; }
+
+  /* Cuerpo: lo que recibes a la izquierda, formulario en hoja a la derecha. */
+  .cvm-body { background: var(--bg); padding: clamp(2.5rem, 6vw, 4.5rem) 0 clamp(3.5rem, 7vw, 6rem); }
+  .cvm-grid { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.25fr); gap: 2rem clamp(2rem, 5vw, 4.5rem); align-items: start; }
+  .cvm-card { background: #fff; border: 1px solid var(--rule); border-top: 6px solid var(--navy); border-radius: 2px; padding: clamp(1.3rem, 3vw, 2rem); }
+  .cvm-card.cvm-info { background: none; border: 0; padding: 0; }
+  .cvm-card h2 { font-size: clamp(1.5rem, 2.4vw, 2rem); line-height: 1.1; color: var(--navy); margin: 0 0 .8rem; }
+  .cvm-info h2 + ul + h2 { margin-top: 2rem; }
+  .cvm-card ul { list-style: none; margin: 0 0 1.2rem; padding: 0; }
+  .cvm-card ul li { position: relative; padding: .7rem 0 .7rem 1.3rem; border-top: 1px solid var(--rule); margin: 0; }
+  .cvm-card ul li:last-child { border-bottom: 1px solid var(--rule); }
+  .cvm-card ul li::before { content: ""; position: absolute; left: 0; top: 1.4rem; width: .6rem; height: 2px; background: var(--orange); }
+  .cvm-card li, .cvm-card p { font-size: .9375rem; line-height: 1.6; color: var(--text); overflow-wrap: anywhere; }
+  .cvm-card a { color: var(--navy); text-decoration: underline; text-decoration-color: var(--orange); text-underline-offset: .2em; }
+  .cvm-precio { margin: 1.6rem 0 .3rem; }
+  .cvm-precio strong { display: block; font: var(--tit-w) clamp(1.7rem, 2.8vw, 2.3rem)/1.1 var(--tit); color: var(--navy-deep); margin-bottom: .3rem; }
+  .cvm-letra { font-size: .8125rem !important; color: var(--text-mute) !important; }
+  .cvm-aviso { background: #FFF6E5; border-left: 3px solid var(--orange); padding: .7rem .9rem; margin: 0 0 1.4rem; }
+  #estado-ok { max-width: 48rem; }
+  #estado-ok h2 { margin-bottom: 1rem; }
+  .cvm-form { display: flex; flex-direction: column; gap: 1.2rem; }
+  .field { display: flex; flex-direction: column; gap: .4rem; min-width: 0; }
+  .field label { font-family: Inter, sans-serif; font-weight: 600; font-size: .875rem; color: var(--text); }
+  .field input[type='email'], .field textarea, .field select { padding: .8rem .9rem; min-height: 48px; border: 1px solid #b9c0cc; border-radius: 4px; font: 1rem Inter, sans-serif; color: var(--text); background: #fff; max-width: 100%; }
+  .field input[type='file'] { font: .9375rem Inter, sans-serif; min-height: 44px; max-width: 100%; }
   .field textarea { resize: vertical; line-height: 1.5; }
-  .field select { padding: 12px 14px; border: 1.5px solid var(--rule); border-radius: 8px; font-family: 'Inter', sans-serif; font-size: 15px; color: var(--text); background: white; }
-  .ingles-fila { display: flex; flex-wrap: wrap; gap: 8px; }
-  .ingles-fila select { flex: 1 1 200px; }
-  .field input:focus, .field textarea:focus { outline: 0; border-color: var(--orange); }
-  .field-help { font-size: 12px; color: var(--text-mute); }
-  .optional-label { font-weight: 400; color: var(--text-mute); font-size: 13px; }
-  .consent-field { padding: 12px 14px; background: var(--bg); border-radius: 8px; border: 1px solid var(--rule); }
-  .consent-label { display: flex; align-items: flex-start; gap: 12px; cursor: pointer; font-size: 14px; line-height: 1.5; font-weight: 400; }
-  .consent-label + .consent-label { margin-top: 10px; }
-  .consent-label input[type='checkbox'] { flex-shrink: 0; margin-top: 2px; width: 18px; height: 18px; }
-  .consent-note { margin: 4px 0 0 30px; font-size: 14px; }
-  .consent-common { margin: 10px 0 0; font-size: 14px; }
-  .cvm-error { color: #B23A2A; font-size: 14px; margin: 0; }
+  .ingles-fila { display: flex; flex-wrap: wrap; gap: .5rem; }
+  .ingles-fila select { flex: 1 1 12rem; min-width: 0; }
+  .field :is(input, textarea, select):focus { outline: 3px solid var(--orange); outline-offset: 1px; border-color: var(--navy); }
+  .field-help { font-size: .8125rem; color: var(--text-mute); margin: 0; }
+  .optional-label { font-weight: 400; color: var(--text-mute); font-size: .8125rem; }
+  .consent-field { padding: .9rem 1rem; background: var(--bg); border: 1px solid var(--rule); border-radius: 2px; }
+  .consent-label { display: flex; align-items: flex-start; gap: .7rem; cursor: pointer; font-size: .875rem; line-height: 1.5; font-weight: 400; }
+  .consent-label + .consent-label { margin-top: .6rem; }
+  .consent-label input[type='checkbox'] { flex-shrink: 0; margin-top: .15rem; width: 1.15rem; height: 1.15rem; }
+  .consent-label :global(a) { color: var(--navy); text-decoration: underline; }
+  .consent-note { margin: .3rem 0 0 1.85rem; font-size: .875rem; }
+  .consent-common { margin: .6rem 0 0; font-size: .875rem; }
+  .cvm-error { color: #B23A2A; font-size: .875rem; margin: 0; }
   .cvm-error[hidden] { display: none !important; }
-  @media (max-width: 860px) { .cvm-grid { grid-template-columns: 1fr; } .cvm-card { padding: 24px; } }
+  .cvm-form .btn { min-height: 48px; display: inline-flex; align-items: center; justify-content: center; text-align: center; }
+
+  @media (max-width: 61.99rem) {
+    .cvm-grid { grid-template-columns: minmax(0, 1fr); }
+    .cvp { max-width: 36rem; }
+  }
+  @media (max-width: 47.99rem) {
+    .cvp-hoja { grid-template-columns: minmax(0, 1fr); padding: 1.3rem 1.2rem 1.1rem; min-height: 0; }
+    .cvp-doc { max-width: 22rem; }
+  }
 </style>
 </BaseLayout>
