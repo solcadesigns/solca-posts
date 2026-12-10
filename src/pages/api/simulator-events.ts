@@ -106,7 +106,7 @@ const ALLOWED_PAGES = new Set(['quiz-rol', 'revisar-cv', 'blog', 'vacantes', 'li
 const PORTADA_USO_RE = /^(libro:(pm|msl|cr|fv|consulting)|verbos:(academia|industria)|cta:[a-z0-9-]{2,40})$/;
 const PORTADA_VERSION_RE = /^portada-v[0-9]{1,2}$/;
 // Pieza propia de las páginas de herramientas (rediseño dic 2026). tag = versión del diseño (herr-v1, …).
-const PIEZA_USO_RE = /^(vacantes:ficha:[1-3]|simulador:rol:(cra|msl|pm|heor|star))$/;
+const PIEZA_USO_RE = /^(vacantes:ficha:[1-3]|simulador:rol:(cra|msl|pm|heor|star)|(quiz|revisar|comparar|cvmedida|blog|libros):[a-z0-9-]{1,32})$/;
 const PIEZA_VERSION_RE = /^herr-v[0-9]{1,2}$/;
 
 const SHARE_PRODUCT_RE = /^(quiz-rol|simulador-entrevistas|vacantes|revisar-cv):(linkedin|whatsapp|copy)$/;

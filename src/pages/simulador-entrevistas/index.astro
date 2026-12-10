@@ -104,7 +104,7 @@ const CRITERIOS = [
           <p class="pain-body">
             Repites el ciclo con cada empresa pharma. Y las guías genéricas de
             "cómo responder entrevistas" no te preparan para el marco específico de
-            tu rol — CRA, MSL, Product Manager, Regulatory, Market Access no se
+            tu rol — CRA, MSL, Project Manager clínico, Regulatory, Market Access no se
             evalúan igual.
           </p>
           <blockquote class="pain-quote">
@@ -145,7 +145,7 @@ const CRITERIOS = [
           <button type="button" class="btn btn-naranja plan-cta" data-plan="gratis" data-cta="card">Empezar sin costo</button>
         </article>
 
-        <article class="plan-card plan-card-highlight">
+        <article class="plan-card">
           <h3 class="plan-name">Básico</h3>
           <p class="plan-price"><span class="plan-price-num">$199</span> <span class="plan-price-unit">MXN</span></p>
           <p class="plan-tagline">3 sesiones para preparar una vacante puntual.</p>
@@ -161,7 +161,8 @@ const CRITERIOS = [
           <button type="button" class="btn btn-marino plan-cta" data-plan="basico" data-cta="card">Comprar Básico</button>
         </article>
 
-        <article class="plan-card">
+        <article class="plan-card plan-card-highlight">
+          <p class="plan-sello herr-sello">Mayor valor</p>
           <h3 class="plan-name">Premium</h3>
           <p class="plan-price"><span class="plan-price-num">$349</span> <span class="plan-price-unit">MXN</span></p>
           <p class="plan-tagline">5 sesiones para tu temporada de búsqueda activa.</p>
@@ -198,7 +199,7 @@ const CRITERIOS = [
         <li class="feature">
           <h3>Adaptado por rol pharma</h3>
           <p>
-            Frameworks específicos para CRA, MSL, Product Manager pharma, Regulatory Affairs y
+            Frameworks específicos para CRA, MSL, Project Manager clínico, Regulatory Affairs y
             otros roles clínicos. Las preguntas y la evaluación cambian según el rol al que apuntas.
           </p>
         </li>
@@ -707,6 +708,8 @@ const CRITERIOS = [
     .plans-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 1.2rem; align-items: stretch; }
     .plan-card { background: #fff; border: 1px solid var(--rule); border-top: 6px solid var(--navy); padding: 1.6rem 1.5rem 1.5rem; display: flex; flex-direction: column; }
     .plan-card-highlight { border-top-color: var(--orange); box-shadow: 0 24px 50px -30px rgb(15 39 72 / .5); }
+    .plan-card-highlight { position: relative; }
+    .plan-sello { position: absolute; top: 1rem; right: 1.2rem; margin: 0; font-size: .75rem; font-weight: 700; color: var(--naranja-texto); border-color: currentColor; }
     .plan-name { font: 700 1.0625rem/1.2 Inter, sans-serif; color: var(--navy); margin: 0 0 .6rem; }
     .plan-price { margin: 0 0 .6rem; color: var(--text-mute); }
     .plan-price-num { font: var(--tit-w) 3.2rem/1 var(--tit); color: var(--navy-deep); font-variant-numeric: tabular-nums; }
