@@ -595,9 +595,9 @@ await prueba('c3 interfaz y endpoint: sección "Sin indicar" y conteo en la resp
   const api = readFileSync(new URL('../src/pages/api/cv-cotejo.ts', import.meta.url), 'utf8');
   assert.ok(api.includes('sin_indicar: r.sin_indicar'));
   for (const f of ['../src/pages/api/cv-medida-checkout.ts', '../src/pages/api/cv-medida-prueba.ts'])
-    assert.ok(readFileSync(new URL(f, import.meta.url), 'utf8').includes('requisitosParaMedida(clasif)'), f);
-  assert.equal(COTEJO_CLASIFICACION_VERSION, 'c3-2026-11');
-  assert.equal(COTEJO_VERSION, 'c5-2026-12');
+    assert.ok(readFileSync(new URL(f, import.meta.url), 'utf8').includes('requisitosParaMedida(clasif'), f);
+  assert.equal(COTEJO_CLASIFICACION_VERSION, 'c4-2026-12');
+  assert.equal(COTEJO_VERSION, 'c6-2026-12');
 });
 
 await prueba('revisión 5: transición, `deseables` suma sin_indicar para el JS viejo', async () => {

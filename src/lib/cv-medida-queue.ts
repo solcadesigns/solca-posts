@@ -100,7 +100,7 @@ export interface CvmJob {
   attr: Attribution;
   interno: boolean;
   /** 11 nov 2026: lista clasificada de la comparación (si la persona pasó por ella) y de dónde llegó. */
-  requisitos?: Array<{ requisito: string; prioridad: 'indispensable' | 'sin_indicar' | 'deseable' }>;
+  requisitos?: Array<{ requisito: string; prioridad: 'indispensable' | 'sin_indicar' | 'deseable'; estado?: 'cumple' | 'parcial' | 'no_aparece'; evidencia?: string }>;
   ref?: string;
   // Pago
   stripeSessionId?: string;

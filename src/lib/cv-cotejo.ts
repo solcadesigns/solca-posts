@@ -24,18 +24,20 @@ import { normalizar, prepararFuentes, citaEnFuentes, detectarIdioma, parsearJson
 // c3 (16 nov 2026): sugerencia fija de expresar el nivel de idioma con el MCER (B1, B2, C1) o un examen con puntaje.
 // c4 (24 nov 2026): tercera prioridad "sin_indicar" y conteo propio en la respuesta.
 // c5-2026-12 (9 dic 2026): acepta citas cortas de idioma con nivel MCER o examen (antes quedaban "No aparece").
-export const COTEJO_VERSION = 'c5-2026-12';
+// c6-2026-12 (10 dic 2026): hasta 20 requisitos (la vacante de prueba tenía 14 y se perdían 2 por el tope de 12),
+// alternativas en un solo requisito y la evaluación se guarda para que CV a la medida parta de los mismos estados.
+export const COTEJO_VERSION = 'c6-2026-12';
 /** Versión de la clasificación de vacantes (llave KV y v.version). Separada de COTEJO_VERSION para que un cambio
  * solo en la evaluación no invalide la caché ni cambie los requisitos que ya vio la persona. */
 // c3-2026-11 (24 nov 2026): prioridad inferida del lenguaje del requisito (años, título, minimum) y "sin_indicar".
-export const COTEJO_CLASIFICACION_VERSION = 'c3-2026-11';
+export const COTEJO_CLASIFICACION_VERSION = 'c4-2026-12';
 export const COTEJO_MIN_CV = 200;
 export const COTEJO_MAX_CV = 15_000;
 export const COTEJO_MIN_VACANTE = 200;
 /** Pegada por la persona. Las del buscador (texto del portal) pueden llegar a 20k; se recortan a COTEJO_MAX_VACANTE_BUSCADOR. */
 export const COTEJO_MAX_VACANTE = 8_000;
 export const COTEJO_MAX_VACANTE_BUSCADOR = 14_000;
-export const COTEJO_MAX_REQUISITOS = 12;
+export const COTEJO_MAX_REQUISITOS = 20;
 /** La clasificación de una vacante vale 30 días en KV (la vacante no cambia; si cambia, cambia el hash). */
 export const COTEJO_CACHE_TTL_S = 60 * 60 * 24 * 30;
 
@@ -251,11 +253,11 @@ export const COTEJO_VACANTE_PROMPT = `Lees una vacante de la industria farmacéu
 Tu tarea: listar los REQUISITOS que la vacante pide a la persona candidata (formación, experiencia, conocimientos, herramientas, idiomas, certificaciones, disponibilidad). No incluyas responsabilidades del puesto ("you will…", "serás responsable de…"), beneficios, descripción de la empresa ni avisos legales.
 
 Para cada requisito:
-- "requisito": nombre corto del requisito, de 2 a 12 palabras, en el idioma de la vacante. Un requisito por elemento: si una línea junta una parte obligatoria y otra preferida ("Bachelor's degree (Master's preferred)"), sepáralas en dos elementos, cada uno con su propia cita: solo el fragmento de esa parte (p. ej. "Bachelor's degree in Life Sciences or related fields" y "Master's preferred").
+- "requisito": nombre corto del requisito, de 2 a 12 palabras, en el idioma de la vacante. Un requisito por elemento: si una línea junta una parte obligatoria y otra preferida ("Bachelor's degree (Master's preferred)"), sepáralas en dos elementos, cada uno con su propia cita: solo el fragmento de esa parte (p. ej. "Bachelor's degree in Life Sciences or related fields" y "Master's preferred"). Las alternativas ("licenciatura en ciencias de la vida o certificación en enfermería", "X or Y") son UN solo requisito con una sola cita: no las separes.
 - "cita": fragmento LITERAL de la vacante, copiado sin cambios, que contiene el requisito (de 3 a 30 palabras).
 - "marca": el encabezado de sección o la frase LITERAL de la vacante que introduce o califica ese requisito, copiada sin cambios (p. ej. "Required qualifications and experience:", "Requisitos:", "What We're Looking For", "This role typically requires", "Preferred:", "Deseable"). Si el requisito no tiene encabezado ni frase que lo introduzca, cadena vacía. No juzgues si es obligatorio: solo copia la marca.
 
-Máximo ${COTEJO_MAX_REQUISITOS} requisitos, en el orden en que aparecen. También: "puesto" (título de la vacante tal como aparece), "empresa" (si aparece; si no, cadena vacía) y "rol": uno de ${CVM_ROLES.join(', ')}.
+Lista TODOS los requisitos de la vacante, sin omitir ninguno, hasta un máximo de ${COTEJO_MAX_REQUISITOS}, en el orden en que aparecen. También: "puesto" (título de la vacante tal como aparece), "empresa" (si aparece; si no, cadena vacía) y "rol": uno de ${CVM_ROLES.join(', ')}.
 
 Responde solo con el JSON del esquema.`;
 
@@ -749,11 +751,54 @@ export function deseablesTransicion(r: Pick<ResultadoCotejo, 'deseables' | 'sin_
  * Lista clasificada para el CV a la medida. Desde p6 (24 nov 2026, aprobado por Oscar) "sin_indicar" viaja tal cual
  * (antes se convertía en deseable); cualquier valor desconocido va como sin_indicar.
  */
-export function requisitosParaMedida(v: VacanteClasificada): Array<{ requisito: string; prioridad: Prioridad }> {
-  return v.requisitos.map((q) => ({
-    requisito: q.requisito,
-    prioridad: q.prioridad === 'indispensable' || q.prioridad === 'deseable' ? q.prioridad : 'sin_indicar',
-  }));
+export type EstadoParaMedida = { estado: EstadoCotejo; evidencia: string };
+
+export function requisitosParaMedida(
+  v: VacanteClasificada,
+  evaluacion?: Map<string, EstadoParaMedida> | null,
+): Array<{ requisito: string; prioridad: Prioridad; estado?: EstadoCotejo; evidencia?: string }> {
+  return v.requisitos.map((q) => {
+    const e = evaluacion?.get(q.requisito);
+    return {
+      requisito: q.requisito,
+      prioridad: q.prioridad === 'indispensable' || q.prioridad === 'deseable' ? q.prioridad : 'sin_indicar',
+      ...(e ? { estado: e.estado, evidencia: e.evidencia } : {}),
+    };
+  });
+}
+
+// ── Evaluación guardada (10 dic 2026) ──────────────────────────────────────────────────────────────
+// La comparación y el CV a la medida daban estados distintos con el mismo CV porque el pedido evaluaba de nuevo.
+// La evaluación se guarda por vacante + CV y el pedido parte de ella (ver coherenciaConComparacion en cv-medida.ts).
+
+export async function claveEvaluacion(vacante: string, cv: string): Promise<string> {
+  const bytes = new TextEncoder().encode(`${normalizar(vacante)}\n---\n${normalizar(cv)}`);
+  const hash = await crypto.subtle.digest('SHA-256', bytes);
+  const hex = [...new Uint8Array(hash)].map((b) => b.toString(16).padStart(2, '0')).join('');
+  return `cotejo:eval:${COTEJO_CLASIFICACION_VERSION}:${hex.slice(0, 40)}`;
+}
+
+export async function guardarEvaluacion(kv: KvLite | undefined, vacante: string, cv: string, r: ResultadoCotejo): Promise<void> {
+  if (!kv) return;
+  try {
+    const datos = r.requisitos.map((q) => ({ requisito: q.requisito, estado: q.estado, evidencia: q.evidencia }));
+    await kv.put(await claveEvaluacion(vacante, cv), JSON.stringify(datos), { expirationTtl: COTEJO_CACHE_TTL_S });
+  } catch {
+    /* sin evaluación guardada, el pedido evalúa solo */
+  }
+}
+
+export async function evaluacionGuardada(kv: KvLite | undefined, vacante: string, cv: string): Promise<Map<string, EstadoParaMedida> | null> {
+  if (!kv) return null;
+  try {
+    const raw = await kv.get(await claveEvaluacion(vacante, cv));
+    if (!raw) return null;
+    const arr = JSON.parse(raw) as Array<{ requisito: string; estado: EstadoCotejo; evidencia: string }>;
+    if (!Array.isArray(arr)) return null;
+    return new Map(arr.filter((x) => x && typeof x.requisito === 'string').map((x) => [x.requisito, { estado: x.estado, evidencia: x.evidencia ?? '' }]));
+  } catch {
+    return null;
+  }
 }
 
 /** Solo la clasificación guardada (sin llamar al modelo). Para el pedido: si no está, el CV a la medida clasifica solo. */

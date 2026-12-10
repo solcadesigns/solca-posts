@@ -20,6 +20,7 @@ import type { APIRoute } from 'astro';
 import {
   vacanteClasificada,
   evaluarCv,
+  guardarEvaluacion,
   COTEJO_MIN_CV,
   COTEJO_MAX_CV,
   COTEJO_MIN_VACANTE,
@@ -162,6 +163,8 @@ export const POST: APIRoute = async ({ request, locals, clientAddress }) => {
   }
 
   const r = ev.valor;
+  // 10 dic 2026: el CV a la medida parte de esta misma evaluación (misma vacante y mismo CV).
+  await guardarEvaluacion(limitsKV, vacante, cv, r);
   await evento('cvm_cotejo_visto', {
     rol: r.rol,
     ind_total: r.indispensables.total,

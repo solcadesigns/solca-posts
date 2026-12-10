@@ -248,6 +248,7 @@ const ogImageURL = new URL(ogImage, siteUrl).toString();
       else if (path === '/revisar-cv') page = 'revisar-cv';
       else if (path === '/vacantes') page = 'vacantes';
       else if (path === '/comparar-cv') page = 'comparar-cv';
+      else if (path === '/cv-a-la-medida') page = 'cv-a-la-medida';
       else if (/^\/libros\/[^/]+$/.test(path)) page = 'libro';
       else if (/^\/blog\/[^/]+$/.test(path)) page = 'blog';
       else if (/^\/encuesta-curso\/(inicio|cierre|30-dias|90-dias)$/.test(path)) page = 'encuesta-curso';

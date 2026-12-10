@@ -1300,4 +1300,39 @@ await prueba('prueba real del 9 dic: CEFR y términos de la vacante en el resume
   assert.deepEqual(m.siglasInventadas('English: B2 (CEFR), self-assessed', f), []);
 });
 
+await prueba('10 dic: coherencia con la comparación (mismo CV)', async () => {
+  const m = await import('../src/lib/cv-medida.ts');
+  const cv = 'Investigadora posdoctoral 2021-2024. Apoyé en la captura y revisión de datos clínicos de 180 pacientes en una base de Excel.';
+  const libre = 'Sobre "EDC": Sí, en un empleo. Usé Medidata Rave para capturar datos de un estudio clínico.';
+  const lista = [
+    { requisito: 'Previous experience 0 to 2 years', prioridad: 'indispensable', estado: 'parcial', evidencia: 'Investigadora posdoctoral 2021-2024' },
+    { requisito: 'EDC and CTMS', prioridad: 'sin_indicar', estado: 'no_aparece', evidencia: '' },
+    { requisito: 'MS Office', prioridad: 'sin_indicar', estado: 'parcial', evidencia: 'captura y revisión de datos clínicos de 180 pacientes en una base de Excel' },
+    { requisito: 'Flexibility', prioridad: 'sin_indicar', estado: 'no_aparece', evidencia: '' },
+  ];
+  const modelo = [
+    // Sube sin evidencia nueva: vuelve al de la comparación.
+    { requisito: 'Previous experience 0 to 2 years', prioridad: 'indispensable', estado: 'cumple', evidencia: 'Investigadora posdoctoral 2021-2024', comentario: 'x' },
+    // Sube por la respuesta de la persona: se queda.
+    { requisito: 'EDC and CTMS', prioridad: 'sin_indicar', estado: 'parcial', evidencia: 'Usé Medidata Rave para capturar datos de un estudio clínico', comentario: 'y' },
+    // Baja: vuelve al de la comparación con su evidencia.
+    { requisito: 'MS Office', prioridad: 'sin_indicar', estado: 'no_cumple', evidencia: '', comentario: 'z' },
+  ];
+  const r = m.coherenciaConComparacion(modelo, lista, cv, libre, 'es');
+  assert.equal(r.lista[0].estado, 'parcial');
+  assert.equal(r.lista[1].estado, 'parcial');
+  assert.equal(r.lista[1].comentario, 'y');
+  assert.equal(r.lista[2].estado, 'parcial');
+  assert.ok(r.lista[2].evidencia.includes('180 pacientes'));
+  assert.equal(r.lista.length, 4, 'el omitido se agrega');
+  assert.equal(r.lista[3].requisito, 'Flexibility');
+  assert.equal(r.lista[3].estado, 'no_cumple');
+  assert.equal(r.ajustados, 2);
+  assert.equal(r.agregados, 1);
+  assert.ok(m.mensajeUsuario({ cv, vacante: 'v', textoLibre: '', idioma: 'es', requisitos: lista }).includes('(comparación: parcial)'));
+  // Sin estados (pedido sin comparación): no cambia nada.
+  const sin = lista.map(({ requisito, prioridad }) => ({ requisito, prioridad }));
+  assert.equal(m.mensajeUsuario({ cv, vacante: 'v', textoLibre: '', idioma: 'es', requisitos: sin }).includes('comparación:'), false);
+});
+
 console.log(`\n${pasadas} pruebas pasaron.`);

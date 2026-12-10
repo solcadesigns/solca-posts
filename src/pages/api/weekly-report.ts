@@ -228,7 +228,7 @@ interface WeeklyReport {
     // con y sin UTM. Desde antes de esa fecha no hay datos.
     // 25 nov 2026: + encuesta-curso (vistas de las encuestas del curso V2.0).
     // 9 dic 2026: + portada (antes "/" no registraba page_viewed).
-    page_views_7d: { 'quiz-rol': number; 'revisar-cv': number; blog: number; vacantes: number; libro: number; 'encuesta-curso': number; 'comparar-cv': number; portada: number; con_utm: number };
+    page_views_7d: { 'quiz-rol': number; 'revisar-cv': number; blog: number; vacantes: number; libro: number; 'encuesta-curso': number; 'comparar-cv': number; 'cv-a-la-medida': number; portada: number; con_utm: number };
     // 9 dic 2026: uso de la portada (portada_uso), por product: cta:<caso>, libro:<rol>, verbos:<modo>.
     portada_uso_7d: Record<string, number>;
   };
@@ -1798,7 +1798,7 @@ export const GET: APIRoute = async ({ url, locals }) => {
       cv_steps_7d: {} as Record<string, number>,
       share_clicks_7d: {} as Record<string, number>,
       oferta_reporte_7d: { vistas: 0, clics: 0 },
-      page_views_7d: { 'quiz-rol': 0, 'revisar-cv': 0, blog: 0, vacantes: 0, libro: 0, 'encuesta-curso': 0, 'comparar-cv': 0, portada: 0, con_utm: 0 },
+      page_views_7d: { 'quiz-rol': 0, 'revisar-cv': 0, blog: 0, vacantes: 0, libro: 0, 'encuesta-curso': 0, 'comparar-cv': 0, 'cv-a-la-medida': 0, portada: 0, con_utm: 0 },
       portada_uso_7d: {} as Record<string, number>,
       eventos_internos_7d: 0,
       eventos_bot_7d: 0,
@@ -1822,7 +1822,7 @@ export const GET: APIRoute = async ({ url, locals }) => {
           utm_medium?: string;
           utm_campaign?: string;
           plan?: string;
-          page?: 'quiz-rol' | 'revisar-cv' | 'blog' | 'vacantes' | 'libro' | 'encuesta-curso' | 'comparar-cv';
+          page?: 'quiz-rol' | 'revisar-cv' | 'blog' | 'vacantes' | 'libro' | 'encuesta-curso' | 'comparar-cv' | 'cv-a-la-medida';
           product?: string;
           tag?: string;
           path?: string;

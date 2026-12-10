@@ -22,7 +22,7 @@ import { esCorreoDePrueba } from '../../lib/simulator-test-sessions';
 import { leerEntrada, detectarIdioma, lineaNivelIngles, CVM_OXXO_DIAS, CVM_CHECKOUT_EXPIRA_S } from '../../lib/cv-medida';
 import { nuevoTrabajo, guardarTrabajo, jobKey, type KvLike } from '../../lib/cv-medida-queue';
 import { registrarEventoCvm } from '../../lib/cv-medida-run';
-import { leerRespuestas, respuestasATexto, textoVacanteBuscador, clasificacionGuardada, requisitosParaMedida, COTEJO_MAX_VACANTE_BUSCADOR } from '../../lib/cv-cotejo';
+import { leerRespuestas, respuestasATexto, textoVacanteBuscador, clasificacionGuardada, evaluacionGuardada, requisitosParaMedida, COTEJO_MAX_VACANTE_BUSCADOR } from '../../lib/cv-cotejo';
 
 /** 11 nov 2026: texto libre + respuestas de las preguntas (cada respuesta ≤ ~500 caracteres, máximo 5). */
 const MAX_TEXTO_CON_RESPUESTAS = 4_500;
@@ -129,6 +129,8 @@ export const POST: APIRoute = async ({ request, locals, clientAddress }) => {
   const now = Date.now();
   // Lista clasificada de la comparación (misma vacante → misma llave). Si no existe, el CV a la medida clasifica solo.
   const clasif = await clasificacionGuardada(kv, entrada.v.vacante);
+  // 10 dic 2026: y la evaluación de ese CV, para que el resumen de coincidencia parta de los mismos estados.
+  const evalCotejo = clasif ? await evaluacionGuardada(kv, entrada.v.vacante, entrada.v.cv) : null;
   const job = nuevoTrabajo(
     {
       id: crypto.randomUUID(),
@@ -144,7 +146,7 @@ export const POST: APIRoute = async ({ request, locals, clientAddress }) => {
       consentTs: new Date(now).toISOString(),
       attr,
       interno,
-      ...(clasif ? { requisitos: requisitosParaMedida(clasif) } : {}),
+      ...(clasif ? { requisitos: requisitosParaMedida(clasif, evalCotejo) } : {}),
       ...(ref ? { ref } : {}),
     },
     now,
@@ -163,6 +165,7 @@ export const POST: APIRoute = async ({ request, locals, clientAddress }) => {
     respuestas: respuestas.length,
     respuestas_si: respuestas.filter((r) => r.tipo !== 'no_tengo').length,
     clasificada: clasif ? 1 : 0,
+    con_evaluacion: evalCotejo ? 1 : 0,
     flujo: flujoCotejo ? 'cotejo' : undefined,
     nivel_ingles: nivelIngles ? String(body.nivel_ingles).trim().toUpperCase() : undefined,
     ingles_fuente: nivelIngles ? (body.ingles_fuente === 'examen' ? 'examen' : 'autoevaluado') : undefined,

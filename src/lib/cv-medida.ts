@@ -329,6 +329,9 @@ export interface CvmReporte {
   requisitos_sin_evidencia: number;
   /** p5: requisitos de COINCIDENCIA que no se pudieron unir con la lista clasificada (conservan la prioridad del modelo). */
   requisitos_fuera_de_lista?: number;
+  /** 10 dic 2026: requisitos cuyo estado se alineó con la comparación, y los que faltaban y se agregaron. */
+  coincidencia_ajustados?: number;
+  coincidencia_agregados?: number;
   /** Marcadores genéricos, con cifras, siglas o demasiado largos que se quitaron del texto. */
   marcadores_quitados: number;
   /** Viñetas que solo repetían el encabezado del puesto (o quedaron vacías al quitar un marcador). */
@@ -958,7 +961,7 @@ export function validarCvMedida(
 
   // Coincidencia: "cumple" o "parcial" necesitan evidencia literal; si no la hay, queda "no cumple".
   const coincidencia: CvmRequisito[] = [];
-  for (const q of arr(r.coincidencia, 15)) {
+  for (const q of arr(r.coincidencia, 20)) {
     const req: CvmRequisito = {
       requisito: str(q.requisito, 200),
       prioridad: leerPrioridad(q.prioridad),
@@ -991,6 +994,15 @@ export function validarCvMedida(
       if (m) q.prioridad = m.p;
       else rep.requisitos_fuera_de_lista++;
     }
+  }
+  // 10 dic 2026: coherencia con la comparación (mismo CV y misma vacante). El estado parte del de la comparación; solo
+  // sube si la evidencia nueva sale del texto libre (respuestas de la persona), nunca baja. Requisitos de la lista que
+  // el modelo omitió se agregan con el estado de la comparación.
+  if (ctx.requisitos?.some((q) => q.estado)) {
+    const r2 = coherenciaConComparacion(coincidencia, ctx.requisitos, ctx.cv, ctx.textoLibre, ctx.idioma);
+    coincidencia.splice(0, coincidencia.length, ...r2.lista);
+    rep.coincidencia_ajustados = r2.ajustados;
+    rep.coincidencia_agregados = r2.agregados;
   }
   // p6: indispensables, sin indicar y deseables (orden estable dentro de cada grupo).
   coincidencia.sort((a, b) => (ORDEN_PRIORIDAD[a.prioridad] ?? 2) - (ORDEN_PRIORIDAD[b.prioridad] ?? 2));
@@ -1125,16 +1137,62 @@ function neutralizar(s: string): string {
   return (s || '').replace(/<\/?(cv|vacante|texto_libre|requisitos_clasificados)>/gi, '');
 }
 
+const RANGO_ESTADO: Record<string, number> = { no_cumple: 0, parcial: 1, cumple: 2 };
+
+/** Ajusta el resumen de coincidencia a los estados de la comparación. Pura (para pruebas). */
+export function coherenciaConComparacion(
+  coincidencia: CvmRequisito[],
+  lista: RequisitoClasificado[],
+  cv: string,
+  textoLibre: string,
+  idioma: Idioma,
+): { lista: CvmRequisito[]; ajustados: number; agregados: number } {
+  const fLibre = prepararFuentes('', textoLibre);
+  const fCv = prepararFuentes(cv, '');
+  const porNombre = new Map(lista.filter((q) => q.estado).map((q) => [normalizar(q.requisito), q]));
+  const buscar = (n: string) =>
+    porNombre.get(n) ?? [...porNombre.entries()].find(([k]) => k.length >= 4 && n.length >= 4 && (n.includes(k) || k.includes(n)))?.[1];
+  const usados = new Set<string>();
+  let ajustados = 0;
+  const comentario = (estado: string) =>
+    idioma === 'en'
+      ? estado === 'cumple' ? 'Found in your CV.' : estado === 'parcial' ? 'Partly found in your CV.' : 'Not found in your CV.'
+      : estado === 'cumple' ? 'Aparece en tu CV.' : estado === 'parcial' ? 'Aparece en parte en tu CV.' : 'No aparece en tu CV.';
+  const out = coincidencia.map((q) => {
+    const c = buscar(normalizar(q.requisito));
+    if (!c || !c.estado) return q;
+    usados.add(normalizar(c.requisito));
+    const base = c.estado === 'no_aparece' ? 'no_cumple' : c.estado;
+    const subePorRespuesta =
+      RANGO_ESTADO[q.estado] > RANGO_ESTADO[base] && q.evidencia && citaEnFuentes(q.evidencia, fLibre, 4) && !citaEnFuentes(q.evidencia, fCv, 4);
+    if (subePorRespuesta || q.estado === base) return q;
+    ajustados++;
+    return { ...q, estado: base as CvmRequisito['estado'], evidencia: base === 'no_cumple' ? '' : c.evidencia ?? '', comentario: comentario(base) };
+  });
+  let agregados = 0;
+  for (const c of lista) {
+    if (!c.estado || usados.has(normalizar(c.requisito))) continue;
+    if (out.some((q) => buscar(normalizar(q.requisito)) === c)) continue;
+    const base = c.estado === 'no_aparece' ? 'no_cumple' : c.estado;
+    out.push({ requisito: c.requisito, prioridad: c.prioridad, estado: base as CvmRequisito['estado'], evidencia: base === 'no_cumple' ? '' : c.evidencia ?? '', comentario: comentario(base) });
+    agregados++;
+  }
+  return { lista: out, ajustados, agregados };
+}
+
 export interface RequisitoClasificado {
   requisito: string;
   prioridad: Prioridad;
+  /** 10 dic 2026: estado y evidencia que dio la comparación para este mismo CV (si la persona pasó por ella). */
+  estado?: 'cumple' | 'parcial' | 'no_aparece';
+  evidencia?: string;
 }
 
 export function mensajeUsuario(input: { cv: string; vacante: string; textoLibre: string; idioma: Idioma; requisitos?: RequisitoClasificado[] }): string {
   const idioma = input.idioma === 'en' ? 'inglés (English)' : 'español';
   // p5 (11 nov 2026): si la persona pasó por la comparación, la lista ya clasificada de la vacante va aparte.
   const clasif = (input.requisitos ?? []).length
-    ? ['', `<requisitos_clasificados>\n${(input.requisitos ?? []).map((q) => `- [${q.prioridad}] ${neutralizar(q.requisito)}`).join('\n')}\n</requisitos_clasificados>`]
+    ? ['', `<requisitos_clasificados>\n${(input.requisitos ?? []).map((q) => `- [${q.prioridad}] ${neutralizar(q.requisito)}${q.estado ? ` (comparación: ${q.estado === 'no_aparece' ? 'no_cumple' : q.estado})` : ''}`).join('\n')}\n</requisitos_clasificados>`]
     : [];
   return [
     `Idioma del CV y de los comentarios: ${idioma}.`,

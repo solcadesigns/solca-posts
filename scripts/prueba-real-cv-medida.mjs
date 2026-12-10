@@ -38,6 +38,9 @@ if (!apiKey) {
 const c1 = await clasificarVacante(apiKey, vacante);
 if (!c1.ok) throw new Error(`clasificar: ${c1.status}`);
 const c2 = await evaluarCv(apiKey, cv, c1.valor);
+// 10 dic 2026: como en producción, el pedido parte de los estados de la comparación.
+const evalMap = c2.ok ? new Map(c2.valor.requisitos.map((q) => [q.requisito, { estado: q.estado, evidencia: q.evidencia }])) : null;
+const reqMedida = requisitosParaMedida(c1.valor, evalMap);
 if (!c2.ok) throw new Error(`evaluar: ${c2.status}`);
 writeFileSync(`${out}/comparacion.json`, JSON.stringify({ vacante: c1.valor, resultado: c2.valor }, null, 2));
 console.log('\nCOMPARACIÓN');
@@ -49,13 +52,13 @@ const resp = await chatCompletionStream({
   apiKey,
   model: CVM_MODEL,
   system: CVM_SYSTEM_PROMPT,
-  messages: [{ role: 'user', content: mensajeUsuario({ cv, vacante, textoLibre, idioma, requisitos: requisitosParaMedida(c1.valor) }) }],
+  messages: [{ role: 'user', content: mensajeUsuario({ cv, vacante, textoLibre, idioma, requisitos: reqMedida }) }],
   maxTokens: 16_000,
   timeoutMs: 300_000,
 });
 const crudo = parsearJson(extractText(resp));
 writeFileSync(`${out}/cv-modelo.json`, JSON.stringify(crudo, null, 2));
-const v = validarCvMedida(crudo, { cv, textoLibre, idioma, vacante, requisitos: requisitosParaMedida(c1.valor) });
+const v = validarCvMedida(crudo, { cv, textoLibre, idioma, vacante, requisitos: reqMedida });
 writeFileSync(`${out}/cv-validado.json`, JSON.stringify(v, null, 2));
 console.log(`\nREDACCIÓN · ${Math.round((Date.now() - t0) / 1000)} s · tokens de salida ${resp.usage?.output_tokens} · modelo ${resp.model}`);
 if (!v.ok) {

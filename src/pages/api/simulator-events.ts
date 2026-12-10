@@ -46,7 +46,7 @@ interface EventBody {
     | 'offer_viewed'
     | 'portada_uso';
   // page_viewed: qué página se vio. path = pathname (para blog, el slug).
-  page?: 'quiz-rol' | 'revisar-cv' | 'blog' | 'vacantes' | 'libro' | 'encuesta-curso' | 'comparar-cv' | 'portada';
+  page?: 'quiz-rol' | 'revisar-cv' | 'blog' | 'vacantes' | 'libro' | 'encuesta-curso' | 'comparar-cv' | 'cv-a-la-medida' | 'portada';
   path?: string;
   // book_clicked: id del producto Hotmart (ej. E107847432I) y etiqueta sck/src enviada.
   product?: string;
@@ -98,7 +98,7 @@ const ALLOWED_EVENTS = new Set([
 // 22 oct 2026: + buscador de vacantes.
 // 24 nov 2026: + encuestas del curso V2.0 (path = /encuesta-curso/<tipo>; vista de la encuesta).
 // 9 dic 2026: + portada (antes la portada no registraba visitas).
-const ALLOWED_PAGES = new Set(['quiz-rol', 'revisar-cv', 'blog', 'vacantes', 'libro', 'encuesta-curso', 'comparar-cv', 'portada']);
+const ALLOWED_PAGES = new Set(['quiz-rol', 'revisar-cv', 'blog', 'vacantes', 'libro', 'encuesta-curso', 'comparar-cv', 'cv-a-la-medida', 'portada']);
 // Uso de la portada: libro abierto, verbos, letra de la vista previa o clic a un CTA (cta:<caso>). tag = versión.
 const PORTADA_USO_RE = /^(libro:(pm|msl|cr|fv|consulting)|verbos:(academia|industria)|cta:[a-z0-9-]{2,40})$/;
 const PORTADA_VERSION_RE = /^portada-v[0-9]{1,2}$/;
