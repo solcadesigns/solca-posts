@@ -44,7 +44,8 @@ interface EventBody {
     | 'cv_step'
     | 'share_clicked'
     | 'offer_viewed'
-    | 'portada_uso';
+    | 'portada_uso'
+    | 'pieza_uso';
   // page_viewed: qué página se vio. path = pathname (para blog, el slug).
   page?: 'quiz-rol' | 'revisar-cv' | 'blog' | 'vacantes' | 'libro' | 'encuesta-curso' | 'comparar-cv' | 'cv-a-la-medida' | 'portada';
   path?: string;
@@ -93,6 +94,8 @@ const ALLOWED_EVENTS = new Set([
   'offer_viewed',
   // dic 2026: uso de la portada (product = libro:<modulo> | verbos:<academia|industria>).
   'portada_uso',
+  // dic 2026: uso de la pieza propia de /vacantes y /simulador-entrevistas (product = vacantes:ficha:<n> | simulador:rol:<rol>).
+  'pieza_uso',
 ]);
 
 // 22 oct 2026: + buscador de vacantes.
@@ -102,6 +105,9 @@ const ALLOWED_PAGES = new Set(['quiz-rol', 'revisar-cv', 'blog', 'vacantes', 'li
 // Uso de la portada: libro abierto, verbos, letra de la vista previa o clic a un CTA (cta:<caso>). tag = versión.
 const PORTADA_USO_RE = /^(libro:(pm|msl|cr|fv|consulting)|verbos:(academia|industria)|cta:[a-z0-9-]{2,40})$/;
 const PORTADA_VERSION_RE = /^portada-v[0-9]{1,2}$/;
+// Pieza propia de las páginas de herramientas (rediseño dic 2026). tag = versión del diseño (herr-v1, …).
+const PIEZA_USO_RE = /^(vacantes:ficha:[1-3]|simulador:rol:(cra|msl|pm|heor|star))$/;
+const PIEZA_VERSION_RE = /^herr-v[0-9]{1,2}$/;
 
 const SHARE_PRODUCT_RE = /^(quiz-rol|simulador-entrevistas|vacantes|revisar-cv):(linkedin|whatsapp|copy)$/;
 
@@ -144,6 +150,9 @@ export const POST: APIRoute = async ({ request, locals, clientAddress }) => {
   }
 
   if (event === 'portada_uso' && !PORTADA_USO_RE.test(typeof body.product === 'string' ? body.product : '')) {
+    return jsonResponse({ error: 'invalid_product' }, 400);
+  }
+  if (event === 'pieza_uso' && !PIEZA_USO_RE.test(typeof body.product === 'string' ? body.product : '')) {
     return jsonResponse({ error: 'invalid_product' }, 400);
   }
   if (event === 'offer_viewed' && body.product !== 'curso-reporte') {
@@ -199,10 +208,12 @@ export const POST: APIRoute = async ({ request, locals, clientAddress }) => {
     plan: body.plan && ['gratis', 'basico', 'premium'].includes(body.plan) ? body.plan : undefined,
     cta: body.cta === 'hero' || body.cta === 'card' ? body.cta : undefined,
     page: event === 'page_viewed' ? body.page : undefined,
-    path: event === 'page_viewed' || event === 'book_clicked' || event === 'outbound_clicked' || event === 'next_step_clicked' || event === 'share_clicked' || event === 'portada_uso' ? truncate(body.path) : undefined,
-    product: event === 'book_clicked' || event === 'outbound_clicked' || event === 'next_step_clicked' || event === 'cv_step' || event === 'share_clicked' || event === 'offer_viewed' || event === 'portada_uso' ? truncate(body.product) : undefined,
+    path: event === 'page_viewed' || event === 'book_clicked' || event === 'outbound_clicked' || event === 'next_step_clicked' || event === 'share_clicked' || event === 'portada_uso' || event === 'pieza_uso' ? truncate(body.path) : undefined,
+    product: event === 'book_clicked' || event === 'outbound_clicked' || event === 'next_step_clicked' || event === 'cv_step' || event === 'share_clicked' || event === 'offer_viewed' || event === 'portada_uso' || event === 'pieza_uso' ? truncate(body.product) : undefined,
     // portada_uso: tag = versión del diseño (p. ej. portada-v2), para comparar antes y después.
-    tag: event === 'book_clicked' ? truncate(body.tag) : event === 'portada_uso' && PORTADA_VERSION_RE.test(String(body.tag ?? '')) ? body.tag : undefined,
+    tag: event === 'book_clicked' ? truncate(body.tag)
+      : event === 'portada_uso' && PORTADA_VERSION_RE.test(String(body.tag ?? '')) ? body.tag
+      : event === 'pieza_uso' && PIEZA_VERSION_RE.test(String(body.tag ?? '')) ? body.tag : undefined,
     utm_source: truncate(body.utm_source),
     utm_medium: truncate(body.utm_medium),
     utm_campaign: truncate(body.utm_campaign),

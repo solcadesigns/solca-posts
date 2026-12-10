@@ -1,0 +1,61 @@
+/* Páginas de herramientas · dic 2026 (piloto: /vacantes y /simulador-entrevistas).
+   Misma identidad que la portada (src/styles/portada.css): Besley solo en titulares grandes, Inter en lo demás,
+   azul marino y naranja vigentes, hojas de papel con borde superior marino y sellos.
+   Todo va bajo .herr para no mover otras páginas. Valores de color con contraste AA medido:
+   naranja de texto sobre blanco o papel = #A8481A; sobre naranja, texto marino profundo. */
+.herr { --tit: var(--fuente-besley); --tit-w: 800; --curva: cubic-bezier(.3, .8, .25, 1); --naranja-texto: #A8481A; --papel: #fffdf7; overflow-x: clip; }
+.herr :is(h1, h2, .herr-tit) { font-family: var(--tit); font-weight: var(--tit-w); letter-spacing: -.015em; text-wrap: balance; }
+.herr :focus-visible { outline: 3px solid var(--orange); outline-offset: 3px; }
+.herr .container { max-width: 76rem; }
+.herr .btn { border-radius: 4px; }
+.herr .btn-orange, .herr .btn-naranja { background: var(--orange); color: var(--navy-deep); font-weight: 700; border: 0; }
+.herr :is(.btn-orange, .btn-naranja):hover { background: var(--off-white); color: var(--navy-deep); transform: none; opacity: 1; }
+.herr .btn-marino { background: var(--navy-deep); color: #fff; font-weight: 700; border: 0; }
+.herr .btn-marino:hover { background: var(--navy); color: #fff; transform: none; opacity: 1; }
+.herr .btn-linea { background: transparent; color: var(--off-white); border: 2px solid rgb(247 245 238 / .7); font-weight: 700; }
+.herr .btn-linea:hover { background: var(--off-white); color: var(--navy-deep); transform: none; opacity: 1; }
+.herr-link { color: var(--navy); font-weight: 600; text-decoration: underline; text-decoration-color: var(--orange); text-decoration-thickness: 2px; text-underline-offset: .2em; }
+.herr-link:hover { color: var(--navy-deep); text-decoration-color: var(--navy-deep); opacity: 1; }
+
+/* Encabezado oscuro de cada herramienta: texto a la izquierda, pieza propia a la derecha. */
+.herr-cab { background: var(--navy-deep); color: var(--off-white); padding: clamp(2.5rem, 6vw, 5rem) 0 clamp(2.5rem, 6vw, 4.5rem); }
+.herr-cab-grid { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: clamp(2rem, 5vw, 4.5rem); align-items: center; }
+.herr-cab h1 { font-size: clamp(2.3rem, 4.4vw, 4rem); line-height: 1; color: #fff; margin: 0 0 1.2rem; }
+.herr-cab h1 em { display: block; font-style: normal; color: var(--orange); }
+.herr-ante { font-size: .9375rem; font-weight: 600; color: var(--off-white-mute); margin: 0 0 1rem; }
+.herr-lead { font-size: 1.0625rem; line-height: 1.6; color: var(--off-white-mute); max-width: 34em; margin: 0; }
+.herr-cab .container > div > p a:not(.btn) { color: var(--off-white); text-decoration: underline; text-underline-offset: .2em; }
+
+/* Cifras grandes en Besley (sin animar: son datos). */
+.herr-cifras { display: flex; flex-wrap: wrap; gap: 1rem 2.2rem; margin: 2rem 0 0; padding: 1.3rem 0 0; border-top: 1px solid rgb(247 245 238 / .25); list-style: none; }
+.herr-cifras li { display: flex; flex-direction: column; font-size: .875rem; color: var(--off-white-mute); line-height: 1.3; }
+.herr-cifras b { font: var(--tit-w) clamp(2rem, 3.2vw, 2.8rem)/1 var(--tit); color: #fff; font-variant-numeric: tabular-nums; margin-bottom: .3rem; }
+.herr-cifras .herr-cifra-nota { justify-content: flex-end; }
+
+/* Hoja de papel (la misma de la portada). */
+.herr-hoja { background: var(--papel); color: var(--text); border-top: 6px solid var(--navy); border-radius: 2px; box-shadow: 0 24px 50px -24px rgb(0 0 0 / .55); }
+
+/* Sellos: estado o etiqueta que la página afirma, no adorno. */
+.herr-sello { display: inline-block; font-size: .75rem; font-weight: 700; padding: .25rem .5rem; border: 2px solid currentColor; border-radius: 3px; white-space: nowrap; transform: rotate(-3deg); line-height: 1.2; }
+
+/* Botonera de opciones (igual que la de la portada). */
+.herr-sw { display: flex; flex-wrap: wrap; margin: 0 0 0 1px; }
+.herr-sw button { appearance: none; border: 1px solid rgb(247 245 238 / .55); margin-left: -1px; background: var(--navy-deep); color: var(--off-white); font: 600 .9375rem/1 Inter, sans-serif; padding: .8rem .95rem; cursor: pointer; transition: background-color .2s, color .2s; min-height: 44px; }
+.herr-sw button:hover { background: var(--navy); }
+.herr-sw button[aria-pressed=true] { background: var(--off-white); color: var(--navy-deep); }
+
+/* Secciones claras. */
+.herr-sec { padding: clamp(3.5rem, 7vw, 6rem) 0; }
+.herr-sec-tit { font-size: clamp(1.75rem, 2.9vw, 2.6rem); line-height: 1.05; color: var(--navy); margin: 0 0 1rem; }
+.herr-banda { background: var(--orange); color: var(--navy-deep); }
+.herr-banda :focus-visible { outline-color: var(--navy-deep); }
+.herr-marino { background: var(--navy); color: var(--off-white); }
+
+/* Pie: mismo contraste que la portada. */
+.herr .footer-bottom :is(p, a) { color: var(--off-white); opacity: 1; }
+.herr .footer-bottom a { text-decoration: underline; text-underline-offset: .2em; white-space: nowrap; }
+
+@media (max-width: 61.99rem) {
+  .herr-cab-grid { grid-template-columns: minmax(0, 1fr); }
+}
+@media (prefers-reduced-motion: reduce) { .herr *, .herr *::before, .herr *::after { transition: none !important; animation: none !important; } }

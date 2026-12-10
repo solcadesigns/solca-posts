@@ -23,6 +23,18 @@ const consentSim = CONSENT_TEXT.simulador;
 const consentPrivacidadHtml = privacidadHtml('simulador');
 const consentErrMsg = CONSENT_MSG.privacidad_requerida;
 import { navLinks, esActual } from '../../lib/nav';
+// dic 2026: identidad de la portada (piloto de páginas de herramientas).
+import '../../styles/letras-portada.css';
+import '../../styles/herramientas.css';
+// Pieza del encabezado: qué evalúa el simulador según el rol. Sale de los criterios del prompt real
+// (src/lib/simulator-prompt.ts, bloque «evalúas la respuesta contra el framework de ese rol»). Si el prompt cambia, cambia aquí.
+const CRITERIOS = [
+  { id: 'cra', boton: 'CRA', rol: 'Clinical Research Associate (CRA)', items: ['Cumplimiento de ICH-GCP (buena práctica clínica) como requisito', 'Verificación de documentos fuente (SDV)', 'Monitoreo basado en riesgo (RBM)', 'Escalamiento y tiempos de eventos adversos serios (SAE)', 'Comunicación con sitios e investigadores principales'] },
+  { id: 'msl', boton: 'MSL', rol: 'Medical Science Liaison (MSL)', items: ['Scientific Engagement: Engage, Inquire, Inform, Insight', 'Intercambio científico frente a promoción', 'Relación con líderes de opinión (KOL)', 'Captura de insights', 'Cumplimiento médico-legal-regulatorio (MLR)'] },
+  { id: 'pm', boton: 'PM clínico', rol: 'Project Manager clínico', items: ['Gestión de stakeholders con RACI', 'Pensamiento basado en riesgo', 'Ruta crítica', 'Presupuestos y tiempos', 'Liderazgo de equipos multidisciplinarios'] },
+  { id: 'heor', boton: 'HEOR y análisis', rol: 'HEOR, análisis y estrategia', items: ['Marco PICO', 'Perspectiva del pagador', 'Comunicar hallazgos a quien no es técnico', 'Evidencia del mundo real (RWE)', 'Razonamiento estructurado tipo caso'] },
+  { id: 'star', boton: 'Conductuales', rol: 'Preguntas conductuales, en cualquier rol', items: ['Situación', 'Tarea', 'Acción', 'Resultado', 'Si a tu respuesta le falta un elemento, el reporte lo señala'] },
+];
 ---
 <BaseLayout
   ogImage="/og/simulador.png?v=20261119"
@@ -41,70 +53,81 @@ import { navLinks, esActual } from '../../lib/nav';
     </div>
   </nav>
 
-  <header class="hero">
-    <div class="container">
-      <div class="eyebrow">
-        <span class="dot"></span>
-        <span>Tres planes · una sesión gratis para empezar</span>
+  <div class="herr herr-sim">
+  <header class="herr-cab sim-cab">
+    <div class="container herr-cab-grid">
+      <div>
+        <p class="herr-ante">Tres planes · una sesión gratis para empezar</p>
+        <h1>Practica entrevistas pharma <em>con feedback estructurado.</em></h1>
+        <p class="herr-lead">
+          Simulador para profesionales de ciencias biológicas y afines que aplican a roles pharma en
+          LATAM y España. El sistema lee tu perfil, adapta las preguntas a tu rol y te entrega un
+          reporte con lo que funcionó, lo que no y qué trabajar antes de la próxima entrevista.
+        </p>
+        <div class="cta-row">
+          <button type="button" class="btn btn-naranja btn-large plan-cta" data-plan="gratis" data-cta="hero">Probar 1 sesión gratis</button>
+          <a href="#planes" class="btn btn-linea btn-large">Ver planes</a>
+        </div>
+        <p class="hero-note">
+          ¿Ya tienes tu código? Pégalo abajo en
+          <a href="#codigo">tengo código</a>.
+        </p>
       </div>
-      <h1>Practica entrevistas pharma con feedback estructurado.</h1>
-      <p class="lead">
-        Simulador para profesionales de ciencias biológicas y afines que aplican a roles pharma en
-        LATAM y España. El sistema lee tu perfil, adapta las preguntas a tu rol y te entrega un
-        reporte con lo que funcionó, lo que no y qué trabajar antes de la próxima entrevista.
-      </p>
-      <div class="cta-row">
-        <button type="button" class="btn btn-primary plan-cta" data-plan="gratis" data-cta="hero">Probar 1 sesión gratis</button>
-        <a href="#planes" class="btn btn-secondary">Ver planes</a>
-      </div>
-      <p class="hero-note">
-        ¿Ya tienes tu código? Pégalo abajo en
-        <a href="#codigo">tengo código</a>.
-      </p>
+      <figure class="ev" data-ev data-rol="cra">
+        <figcaption class="ev-cap">Qué evalúa el simulador según el rol</figcaption>
+        <div class="herr-sw ev-sw" role="group" aria-label="Elegir rol" hidden>
+          {CRITERIOS.map((c, i) => <button type="button" data-rol={c.id} aria-pressed={i === 0 ? 'true' : 'false'}>{c.boton}</button>)}
+        </div>
+        <div class="ev-hoja herr-hoja">
+          {CRITERIOS.map((c, i) => (
+            <div class="ev-rol" data-rol={c.id} hidden={i !== 0}>
+              <p class="ev-tit">{c.rol}</p>
+              <ol class="ev-lista">
+                {c.items.map((t, j) => <li style={`--i:${j}`}>{t}</li>)}
+              </ol>
+            </div>
+          ))}
+          <p class="ev-pie">Las preguntas cambian en cada sesión y no provienen de empresas específicas. El reporte llega a tu correo.</p>
+        </div>
+      </figure>
     </div>
   </header>
 
   <section id="planes" class="plans-section">
     <div class="container">
-      <h2>Tres planes</h2>
+      <div class="pain-block">
+        <h2 class="pain-heading">
+          Aplicas. Llegas a la entrevista. Te rechazan.
+          <em>Nadie te dice por qué.</em>
+        </h2>
+        <div class="pain-texto">
+          <p class="pain-body">
+            Repites el ciclo con cada empresa pharma. Y las guías genéricas de
+            "cómo responder entrevistas" no te preparan para el marco específico de
+            tu rol — CRA, MSL, Product Manager, Regulatory, Market Access no se
+            evalúan igual.
+          </p>
+          <blockquote class="pain-quote">
+            <p>"gracias al feedback pude estudiar y prepararme mejor para mi entrevista real, donde me fue bien."</p>
+            <cite>— Candidata MSL · LATAM · beta ago 2026</cite>
+          </blockquote>
+        </div>
+      </div>
+
+      <table class="pain-tabla">
+        <caption>Preparar entrevistas pharma cuesta caro de dos formas:</caption>
+        <tbody>
+          <tr><th scope="row">Tiempo</th><td>Semanas para agendar un coach humano. Una sola oportunidad para practicar antes de la real.</td></tr>
+          <tr><th scope="row">Dinero</th><td>$1,500 – $2,500 MXN por sesión de 90 min con coach general, sin especialización en tu rol pharma.</td></tr>
+          <tr class="pain-solca"><th scope="row">Solca</th><td>Empieza con 1 sesión gratis. Luego 3 o 5 sesiones desde $199 MXN, a tu ritmo, con frameworks pharma por rol.</td></tr>
+        </tbody>
+      </table>
+
+      <h2 class="herr-sec-tit plans-tit">Tres planes</h2>
       <p class="plans-lead">
         Todos los planes incluyen: subir CV, elegir tu área de formación y nivel académico, y
         recibir un reporte final estructurado. Cambia lo que puedes practicar en cada uno.
       </p>
-
-      <div class="pain-block">
-        <h3 class="pain-heading">
-          Aplicas. Llegas a la entrevista. Te rechazan.<br>
-          Nadie te dice por qué.
-        </h3>
-        <p class="pain-body">
-          Repites el ciclo con cada empresa pharma. Y las guías genéricas de
-          "cómo responder entrevistas" no te preparan para el marco específico de
-          tu rol — CRA, MSL, Product Manager, Regulatory, Market Access no se
-          evalúan igual.
-        </p>
-
-        <blockquote class="pain-quote">
-          <p>"gracias al feedback pude estudiar y prepararme mejor para mi entrevista real, donde me fue bien."</p>
-          <cite>— Candidata MSL · LATAM · beta ago 2026</cite>
-        </blockquote>
-
-        <p class="pain-lead">Preparar entrevistas pharma cuesta caro de dos formas:</p>
-        <div class="pain-grid">
-          <div class="pain-col">
-            <p class="pain-col-label">Tiempo</p>
-            <p class="pain-col-body">Semanas para agendar un coach humano. Una sola oportunidad para practicar antes de la real.</p>
-          </div>
-          <div class="pain-col">
-            <p class="pain-col-label">Dinero</p>
-            <p class="pain-col-body">$1,500 – $2,500 MXN por sesión de 90 min con coach general, sin especialización en tu rol pharma.</p>
-          </div>
-          <div class="pain-col pain-col-highlight">
-            <p class="pain-col-label">Solca</p>
-            <p class="pain-col-body">Empieza con 1 sesión gratis. Luego 3 o 5 sesiones desde $199 MXN, a tu ritmo, con frameworks pharma por rol.</p>
-          </div>
-        </div>
-      </div>
 
       <div class="plans-grid">
         <article class="plan-card">
@@ -119,7 +142,7 @@ import { navLinks, esActual } from '../../lib/nav';
             <li><strong>Reporte PDF enviado a tu email</strong> al terminar</li>
             <li>Vigencia 10 días</li>
           </ul>
-          <button type="button" class="btn btn-primary plan-cta" data-plan="gratis" data-cta="card">Empezar sin costo</button>
+          <button type="button" class="btn btn-naranja plan-cta" data-plan="gratis" data-cta="card">Empezar sin costo</button>
         </article>
 
         <article class="plan-card plan-card-highlight">
@@ -135,7 +158,7 @@ import { navLinks, esActual } from '../../lib/nav';
             <li>Panel "Mis reportes" para volver a descargar cuando quieras</li>
             <li>Vigencia 240 días · pago único, sin suscripción</li>
           </ul>
-          <button type="button" class="btn btn-secondary plan-cta" data-plan="basico" data-cta="card">Comprar Básico</button>
+          <button type="button" class="btn btn-marino plan-cta" data-plan="basico" data-cta="card">Comprar Básico</button>
         </article>
 
         <article class="plan-card">
@@ -152,7 +175,7 @@ import { navLinks, esActual } from '../../lib/nav';
             <li data-oferta-curso>40% de descuento en el curso «De la ciencia a la industria» con un cupón válido 90 días.</li>
             <li>Vigencia 240 días · pago único, sin suscripción</li>
           </ul>
-          <button type="button" class="btn btn-secondary plan-cta" data-plan="premium" data-cta="card">Comprar Premium</button>
+          <button type="button" class="btn btn-marino plan-cta" data-plan="premium" data-cta="card">Comprar Premium</button>
         </article>
       </div>
       <p class="plans-note">
@@ -168,47 +191,48 @@ import { navLinks, esActual } from '../../lib/nav';
     </div>
   </section>
 
-  <section id="como-funciona" class="features">
-    <div class="container">
+  <section id="como-funciona" class="features herr-marino">
+    <div class="container features-grid">
       <h2>Qué hace distinto este simulador</h2>
-      <div class="feature-grid">
-        <div class="feature">
+      <ol class="feature-grid">
+        <li class="feature">
           <h3>Adaptado por rol pharma</h3>
           <p>
             Frameworks específicos para CRA, MSL, Product Manager pharma, Regulatory Affairs y
             otros roles clínicos. Las preguntas y la evaluación cambian según el rol al que apuntas.
           </p>
-        </div>
-        <div class="feature">
+        </li>
+        <li class="feature">
           <h3>Multistage bilingüe</h3>
           <p>
             Refleja la realidad de pharma multinacional LATAM: primera mitad en español como
             screening con reclutador local, segunda mitad en inglés como ronda técnica con hiring
             manager regional.
           </p>
-        </div>
-        <div class="feature">
+        </li>
+        <li class="feature">
           <h3>Feedback basado en evidencia</h3>
           <p>
             El reporte evalúa lo que está en tu respuesta, no promedios inventados. Sin frases
             tipo "top 25 %" ni motivación inflada. Scores de técnico, estructura y especificidad
             explicados uno a uno.
           </p>
-        </div>
-        <div class="feature">
+        </li>
+        <li class="feature">
           <h3>Tu sesión no se pierde si algo sale mal</h3>
           <p>
             El código se consume únicamente cuando terminas la entrevista y recibes tu reporte.
             Si abres, te distraes y sales, o si algo falla técnicamente, el código sigue vivo para
             que vuelvas cuando quieras.
           </p>
-        </div>
-      </div>
+        </li>
+      </ol>
     </div>
   </section>
 
   <section id="suscribir" class="signup-section">
-    <div class="container">
+    <div class="container signup-grid">
+      <div>
       <h2 id="signup-heading">Confirma tu email para empezar</h2>
       <p class="signup-lead" id="signup-lead">
         <span id="signup-lead-freemium">
@@ -225,6 +249,7 @@ import { navLinks, esActual } from '../../lib/nav';
           Pago único, sin suscripciones automáticas. Vigencia 240 días.
         </span>
       </p>
+      </div>
       <form id="subscribe-form" class="signup-form" novalidate data-consent-err={consentErrMsg}>
         <input type="hidden" name="plan" id="selected-plan" value="gratis" />
         <div class="field">
@@ -260,7 +285,7 @@ import { navLinks, esActual } from '../../lib/nav';
         </div>
         <p class="consent-note">{consentSim.nota}</p>
         <p class="consent-common">{CONSENT_COMMON}</p>
-        <button type="submit" class="btn btn-primary btn-lg" id="signup-submit">
+        <button type="submit" class="btn btn-marino btn-lg" id="signup-submit">
           Continuar
         </button>
         <p id="subscribe-message" class="form-message" hidden></p>
@@ -268,7 +293,7 @@ import { navLinks, esActual } from '../../lib/nav';
     </div>
   </section>
 
-  <section id="codigo" class="access-section">
+  <section id="codigo" class="access-section herr-banda">
     <div class="container">
       <h2>Ya tengo un código</h2>
       <p>
@@ -289,7 +314,7 @@ import { navLinks, esActual } from '../../lib/nav';
           autocomplete="off"
           required
         />
-        <button type="submit" class="btn btn-primary">Validar y empezar</button>
+        <button type="submit" class="btn btn-marino">Validar y empezar</button>
         <p id="code-message" class="form-message" hidden></p>
       </form>
 
@@ -316,6 +341,7 @@ import { navLinks, esActual } from '../../lib/nav';
       />
     </div>
   </footer>
+  </div>
 
   <script>
     // Formulario de suscripción → POST /api/simulator-subscribe.
@@ -639,440 +665,153 @@ import { navLinks, esActual } from '../../lib/nav';
   </script>
 
   <style>
-    .nav {
-      position: sticky; top: 0; z-index: 50;
-      background: rgba(250, 249, 244, 0.92);
-      backdrop-filter: blur(8px);
-      border-bottom: 1px solid var(--rule);
-    }
-    .nav-inner {
-      max-width: var(--max-w);
-      margin: 0 auto;
-      padding: 14px 24px;
-      display: flex; align-items: center; justify-content: space-between;
-    }
-    .nav-brand {
-      font-family: 'Space Grotesk', sans-serif;
-      font-weight: 700;
-      font-size: 18px;
-      color: var(--text);
-      display: flex; align-items: center; gap: 10px;
-    }
-    .nav-links { display: flex; gap: 28px; }
-    .nav-links a {
-      font-size: 14px;
-      font-weight: 500;
-      color: var(--text-mute);
-    }
-    .nav-links a:hover { color: var(--navy); opacity: 1; }
+    [hidden] { display: none !important; }
+    /* Encabezado */
+    .cta-row { display: flex; flex-wrap: wrap; gap: .8rem; margin: 2rem 0 1rem; }
+    .cta-row .btn { min-height: 48px; width: auto; display: inline-flex; align-items: center; justify-content: center; }
+    .hero-note { font-size: .9375rem; color: var(--off-white-mute); margin: 0; }
 
-    .hero { padding: 80px 0 60px; background: var(--bg); }
-    .hero .eyebrow {
-      display: inline-flex; align-items: center; gap: 8px;
-      font-size: 13px; text-transform: uppercase; letter-spacing: 0.08em;
-      color: var(--text-mute); margin-bottom: 20px;
-    }
-    .hero .eyebrow .dot {
-      width: 8px; height: 8px; border-radius: 50%; background: var(--orange);
-    }
-    .hero h1 {
-      font-family: 'Inter', sans-serif;
-      font-size: clamp(36px, 5vw, 60px);
-      line-height: 1.05;
-      font-weight: 800;
-      letter-spacing: -0.02em;
-      color: var(--text);
-      margin: 0 0 24px;
-      max-width: 880px;
-    }
-    .hero .lead {
-      font-size: 20px;
-      line-height: 1.55;
-      color: var(--text-mute);
-      max-width: 760px;
-      margin: 0 0 32px;
-    }
-    .hero .lead-mute {
-      font-size: 16px;
-      margin-top: -16px;
-      margin-bottom: 32px;
-      padding: 14px 18px;
-      border-left: 3px solid var(--orange);
-      background: rgba(232, 118, 42, 0.06);
-      border-radius: 6px;
-    }
-    .hero .lead-mute strong { color: var(--text); }
-    .cta-row { display: flex; gap: 16px; flex-wrap: wrap; margin-bottom: 20px; }
-    .hero-note { font-size: 14px; color: var(--text-mute); }
-    .hero-note a { color: var(--navy); text-decoration: underline; }
+    /* Hoja de evaluación por rol: al cambiar de rol los criterios entran uno tras otro. */
+    .ev { margin: 0; }
+    .ev-cap { font-size: .8125rem; color: var(--off-white-mute); margin-bottom: .8rem; }
+    .ev-sw { margin-bottom: -1px; }
+    .ev-hoja { padding: 1.6rem 1.7rem 1.3rem; min-height: 23rem; display: flex; flex-direction: column; }
+    .ev-tit { font: var(--tit-w) clamp(1.3rem, 1.9vw, 1.6rem)/1.15 var(--tit); color: var(--navy); margin: 0 0 1rem; }
+    .ev-lista { list-style: none; counter-reset: c; margin: 0; padding: 0; }
+    .ev-lista li { counter-increment: c; display: grid; grid-template-columns: 2rem minmax(0, 1fr); gap: .6rem; align-items: baseline; padding: .65rem 0; border-top: 1px solid var(--rule); font-size: 1rem; line-height: 1.4; color: var(--text); }
+    .ev-lista li::before { content: counter(c); font: var(--tit-w) 1.25rem/1 var(--tit); color: var(--naranja-texto); }
+    .ev-pie { margin: auto 0 0; padding-top: 1rem; border-top: 2px solid var(--navy); font-size: .8125rem; color: var(--text-mute); line-height: 1.45; }
+    .ev.mov .ev-rol:not([hidden]) .ev-lista li { animation: ev-entra .45s var(--curva) both; animation-delay: calc(var(--i) * 70ms); }
+    @keyframes ev-entra { from { opacity: 0; translate: 1.2rem 0; } }
 
-    .features { padding: 64px 0; border-top: 1px solid var(--rule); }
-    .features h2 {
-      font-family: 'Inter', sans-serif;
-      font-size: 32px;
-      font-weight: 800;
-      color: var(--text);
-      margin-bottom: 32px;
-    }
-    .feature-grid {
-      display: grid;
-      grid-template-columns: repeat(auto-fit, minmax(320px, 1fr));
-      gap: 28px;
-    }
-    .feature {
-      background: white;
-      border: 1px solid var(--rule);
-      border-radius: var(--radius);
-      padding: 28px;
-    }
-    .feature h3 {
-      font-family: 'Inter', sans-serif;
-      font-size: 19px;
-      font-weight: 700;
-      color: var(--text);
-      margin-bottom: 12px;
-    }
-    .feature p {
-      font-size: 15px;
-      line-height: 1.6;
-      color: var(--text-mute);
-    }
+    /* Dolor: titular grande a la izquierda, texto y cita a la derecha; el costo en tabla. */
+    .plans-section { background: var(--bg); padding: clamp(3.5rem, 7vw, 6rem) 0; }
+    .pain-block { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 1.5rem clamp(2rem, 5vw, 4.5rem); align-items: start; }
+    .pain-heading { font-size: clamp(1.9rem, 3.3vw, 3rem); line-height: 1.04; color: var(--navy); margin: 0; }
+    .pain-heading em { display: block; font-style: normal; color: var(--naranja-texto); }
+    .pain-body { font-size: 1.0625rem; line-height: 1.6; color: var(--text); margin: 0 0 1.5rem; }
+    .pain-quote { margin: 0; padding: 1.2rem 0 0; border-top: 2px solid var(--navy); }
+    .pain-quote p { font: 600 1.1875rem/1.45 Inter, sans-serif; color: var(--navy-deep); margin: 0 0 .5rem; }
+    .pain-quote cite { font-style: normal; font-size: .875rem; color: var(--text-mute); }
+    .pain-tabla { width: 100%; border-collapse: collapse; margin: clamp(2.5rem, 5vw, 4rem) 0; font-size: 1rem; }
+    .pain-tabla caption { text-align: left; font-weight: 700; color: var(--navy); padding-bottom: .8rem; }
+    .pain-tabla :is(th, td) { text-align: left; vertical-align: top; padding: 1rem 1rem 1rem 0; border-top: 1px solid var(--rule); line-height: 1.5; }
+    .pain-tabla tr:last-child > * { border-bottom: 1px solid var(--rule); }
+    .pain-tabla th { width: 9rem; font: var(--tit-w) 1.2rem/1.3 var(--tit); color: var(--navy); }
+    .pain-solca { background: var(--orange-light); }
+    .pain-solca th { color: var(--naranja-texto); padding-left: 1rem; }
 
-    .signup-section, .access-section, .pricing-section {
-      padding: 64px 0;
-      border-top: 1px solid var(--rule);
-    }
-    .signup-section h2, .access-section h2, .pricing-section h2 {
-      font-family: 'Inter', sans-serif;
-      font-size: 28px;
-      font-weight: 800;
-      color: var(--text);
-      margin-bottom: 12px;
-    }
-    .signup-lead, .pricing-lead {
-      font-size: 16px; color: var(--text-mute); margin-bottom: 32px; max-width: 720px;
-    }
-    .signup-form, .access-form {
-      max-width: 480px;
-      display: flex; flex-direction: column; gap: 16px;
-    }
-    .field { display: flex; flex-direction: column; gap: 6px; }
-    .field.checkbox { flex-direction: row; align-items: flex-start; gap: 10px; }
-    .field.checkbox label {
-      font-size: 14px; color: var(--text); line-height: 1.5;
-    }
-    .consent-note { margin: -8px 0 0 26px; font-size: 14px; color: var(--text); line-height: 1.5; }
-    .consent-common { margin: 0; font-size: 14px; color: var(--text); line-height: 1.5; }
-    .field.checkbox a { color: var(--navy); text-decoration: underline; }
-    .field-hint {
-      margin: 0;
-      font-size: 12px;
-      color: #b3261e;
-    }
-    .field input.field-mismatch {
-      border-color: #b3261e;
-      background: #fff5f5;
-    }
-    .field input.field-match {
-      border-color: #2e7d32;
-      background: #f5fbf6;
-    }
-    .field label {
-      font-size: 14px; font-weight: 600; color: var(--text);
-    }
-    .field input[type="text"], .field input[type="email"], .access-form input[type="text"] {
-      padding: 14px 16px;
-      border: 1px solid var(--rule);
-      border-radius: 8px;
-      font-family: 'Inter', sans-serif;
-      font-size: 16px;
-    }
-    .my-reports-link-landing[hidden] { display: none !important; }
-    .my-reports-link-landing {
-      margin: 20px 0 0;
-      font-size: 14px;
-      color: var(--text-mute);
-    }
-    .my-reports-link-landing a {
-      color: var(--orange, #E77C3C);
-      font-weight: 600;
-      text-decoration: none;
-    }
-    .my-reports-link-landing a:hover { text-decoration: underline; }
-    .field input:focus, .access-form input:focus {
-      outline: 2px solid var(--orange);
-      border-color: var(--orange);
-    }
-    .form-message {
-      margin-top: 8px;
-      font-size: 14px;
-      padding: 12px 16px;
-      border-radius: 6px;
-    }
+    /* Planes */
+    .plans-tit { margin-top: 0; }
+    .plans-lead { max-width: 40em; color: var(--text); line-height: 1.6; margin: 0 0 2rem; }
+    .plans-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 1.2rem; align-items: stretch; }
+    .plan-card { background: #fff; border: 1px solid var(--rule); border-top: 6px solid var(--navy); padding: 1.6rem 1.5rem 1.5rem; display: flex; flex-direction: column; }
+    .plan-card-highlight { border-top-color: var(--orange); box-shadow: 0 24px 50px -30px rgb(15 39 72 / .5); }
+    .plan-name { font: 700 1.0625rem/1.2 Inter, sans-serif; color: var(--navy); margin: 0 0 .6rem; }
+    .plan-price { margin: 0 0 .6rem; color: var(--text-mute); }
+    .plan-price-num { font: var(--tit-w) 3.2rem/1 var(--tit); color: var(--navy-deep); font-variant-numeric: tabular-nums; }
+    .plan-price-unit { font-size: .9375rem; font-weight: 600; }
+    .plan-tagline { color: var(--text); margin: 0 0 1.1rem; line-height: 1.5; }
+    .plan-features { list-style: none; margin: 0 0 1.5rem; padding: 0; font-size: .9375rem; line-height: 1.45; color: var(--text); }
+    .plan-features li { padding: .5rem 0 .5rem 1.2rem; border-top: 1px solid var(--rule); position: relative; }
+    .plan-features li::before { content: ""; position: absolute; left: 0; top: 1rem; width: .5rem; height: 2px; background: var(--orange); }
+    .plan-cta { margin-top: auto; width: 100%; min-height: 48px; justify-content: center; }
+    .plans-note { font-size: .875rem; color: var(--text-mute); line-height: 1.55; margin: 1.4rem 0 0; max-width: 52em; }
+    .plans-note a { color: var(--navy); text-decoration: underline; text-underline-offset: .15em; font-weight: 600; }
+
+    /* Lo distinto: lista numerada sobre marino */
+    .features { padding: clamp(3.5rem, 7vw, 6rem) 0; }
+    .features-grid { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 2fr); gap: 2rem clamp(2rem, 5vw, 4.5rem); align-items: start; }
+    .features h2 { font-size: clamp(1.75rem, 2.9vw, 2.6rem); line-height: 1.05; color: #fff; margin: 0; }
+    .feature-grid { list-style: none; counter-reset: f; margin: 0; padding: 0; display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 0 2.5rem; }
+    .feature { counter-increment: f; padding: 1.2rem 0 1.4rem; border-top: 1px solid rgb(247 245 238 / .25); }
+    .feature::before { content: counter(f); display: block; font: var(--tit-w) 1.8rem/1 var(--tit); color: var(--orange); margin-bottom: .6rem; }
+    .feature h3 { font-size: 1.125rem; color: #fff; margin: 0 0 .4rem; }
+    .feature p { color: var(--off-white-mute); font-size: .9375rem; line-height: 1.55; margin: 0; }
+
+    /* Registro */
+    .signup-section { background: var(--bg); padding: clamp(3.5rem, 7vw, 6rem) 0; }
+    .signup-grid { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.2fr); gap: 2rem clamp(2rem, 5vw, 4.5rem); align-items: start; }
+    .signup-section h2 { font-size: clamp(1.75rem, 2.9vw, 2.6rem); line-height: 1.05; color: var(--navy); margin: 0 0 1rem; }
+    .signup-lead { color: var(--text); line-height: 1.6; margin: 0; }
+    .signup-form { background: #fff; border: 1px solid var(--rule); border-top: 6px solid var(--navy); padding: 1.6rem; display: flex; flex-direction: column; gap: 1rem; }
+    .field { display: flex; flex-direction: column; gap: .4rem; }
+    .field.checkbox { flex-direction: row; align-items: flex-start; gap: .6rem; }
+    .field.checkbox input { margin-top: .2rem; width: 1.1rem; height: 1.1rem; flex: none; }
+    .field.checkbox label { font-size: .875rem; color: var(--text); line-height: 1.5; font-weight: 400; }
+    .consent-note { margin: -.4rem 0 0 1.7rem; font-size: .875rem; color: var(--text); line-height: 1.5; }
+    .consent-common { margin: 0; font-size: .875rem; color: var(--text); line-height: 1.5; }
+    .field.checkbox :global(a) { color: var(--navy); text-decoration: underline; }
+    .field-hint { margin: 0; font-size: .8125rem; color: #b3261e; }
+    .field input.field-mismatch { border-color: #b3261e; background: #fff5f5; }
+    .field input.field-match { border-color: #2e7d32; background: #f5fbf6; }
+    .field label { font-size: .875rem; font-weight: 600; color: var(--text); }
+    .field input[type="text"], .field input[type="email"], .access-form input[type="text"] { padding: .8rem .9rem; min-height: 48px; border: 1px solid #b9c0cc; border-radius: 4px; font: 1rem Inter, sans-serif; color: var(--text); background: #fff; }
+    .field input:focus, .access-form input:focus { outline: 3px solid var(--orange); outline-offset: 1px; border-color: var(--navy); }
+    .form-message { margin: .4rem 0 0; font-size: .875rem; padding: .8rem 1rem; border-radius: 4px; }
     .form-message.ok { background: #eaf5ee; color: #14532d; border-left: 3px solid #22c55e; }
-    .form-message.err { background: var(--orange-light, #fff2ea); color: #7c2d12; border-left: 3px solid var(--orange); }
-    .btn-lg { padding: 16px 24px; font-size: 16px; }
+    .form-message.err { background: #fff2ea; color: #7c2d12; border-left: 3px solid var(--orange); }
+    .btn-lg { padding: 1rem 1.5rem; font-size: 1rem; min-height: 50px; }
 
-    .pricing-grid {
-      display: grid;
-      grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
-      gap: 24px;
-    }
-    .tier {
-      background: white;
-      border: 1px solid var(--rule);
-      border-radius: var(--radius);
-      padding: 28px;
-      display: flex; flex-direction: column; gap: 16px;
-    }
-    .tier-free { border-color: var(--orange); border-width: 2px; }
-    .tier h3 {
-      font-family: 'Inter', sans-serif; font-size: 20px; font-weight: 800; color: var(--text);
-      margin: 0;
-    }
-    .tier-price { font-size: 15px; color: var(--text-mute); margin: 0; font-weight: 600; }
-    .tier ul { list-style: disc; padding-left: 22px; margin: 0; }
-    .tier li { font-size: 14px; line-height: 1.6; color: var(--text); margin-bottom: 6px; }
-    .tier-cta { font-size: 14px; color: var(--text-mute); margin-top: auto; }
-    .tier-cta a { color: var(--navy); text-decoration: underline; }
+    /* Código: banda naranja */
+    .access-section { padding: clamp(3rem, 6vw, 4.5rem) 0; }
+    .access-section h2 { font-size: clamp(1.6rem, 2.6vw, 2.3rem); color: var(--navy-deep); margin: 0 0 .6rem; }
+    .access-section > .container > p { color: var(--navy-deep); max-width: 40em; line-height: 1.55; }
+    .access-form { display: grid; grid-template-columns: minmax(0, 22rem) auto; gap: .5rem 1rem; align-items: end; margin-top: 1.2rem; }
+    .access-form label { grid-column: 1 / -1; font-size: .875rem; font-weight: 700; color: var(--navy-deep); }
+    .access-form .btn { min-height: 48px; justify-self: start; width: auto; }
+    .access-form .form-message { grid-column: 1 / -1; }
+    .access-section .form-message.err { background: var(--off-white); color: #7c2d12; }
+    .my-reports-link-landing { margin: 1.2rem 0 0; font-size: .9375rem; color: var(--navy-deep); }
+    .my-reports-link-landing a { color: var(--navy-deep); font-weight: 700; text-decoration: underline; text-underline-offset: .2em; }
 
-    .page-footer {
-      padding: 48px 0;
-      border-top: 1px solid var(--rule);
-      background: var(--bg);
-    }
-    .page-footer p {
-      font-size: 14px;
-      color: var(--text-mute);
-      max-width: 760px;
-    }
-    .page-footer a { color: var(--navy); }
+    .page-footer { background: var(--bg); padding: 2.5rem 0 3rem; font-size: .875rem; color: var(--text-mute); line-height: 1.55; }
+    .page-footer p { max-width: 52em; }
+    .page-footer a { color: var(--navy); text-decoration: underline; }
 
-    /* ── Sección de planes (paywall · 2 sept 2026) ─────────────── */
-    .plans-section {
-      padding: 48px 0 40px;
-      background: var(--bg);
-      border-top: 1px solid var(--rule);
-      border-bottom: 1px solid var(--rule);
+    @media (max-width: 61.99rem) {
+      .pain-block, .features-grid, .signup-grid { grid-template-columns: minmax(0, 1fr); }
+      .plans-grid { grid-template-columns: minmax(0, 1fr); max-width: 32rem; }
+      .ev { max-width: 34rem; }
     }
-    .plans-section h2 {
-      margin: 0 0 8px;
-    }
-    .plans-lead {
-      font-size: 15px;
-      color: var(--text-mute);
-      max-width: 720px;
-      margin: 0 0 28px;
-    }
-    .pain-block {
-      margin: 0 0 32px;
-      padding: 24px;
-      background: #FBF9F3;
-      border: 1px solid var(--rule);
-      border-radius: 12px;
-    }
-    .pain-heading {
-      margin: 0 0 12px;
-      font-size: clamp(20px, 2.4vw, 26px);
-      font-weight: 800;
-      line-height: 1.25;
-      letter-spacing: -0.01em;
-      color: var(--navy, #1F3A5F);
-      font-family: 'Inter', sans-serif;
-    }
-    .pain-body {
-      margin: 0 0 20px;
-      font-size: 15px;
-      line-height: 1.55;
-      color: var(--text, #111827);
-      max-width: 720px;
-    }
-    .pain-quote {
-      margin: 0 0 24px;
-      padding: 16px 20px;
-      background: #FFF;
-      border-left: 4px solid var(--orange, #E77C3C);
-      border-radius: 6px;
-    }
-    .pain-quote p {
-      margin: 0 0 6px;
-      font-size: 15px;
-      line-height: 1.5;
-      font-style: italic;
-      color: var(--text, #111827);
-    }
-    .pain-quote cite {
-      font-size: 12px;
-      color: var(--text-mute);
-      font-style: normal;
-    }
-    .pain-lead {
-      margin: 0 0 12px;
-      font-size: 14px;
-      font-weight: 600;
-      color: var(--text, #111827);
-    }
-    .pain-grid {
-      display: grid;
-      grid-template-columns: repeat(3, 1fr);
-      gap: 12px;
-    }
-    @media (max-width: 900px) {
-      .pain-grid { grid-template-columns: 1fr; }
-    }
-    .pain-col {
-      padding: 14px 16px;
-      background: #FFF;
-      border: 1px solid var(--rule);
-      border-radius: 8px;
-    }
-    .pain-col-highlight {
-      background: #FFF7ED;
-      border-color: var(--orange, #E77C3C);
-    }
-    .pain-col-label {
-      margin: 0 0 6px;
-      font-size: 12px;
-      font-weight: 700;
-      text-transform: uppercase;
-      letter-spacing: 0.04em;
-      color: var(--text-mute);
-    }
-    .pain-col-highlight .pain-col-label {
-      color: var(--orange, #E77C3C);
-    }
-    .pain-col-body {
-      margin: 0;
-      font-size: 13px;
-      line-height: 1.5;
-      color: var(--text, #111827);
-    }
-    .plans-grid {
-      display: grid;
-      grid-template-columns: repeat(3, 1fr);
-      gap: 20px;
-    }
-    @media (max-width: 900px) {
-      .plans-grid { grid-template-columns: 1fr; }
-    }
-    .plan-card {
-      background: #fff;
-      border: 1px solid var(--rule);
-      border-radius: 8px;
-      padding: 24px 22px;
-      display: flex;
-      flex-direction: column;
-      gap: 14px;
-    }
-    .plan-card-highlight {
-      border: 2px solid var(--orange);
-      box-shadow: 0 2px 12px rgba(231, 124, 60, 0.08);
-      position: relative;
-    }
-    .plan-card-highlight::before {
-      content: 'Más elegido';
-      position: absolute;
-      top: -12px;
-      left: 20px;
-      background: var(--orange);
-      color: #fff;
-      font-size: 11px;
-      font-weight: 700;
-      padding: 3px 10px;
-      border-radius: 3px;
-      letter-spacing: 0.05em;
-      text-transform: uppercase;
-    }
-    .plan-name {
-      margin: 0;
-      font-size: 20px;
-      color: var(--navy);
-    }
-    .plan-price {
-      margin: 0;
-      display: flex;
-      align-items: baseline;
-      gap: 6px;
-    }
-    .plan-price-num {
-      font-size: 34px;
-      font-weight: 700;
-      color: var(--text);
-      letter-spacing: -0.02em;
-    }
-    .plan-price-unit {
-      font-size: 14px;
-      color: var(--text-mute);
-      font-weight: 500;
-    }
-    .plan-tagline {
-      margin: 0;
-      font-size: 14px;
-      color: var(--text-mute);
-      min-height: 40px;
-    }
-    .plan-features {
-      list-style: none;
-      padding: 0;
-      margin: 4px 0 12px;
-      display: flex;
-      flex-direction: column;
-      gap: 8px;
-      font-size: 14px;
-      color: var(--text);
-      line-height: 1.4;
-    }
-    .plan-features li {
-      padding-left: 18px;
-      position: relative;
-    }
-    .plan-features li::before {
-      content: '';
-      position: absolute;
-      left: 0;
-      top: 6px;
-      width: 6px;
-      height: 6px;
-      background: var(--orange);
-      border-radius: 50%;
-    }
-    .plan-cta {
-      margin-top: auto;
-      width: 100%;
-      cursor: pointer;
-      padding: 12px 16px;
-      font-size: 15px;
-      font-weight: 600;
-      border-radius: 6px;
-      transition: transform 0.05s ease, box-shadow 0.15s ease;
-    }
-    .plan-cta:hover {
-      transform: translateY(-1px);
-      box-shadow: 0 4px 10px rgba(31, 58, 95, 0.12);
-    }
-    /* Override para que .btn-secondary NO se vea como disabled en las tarjetas de plan */
-    .plan-cta.btn-secondary {
-      background: #fff;
-      color: var(--navy, #1F3A5F);
-      border: 2px solid var(--orange, #E77C3C);
-    }
-    .plan-cta.btn-secondary:hover {
-      background: var(--orange, #E77C3C);
-      color: #fff;
-    }
-    .plan-cta.btn-primary {
-      background: var(--navy, #1F3A5F);
-      color: #fff;
-      border: 2px solid var(--navy, #1F3A5F);
-    }
-    .plan-cta.btn-primary:hover {
-      background: #162C48;
-    }
-    .plans-note {
-      margin: 28px 0 0;
-      font-size: 13px;
-      color: var(--text-mute);
-      text-align: center;
+    @media (max-width: 47.99rem) {
+      .feature-grid { grid-template-columns: minmax(0, 1fr); }
+      .pain-tabla, .pain-tabla tbody, .pain-tabla tr, .pain-tabla :is(th, td) { display: block; }
+      .pain-tabla th { width: auto; padding-bottom: .2rem; }
+      .pain-tabla td { border-top: 0; padding-top: 0; }
+      .pain-solca td { padding-left: 1rem; }
+      .access-form { grid-template-columns: minmax(0, 1fr); }
+      .ev-hoja { padding: 1.3rem 1.2rem 1.1rem; }
     }
   </style>
+  <script>
+    // Hoja de evaluación por rol (dic 2026). Sin JavaScript se ve CRA; con JavaScript, la botonera cambia de rol.
+    // Medición: pieza_uso product = simulador:rol:<id> (tag = versión del diseño).
+    const ev = document.querySelector<HTMLElement>('[data-ev]');
+    if (ev) {
+      const sw = ev.querySelector<HTMLElement>('.ev-sw');
+      if (sw) sw.hidden = false;
+      const botones = Array.from(ev.querySelectorAll<HTMLButtonElement>('.ev-sw button'));
+      const roles = Array.from(ev.querySelectorAll<HTMLElement>('.ev-rol'));
+      botones.forEach((b) => b.addEventListener('click', () => {
+        const id = b.dataset.rol ?? '';
+        if (b.getAttribute('aria-pressed') === 'true') return;
+        botones.forEach((o) => o.setAttribute('aria-pressed', o === b ? 'true' : 'false'));
+        roles.forEach((r) => { r.hidden = r.dataset.rol !== id; });
+        ev.dataset.rol = id;
+        ev.classList.remove('mov'); void ev.offsetWidth; ev.classList.add('mov');
+        try {
+          const u = (window as unknown as { __utm?: Record<string, string> }).__utm ?? {};
+          const attr = (window as unknown as { __attr?: () => Record<string, unknown> }).__attr?.() ?? {};
+          const body = JSON.stringify({ event: 'pieza_uso', product: `simulador:rol:${id}`, tag: 'herr-v1', path: location.pathname, ...u, referrer: document.referrer || undefined, ...attr });
+          navigator.sendBeacon?.('/api/simulator-events', new Blob([body], { type: 'application/json' }));
+        } catch { /* medición best-effort */ }
+      }));
+      // Al entrar en pantalla, los criterios del primer rol entran uno tras otro (una vez).
+      if (!matchMedia('(prefers-reduced-motion: reduce)').matches) {
+        const io = new IntersectionObserver((es) => { if (es.some((e) => e.isIntersecting)) { ev.classList.add('mov'); io.disconnect(); } });
+        io.observe(ev);
+      }
+    }
+  </script>
 </BaseLayout>
