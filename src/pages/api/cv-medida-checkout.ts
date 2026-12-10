@@ -130,7 +130,7 @@ export const POST: APIRoute = async ({ request, locals, clientAddress }) => {
   // Lista clasificada de la comparación (misma vacante → misma llave). Si no existe, el CV a la medida clasifica solo.
   const clasif = await clasificacionGuardada(kv, entrada.v.vacante);
   // 10 dic 2026: y la evaluación de ese CV, para que el resumen de coincidencia parta de los mismos estados.
-  const evalCotejo = clasif ? await evaluacionGuardada(kv, entrada.v.vacante, entrada.v.cv) : null;
+  const evalCotejo = clasif ? await evaluacionGuardada(kv, entrada.v.vacante, entrada.v.cv, clasif) : null;
   const job = nuevoTrabajo(
     {
       id: crypto.randomUUID(),

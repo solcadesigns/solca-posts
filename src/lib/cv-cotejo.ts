@@ -771,8 +771,9 @@ export function requisitosParaMedida(
 // La comparación y el CV a la medida daban estados distintos con el mismo CV porque el pedido evaluaba de nuevo.
 // La evaluación se guarda por vacante + CV y el pedido parte de ella (ver coherenciaConComparacion en cv-medida.ts).
 
-export async function claveEvaluacion(vacante: string, cv: string): Promise<string> {
-  const bytes = new TextEncoder().encode(`${normalizar(vacante)}\n---\n${normalizar(cv)}`);
+export async function claveEvaluacion(vacante: string, cv: string, nombres: string[]): Promise<string> {
+  // Los nombres de la clasificación van en la llave: si la clasificación se regenera distinta, la evaluación vieja no se usa.
+  const bytes = new TextEncoder().encode(`${normalizar(vacante)}\n---\n${normalizar(cv)}\n---\n${nombres.map(normalizar).join('|')}`);
   const hash = await crypto.subtle.digest('SHA-256', bytes);
   const hex = [...new Uint8Array(hash)].map((b) => b.toString(16).padStart(2, '0')).join('');
   return `cotejo:eval:${COTEJO_CLASIFICACION_VERSION}:${hex.slice(0, 40)}`;
@@ -782,16 +783,21 @@ export async function guardarEvaluacion(kv: KvLite | undefined, vacante: string,
   if (!kv) return;
   try {
     const datos = r.requisitos.map((q) => ({ requisito: q.requisito, estado: q.estado, evidencia: q.evidencia }));
-    await kv.put(await claveEvaluacion(vacante, cv), JSON.stringify(datos), { expirationTtl: COTEJO_CACHE_TTL_S });
+    await kv.put(await claveEvaluacion(vacante, cv, r.requisitos.map((q) => q.requisito)), JSON.stringify(datos), { expirationTtl: COTEJO_CACHE_TTL_S });
   } catch {
     /* sin evaluación guardada, el pedido evalúa solo */
   }
 }
 
-export async function evaluacionGuardada(kv: KvLite | undefined, vacante: string, cv: string): Promise<Map<string, EstadoParaMedida> | null> {
+export async function evaluacionGuardada(
+  kv: KvLite | undefined,
+  vacante: string,
+  cv: string,
+  vac: VacanteClasificada,
+): Promise<Map<string, EstadoParaMedida> | null> {
   if (!kv) return null;
   try {
-    const raw = await kv.get(await claveEvaluacion(vacante, cv));
+    const raw = await kv.get(await claveEvaluacion(vacante, cv, vac.requisitos.map((q) => q.requisito)));
     if (!raw) return null;
     const arr = JSON.parse(raw) as Array<{ requisito: string; estado: EstadoCotejo; evidencia: string }>;
     if (!Array.isArray(arr)) return null;

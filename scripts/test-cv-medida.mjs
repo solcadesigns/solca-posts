@@ -825,7 +825,7 @@ await prueba('Q5: viñetas de relleno que repiten el encabezado se quitan', asyn
 
 await prueba('Q6: prompt con las reglas de p2 (versión vigente p7)', async () => {
   const { CVM_PROMPT_VERSION, CVM_SYSTEM_PROMPT } = await import('../src/lib/cv-medida.ts');
-  assert.equal(CVM_PROMPT_VERSION, 'p7-2026-12');
+  assert.equal(CVM_PROMPT_VERSION, 'p8-2026-12');
   for (const t of ['NUNCA copies el título del puesto', 'primera persona implícita', 'NOMBRE el dato que falta', 'solo repiten el encabezado'])
     assert.ok(CVM_SYSTEM_PROMPT.includes(t), t);
 });
@@ -1328,6 +1328,10 @@ await prueba('10 dic: coherencia con la comparación (mismo CV)', async () => {
   assert.equal(r.lista[3].requisito, 'Flexibility');
   assert.equal(r.lista[3].estado, 'no_cumple');
   assert.equal(r.ajustados, 2);
+  // El modelo copió la anotación al nombre: se usa el nombre de la lista.
+  const r2 = m.coherenciaConComparacion([{ requisito: 'EDC and CTMS (comparación: no_cumple)', prioridad: 'sin_indicar', estado: 'no_cumple', evidencia: '', comentario: 'c' }], lista, cv, '', 'es');
+  assert.equal(r2.lista[0].requisito, 'EDC and CTMS');
+  assert.equal(r2.lista.filter((q) => q.requisito === 'EDC and CTMS').length, 1);
   assert.equal(r.agregados, 1);
   assert.ok(m.mensajeUsuario({ cv, vacante: 'v', textoLibre: '', idioma: 'es', requisitos: lista }).includes('(comparación: parcial)'));
   // Sin estados (pedido sin comparación): no cambia nada.
