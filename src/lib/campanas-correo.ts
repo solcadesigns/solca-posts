@@ -223,7 +223,9 @@ ${bloques.map(bloqueHtml).join('\n')}
 /**
  * Qué fila de hotmart_eventos es una compra del curso. El código no guarda el id numérico del producto en Hotmart
  * (solo el HotLink B104495115T, que no es ese id), así que se reconoce por nombre: contiene "ciencia a la industria"
- * (curso V2.0) o "curso" (por si quedan ventas con el nombre anterior). Los títulos de los libros en
+ * (curso V2.0), "cv para ciencias biol" (nombre anterior que Hotmart muestra en el panel de pruebas del webhook:
+ * "CV para Ciencias Biológicas y de la Salud · Consigue Empleo o Posgrado"; el patrón corta antes de la tilde) o
+ * "curso". Los títulos de los libros en
  * _docs/HOTMART_DESCRIPTIONS_2026_08.md y simulator-defaults.ts no llevan ninguna de las dos. El nombre real en
  * Hotmart no se verificó contra D1 de producción: el dry_run lo muestra en
  * `alumno_check.productos` (cuál cuenta como curso y cuál no) antes de enviar. Opcional: CURSO_HOTMART_PRODUCT_ID
@@ -232,7 +234,7 @@ ${bloques.map(bloqueHtml).join('\n')}
  * Compra = evento PURCHASE_APPROVED o PURCHASE_COMPLETE (misma regla que encuesta-curso.ts: compra aprobada).
  * Quien pidió reembolso después también queda fuera: ya conoció el curso.
  */
-const CURSO_COND = `(lower(producto) LIKE '%ciencia a la industria%' OR lower(producto) LIKE '%curso%' OR producto_id IN (SELECT value FROM json_each(?1)))`;
+const CURSO_COND = `(lower(producto) LIKE '%ciencia a la industria%' OR lower(producto) LIKE '%curso%' OR lower(producto) LIKE '%cv para ciencias biol%' OR producto_id IN (SELECT value FROM json_each(?1)))`;
 const COMPRA_COND = `evento IN ('PURCHASE_APPROVED', 'PURCHASE_COMPLETE')`;
 
 export interface AlumnosCurso {
