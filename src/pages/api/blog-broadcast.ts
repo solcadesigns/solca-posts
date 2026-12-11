@@ -1,15 +1,13 @@
 import type { APIRoute } from 'astro';
 import { sendEmailWithTemplate, PostmarkError } from '../../lib/postmark';
 import { getCollection } from 'astro:content';
-import { decideMarketing, legacyPolicy, type LegacyPolicy } from '../../lib/consent';
+import { legacyPolicy, type LegacyPolicy } from '../../lib/consent';
 import {
   KV_OP_BUDGET,
   alertOscar,
   collectLeadBase,
-  hasNewsletterUnsub,
+  filterMarketingAudience,
   isBroadcastAuthorized,
-  isTooOld,
-  legacySpainCheck,
   type Lead,
 } from '../../lib/broadcast-audience';
 
@@ -56,6 +54,8 @@ export const prerender = false;
  *
  * Helpers de audiencia (listado, dedup, bajas, supresiones) en src/lib/broadcast-audience.ts desde el 2 nov 2026,
  * compartidos con /api/aviso-privacidad-2026-11. El comportamiento de este endpoint no cambió.
+ * 11 dic 2026: el filtro final (paso 5) pasó a filterMarketingAudience en el mismo archivo, compartido con
+ * /api/campana-correo. Sin cambio de comportamiento.
  */
 
 interface Exclusions {
@@ -141,74 +141,27 @@ async function buildAudience(
 ): Promise<Audience> {
   // Pasos 1-4 (suscriptores, intentos, bajas, supresiones): src/lib/broadcast-audience.ts.
   const base = await collectLeadBase(kv, token);
-  const { counter, byEmail, signalsByEmail, legacyKeysByEmail, broadcastSupp, outboundSupp } = base;
+  const { counter } = base;
+  // 5. Filtro final (antigüedad, bajas, supresiones, consentimiento comercial): filterMarketingAudience,
+  // compartido con /api/campana-correo desde el 11 dic 2026. Mismo orden y mismos conteos que antes.
+  const mk = await filterMarketingAudience(kv, base, nowMs, policy, KV_OP_BUDGET);
   const excluded: Exclusions = {
     attempt_only: base.attemptOnly,
     duplicate: base.duplicate,
-    too_old: 0,
-    unsub_kv: 0,
-    suppressed_broadcast: 0,
-    suppressed_outbound: 0,
+    too_old: mk.excluded.too_old,
+    unsub_kv: mk.excluded.unsub_kv,
+    suppressed_broadcast: mk.excluded.suppressed_broadcast,
+    suppressed_outbound: mk.excluded.suppressed_outbound,
     over_cap: 0,
     unparsable_key: base.unparsableKey,
-    no_marketing_optin: 0,
-    legacy_es: 0,
-    legacy_bloqueado: 0,
-    legacy_unread: 0,
+    no_marketing_optin: mk.excluded.no_marketing_optin,
+    legacy_es: mk.excluded.legacy_es,
+    legacy_bloqueado: mk.excluded.legacy_bloqueado,
+    legacy_unread: mk.excluded.legacy_unread,
   };
-  const consent: ConsentStats = { policy, optin: 0, legacy_allowed: 0, legacy_reads: 0 };
-
-  // 5. Filtro final. Cada correo cuenta en un solo motivo, en este orden.
-  const eligible: Lead[] = [];
-  let dripUnsubStillSent = 0;
-  for (const lead of byEmail.values()) {
-    if (isTooOld(lead, nowMs)) {
-      excluded.too_old++;
-      continue;
-    }
-    if (hasNewsletterUnsub(base, lead.email)) {
-      excluded.unsub_kv++;
-      continue;
-    }
-    if (broadcastSupp.has(lead.email)) {
-      excluded.suppressed_broadcast++;
-      continue;
-    }
-    if (outboundSupp.has(lead.email)) {
-      excluded.suppressed_outbound++;
-      continue;
-    }
-    // 2 nov 2026: consentimiento comercial.
-    const sigs = signalsByEmail.get(lead.email) ?? [{}];
-    let decision = decideMarketing(sigs, policy);
-    if (decision === 'legacy') {
-      // permitir_sin_es: falta saber si algún registro legado es de España. Se lee con `get` (con tope).
-      const es = await legacySpainCheck(kv, legacyKeysByEmail.get(lead.email) ?? [], counter, KV_OP_BUDGET, () => {
-        consent.legacy_reads++;
-      });
-      if (es === 'es') decision = 'legacy_es';
-      else if (es === 'unread') {
-        excluded.legacy_unread++;
-        continue;
-      }
-    }
-    if (decision === 'no_marketing_optin') {
-      excluded.no_marketing_optin++;
-      continue;
-    }
-    if (decision === 'legacy_es') {
-      excluded.legacy_es++;
-      continue;
-    }
-    if (decision === 'legacy_bloqueado') {
-      excluded.legacy_bloqueado++;
-      continue;
-    }
-    if (decision === 'optin') consent.optin++;
-    else consent.legacy_allowed++;
-    if (base.unsubScopesByEmail.get(lead.email)?.has('drip')) dripUnsubStillSent++;
-    eligible.push(lead);
-  }
+  const consent: ConsentStats = mk.consent;
+  const eligible: Lead[] = mk.eligible;
+  const dripUnsubStillSent = mk.dripUnsubStillSent;
   if (eligible.length > MAX_SENDS_PER_RUN) {
     excluded.over_cap = eligible.length - MAX_SENDS_PER_RUN;
     eligible.length = MAX_SENDS_PER_RUN;
@@ -218,7 +171,7 @@ async function buildAudience(
     eligible,
     candidates: base.candidates,
     candidatesByPrefix: base.candidatesByPrefix,
-    uniqueEmails: byEmail.size,
+    uniqueEmails: base.byEmail.size,
     excluded,
     consent,
     dripUnsubStillSent,

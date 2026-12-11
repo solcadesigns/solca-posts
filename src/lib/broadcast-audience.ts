@@ -14,7 +14,7 @@
  */
 
 import { sendEmail } from './postmark';
-import { isSpain, readConsentKvMeta, type ConsentSignal } from './consent';
+import { decideMarketing, isSpain, readConsentKvMeta, type ConsentSignal, type LegacyPolicy } from './consent';
 
 export const SUBSCRIBER_PREFIXES = ['email:', 'quiz:', 'sim:'] as const;
 export const NEWSLETTER_UNSUB_SCOPES = new Set(['newsletter', 'comercial', 'all']);
@@ -282,4 +282,111 @@ export async function legacySpainCheck(
     }
   }
   return 'no';
+}
+
+// ──────────────────────────────────────────────────────────────────────────────
+// Filtro comercial (11 dic 2026): el mismo que aplicaba blog-broadcast dentro de su buildAudience, extraído sin
+// cambiar orden ni conteos para que lo compartan blog-broadcast y campana-correo (correos de campaña).
+// ──────────────────────────────────────────────────────────────────────────────
+
+export interface MarketingExclusions {
+  too_old: number; // opt-in > MAX_AGE_DAYS
+  unsub_kv: number; // unsub:<email>:newsletter|comercial|all
+  suppressed_broadcast: number; // lista de supresiones Postmark, stream broadcast
+  suppressed_outbound: number; // rebote duro / queja en el stream transaccional
+  no_marketing_optin: number; // solo registros nuevos y ninguno con la casilla comercial marcada
+  legacy_es: number; // solo legado y país España (política permitir_sin_es)
+  legacy_bloqueado: number; // solo legado y la política es bloquear o reconfirmar
+  legacy_unread: number; // legado sin leer por el tope de operaciones KV (no se envía sin verificar)
+}
+
+export interface MarketingConsentStats {
+  policy: LegacyPolicy;
+  optin: number; // elegibles por casilla comercial marcada
+  legacy_allowed: number; // elegibles por regla legado
+  legacy_reads: number; // `get` de registros legado para el filtro España
+}
+
+export interface MarketingAudience {
+  eligible: Lead[];
+  excluded: MarketingExclusions;
+  consent: MarketingConsentStats;
+  dripUnsubStillSent: number; // solo dejaron el drip; siguen recibiendo lo comercial
+}
+
+/**
+ * Filtro final de un envío comercial sobre la base de collectLeadBase. Cada correo cuenta en un solo motivo, en
+ * este orden: antigüedad, baja newsletter|comercial|all, supresión broadcast, supresión outbound y, al final,
+ * consentimiento comercial (decideMarketing; el legado con política permitir_sin_es se verifica leyendo el país,
+ * con `budget` como tope de operaciones KV acumuladas; lo que no alcanza sale como legacy_unread).
+ */
+export async function filterMarketingAudience(
+  kv: KVNamespace,
+  base: LeadBase,
+  nowMs: number,
+  policy: LegacyPolicy,
+  budget: number,
+): Promise<MarketingAudience> {
+  const { counter, byEmail, signalsByEmail, legacyKeysByEmail, broadcastSupp, outboundSupp } = base;
+  const excluded: MarketingExclusions = {
+    too_old: 0,
+    unsub_kv: 0,
+    suppressed_broadcast: 0,
+    suppressed_outbound: 0,
+    no_marketing_optin: 0,
+    legacy_es: 0,
+    legacy_bloqueado: 0,
+    legacy_unread: 0,
+  };
+  const consent: MarketingConsentStats = { policy, optin: 0, legacy_allowed: 0, legacy_reads: 0 };
+  const eligible: Lead[] = [];
+  let dripUnsubStillSent = 0;
+  for (const lead of byEmail.values()) {
+    if (isTooOld(lead, nowMs)) {
+      excluded.too_old++;
+      continue;
+    }
+    if (hasNewsletterUnsub(base, lead.email)) {
+      excluded.unsub_kv++;
+      continue;
+    }
+    if (broadcastSupp.has(lead.email)) {
+      excluded.suppressed_broadcast++;
+      continue;
+    }
+    if (outboundSupp.has(lead.email)) {
+      excluded.suppressed_outbound++;
+      continue;
+    }
+    const sigs = signalsByEmail.get(lead.email) ?? [{}];
+    let decision = decideMarketing(sigs, policy);
+    if (decision === 'legacy') {
+      // permitir_sin_es: falta saber si algún registro legado es de España. Se lee con `get` (con tope).
+      const es = await legacySpainCheck(kv, legacyKeysByEmail.get(lead.email) ?? [], counter, budget, () => {
+        consent.legacy_reads++;
+      });
+      if (es === 'es') decision = 'legacy_es';
+      else if (es === 'unread') {
+        excluded.legacy_unread++;
+        continue;
+      }
+    }
+    if (decision === 'no_marketing_optin') {
+      excluded.no_marketing_optin++;
+      continue;
+    }
+    if (decision === 'legacy_es') {
+      excluded.legacy_es++;
+      continue;
+    }
+    if (decision === 'legacy_bloqueado') {
+      excluded.legacy_bloqueado++;
+      continue;
+    }
+    if (decision === 'optin') consent.optin++;
+    else consent.legacy_allowed++;
+    if (base.unsubScopesByEmail.get(lead.email)?.has('drip')) dripUnsubStillSent++;
+    eligible.push(lead);
+  }
+  return { eligible, excluded, consent, dripUnsubStillSent };
 }

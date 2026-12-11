@@ -30,6 +30,7 @@ import { SQL_REGLAS_PENDIENTES } from '../../lib/vacantes-candado';
 import { LeadAttribution, type AtribucionReport } from '../../lib/report-atribucion';
 import { medioHotmart, origenHotmart } from '../../lib/hotmart-origen';
 import { contarSesionesPrueba, filtroSesionesReales } from '../../lib/simulator-test-sessions';
+import { CAMPANAS_IDS } from '../../lib/campanas-correo';
 import {
   decideMarketing,
   legacyPolicy,
@@ -147,6 +148,9 @@ interface WeeklyReport {
   };
   // 2 nov 2026: casilla separada para correos comerciales (src/lib/consent.ts). Ver buildConsentimiento.
   consentimiento_comercial: ConsentimientoComercial | null;
+  // 11 dic 2026: correos de campaña (/api/campana-correo). Suma de las corridas KV campana-report:<campaña>:<ISO>
+  // por campaña (sin caducidad; varias si hubo ?resume=1). Aperturas y clics: email_health.por_tag[<campaña>].
+  campanas_correo: Record<string, CampanaEnvio>;
   simulator: {
     sesiones_acumuladas: number;
     esta_semana: number;
@@ -355,6 +359,17 @@ interface ConsentimientoComercial {
     confirmaciones_es: { total: number; esta_semana: number; semana_anterior: number } | null; // D1 consentimientos, form reconfirmacion-es, sin internos
     pct_confirmacion_es: number | null; // confirmaciones_es.total / envio.sent_es
   };
+}
+
+interface CampanaEnvio {
+  corridas: number;
+  started_at: string; // primera corrida
+  finished_at: string; // última corrida
+  eligible: number; // de la primera corrida
+  excluded_alumno: number; // de la primera corrida
+  sent: number;
+  failed: number; // de la última corrida (los fallidos se reintentan con ?resume=1)
+  failed_inactive: number;
 }
 
 interface AvisoEnvio {
@@ -1488,9 +1503,33 @@ export const GET: APIRoute = async ({ url, locals }) => {
     let ultimoBroadcastKey = '';
     let ultimoBroadcast: ConsentimientoComercial['ultimo_broadcast'] = null;
     let ultimoAviso: AvisoEnvio | null = null; // acumulado de todas las corridas
+    const campanasCorreo: Record<string, CampanaEnvio> = {}; // 11 dic 2026: por campaña, acumulado de corridas
 
     if (emailsKv) {
       await walkKv<EmailRec>(emailsKv, '', (rec, key) => {
+        if (key.startsWith('campana-report:')) {
+          // Correos de campaña: una llave por corrida; se suman por campaña con la misma regla que el aviso.
+          const a = rec as unknown as { campaign?: string; started_at?: string; finished_at?: string; eligible?: number; sent?: number; failed?: number; failed_inactive?: number; excluded?: { alumno?: number } };
+          const camp = a.campaign ?? key.split(':')[1] ?? 'sin_dato';
+          const st = a.started_at ?? key.split(':').slice(2).join(':');
+          const prev: CampanaEnvio = campanasCorreo[camp] ?? {
+            corridas: 0, started_at: st, finished_at: '', eligible: a.eligible ?? 0, excluded_alumno: a.excluded?.alumno ?? 0,
+            sent: 0, failed: 0, failed_inactive: 0,
+          };
+          const esPrimera = st <= prev.started_at;
+          const esUltima = (a.finished_at ?? st) >= prev.finished_at;
+          campanasCorreo[camp] = {
+            corridas: prev.corridas + 1,
+            started_at: esPrimera ? st : prev.started_at,
+            finished_at: esUltima ? a.finished_at ?? st : prev.finished_at,
+            eligible: esPrimera ? a.eligible ?? 0 : prev.eligible,
+            excluded_alumno: esPrimera ? a.excluded?.alumno ?? 0 : prev.excluded_alumno,
+            sent: prev.sent + (a.sent ?? 0),
+            failed: esUltima ? a.failed ?? 0 : prev.failed,
+            failed_inactive: prev.failed_inactive + (a.failed_inactive ?? 0),
+          };
+          return;
+        }
         if (key.startsWith('aviso-report:')) {
           // Correo único aviso-privacidad-2026-11: una llave por corrida (varias si se retomó con ?resume=1). Se suman.
           // `failed` de una corrida puede reintentarse en la siguiente: el total de fallidos es el de la última.
@@ -2110,6 +2149,8 @@ export const GET: APIRoute = async ({ url, locals }) => {
         'simulator-report-ready-cta-c',
         'simulator-report-ready-sin-oferta',
         'aviso-privacidad-2026-11',
+        // 11 dic 2026: correos de campaña (tag = id de la campaña, src/lib/campanas-correo.ts).
+        ...CAMPANAS_IDS,
         ...(['cv', 'quiz'] as const).flatMap((track) =>
           DRIP_STEPS.map((step) => `drip-${track}-d${step}`),
         ),
@@ -2306,6 +2347,7 @@ export const GET: APIRoute = async ({ url, locals }) => {
         eventos_bot_7d: funnel.eventos_bot_7d,
       },
       consentimiento_comercial,
+      campanas_correo: campanasCorreo,
       simulator: {
         sesiones_acumuladas: sim.total,
         esta_semana: sim.cur,
