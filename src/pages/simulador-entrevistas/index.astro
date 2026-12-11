@@ -31,12 +31,13 @@ import '../../styles/herramientas.css';
 const CRITERIOS = [
   { id: 'cra', boton: 'CRA', rol: 'Clinical Research Associate (CRA)', items: ['Cumplimiento de ICH-GCP (buena práctica clínica) como requisito', 'Verificación de documentos fuente (SDV)', 'Monitoreo basado en riesgo (RBM)', 'Escalamiento y tiempos de eventos adversos serios (SAE)', 'Comunicación con sitios e investigadores principales'] },
   { id: 'msl', boton: 'MSL', rol: 'Medical Science Liaison (MSL)', items: ['Scientific Engagement: Engage, Inquire, Inform, Insight', 'Intercambio científico frente a promoción', 'Relación con líderes de opinión (KOL)', 'Captura de insights', 'Cumplimiento médico-legal-regulatorio (MLR)'] },
-  { id: 'pm', boton: 'PM clínico', rol: 'Project Manager clínico', items: ['Gestión de stakeholders con RACI', 'Pensamiento basado en riesgo', 'Ruta crítica', 'Presupuestos y tiempos', 'Liderazgo de equipos multidisciplinarios'] },
-  { id: 'heor', boton: 'HEOR y análisis', rol: 'HEOR, análisis y estrategia', items: ['Marco PICO', 'Perspectiva del pagador', 'Comunicar hallazgos a quien no es técnico', 'Evidencia del mundo real (RWE)', 'Razonamiento estructurado tipo caso'] },
-  { id: 'star', boton: 'Conductuales', rol: 'Preguntas conductuales, en cualquier rol', items: ['Situación', 'Tarea', 'Acción', 'Resultado', 'Si a tu respuesta le falta un elemento, el reporte lo señala'] },
+  { id: 'pm', boton: 'PM clínico', rol: 'Project Manager clínico', items: ['Gestión de partes interesadas con matriz RACI (quién ejecuta, aprueba, opina y se entera)', 'Pensamiento basado en riesgo', 'Ruta crítica', 'Presupuestos y tiempos', 'Liderazgo de equipos multidisciplinarios'] },
+  { id: 'heor', boton: 'HEOR y análisis', rol: 'HEOR (economía de la salud y resultados), análisis y estrategia', items: ['Marco PICO (población, intervención, comparador, desenlace)', 'Perspectiva del pagador', 'Comunicar hallazgos a quien no es técnico', 'Evidencia del mundo real (RWE)', 'Razonamiento estructurado, como en una entrevista de caso'] },
+  { id: 'star', boton: 'Conductuales', rol: 'Preguntas conductuales, en cualquier rol', items: ['Situación', 'Tarea', 'Acción', 'Resultado'], nota: 'Si a tu respuesta le falta un elemento, el reporte lo señala.' },
 ];
 ---
 <BaseLayout
+  precargarBesley
   ogImage="/og/simulador.png?v=20261119"
   title="Simulador de Entrevistas Pharma · Solca Ciencia"
   description="Practica entrevistas para roles pharma LATAM con feedback estructurado por rol y CV. Acceso libre para la primera sesión."
@@ -66,7 +67,7 @@ const CRITERIOS = [
         </p>
         <div class="cta-row">
           <button type="button" class="btn btn-naranja btn-large plan-cta" data-plan="gratis" data-cta="hero">Probar 1 sesión gratis</button>
-          <a href="#planes" class="btn btn-linea btn-large">Ver planes</a>
+          <a href="#tres-planes" class="btn btn-linea btn-large">Ver planes</a>
         </div>
         <p class="hero-note">
           ¿Ya tienes tu código? Pégalo abajo en
@@ -85,9 +86,10 @@ const CRITERIOS = [
               <ol class="ev-lista">
                 {c.items.map((t, j) => <li style={`--i:${j}`}>{t}</li>)}
               </ol>
+              {c.nota && <p class="ev-nota">{c.nota}</p>}
             </div>
           ))}
-          <p class="ev-pie">Las preguntas cambian en cada sesión y no provienen de empresas específicas. El reporte llega a tu correo.</p>
+          <p class="ev-pie">Cuatro roles de ejemplo y las preguntas conductuales. El simulador cubre otros, como Regulatory Affairs, Farmacovigilancia y Medical Affairs. Las preguntas no provienen de empresas específicas. El reporte llega a tu correo.</p>
         </div>
       </figure>
     </div>
@@ -114,16 +116,16 @@ const CRITERIOS = [
         </div>
       </div>
 
-      <table class="pain-tabla">
+      <table class="pain-tabla" role="table">
         <caption>Preparar entrevistas pharma cuesta caro de dos formas:</caption>
-        <tbody>
-          <tr><th scope="row">Tiempo</th><td>Semanas para agendar un coach humano. Una sola oportunidad para practicar antes de la real.</td></tr>
-          <tr><th scope="row">Dinero</th><td>$1,500 – $2,500 MXN por sesión de 90 min con coach general, sin especialización en tu rol pharma.</td></tr>
-          <tr class="pain-solca"><th scope="row">Solca</th><td>Empieza con 1 sesión gratis. Luego 3 o 5 sesiones desde $199 MXN, a tu ritmo, con frameworks pharma por rol.</td></tr>
+        <tbody role="rowgroup">
+          <tr role="row"><th scope="row" role="rowheader">Tiempo</th><td role="cell">Semanas para agendar un coach humano. Una sola oportunidad para practicar antes de la real.</td></tr>
+          <tr role="row"><th scope="row" role="rowheader">Dinero</th><td role="cell">$1,500 – $2,500 MXN por sesión de 90 min con coach general, sin especialización en tu rol pharma.</td></tr>
+          <tr class="pain-solca" role="row"><th scope="row" role="rowheader">Solca</th><td role="cell">Empieza con 1 sesión gratis. Luego 3 o 5 sesiones desde $199 MXN, a tu ritmo, con frameworks pharma por rol.</td></tr>
         </tbody>
       </table>
 
-      <h2 class="herr-sec-tit plans-tit">Tres planes</h2>
+      <h2 class="herr-sec-tit plans-tit" id="tres-planes">Tres planes</h2>
       <p class="plans-lead">
         Todos los planes incluyen: subir CV, elegir tu área de formación y nivel académico, y
         recibir un reporte final estructurado. Cambia lo que puedes practicar en cada uno.
@@ -162,7 +164,7 @@ const CRITERIOS = [
         </article>
 
         <article class="plan-card plan-card-highlight">
-          <p class="plan-sello herr-sello">Mayor valor</p>
+          <p class="plan-sello herr-sello" data-oferta-curso>Mayor valor</p>
           <h3 class="plan-name">Premium</h3>
           <p class="plan-price"><span class="plan-price-num">$349</span> <span class="plan-price-unit">MXN</span></p>
           <p class="plan-tagline">5 sesiones para tu temporada de búsqueda activa.</p>
@@ -681,6 +683,7 @@ const CRITERIOS = [
     .ev-lista { list-style: none; counter-reset: c; margin: 0; padding: 0; }
     .ev-lista li { counter-increment: c; display: grid; grid-template-columns: 2rem minmax(0, 1fr); gap: .6rem; align-items: baseline; padding: .65rem 0; border-top: 1px solid var(--rule); font-size: 1rem; line-height: 1.4; color: var(--text); }
     .ev-lista li::before { content: counter(c); font: var(--tit-w) 1.25rem/1 var(--tit); color: var(--naranja-texto); }
+    .ev-nota { margin: .8rem 0 0; font-size: .875rem; color: var(--text); }
     .ev-pie { margin: auto 0 0; padding-top: 1rem; border-top: 2px solid var(--navy); font-size: .8125rem; color: var(--text-mute); line-height: 1.45; }
     .ev.mov .ev-rol:not([hidden]) .ev-lista li { animation: ev-entra .45s var(--curva) both; animation-delay: calc(var(--i) * 70ms); }
     @keyframes ev-entra { from { opacity: 0; translate: 1.2rem 0; } }

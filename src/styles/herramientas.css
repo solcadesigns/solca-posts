@@ -59,3 +59,11 @@
   .herr-cab-grid { grid-template-columns: minmax(0, 1fr); }
 }
 @media (prefers-reduced-motion: reduce) { .herr *, .herr *::before, .herr *::after { transition: none !important; animation: none !important; } }
+
+/* Botonera oculta hasta que el JS la muestre (sin JS no aparecen botones que no hacen nada). */
+.herr .herr-sw[hidden] { display: none; }
+
+/* Respaldo de Inter con métricas ajustadas a Arial: mientras carga Inter (Google Fonts, display=swap) el texto ocupa casi lo
+   mismo y la página no salta al cambiar de letra (CLS). Ancho al 110 %: con 107.4 % el texto de respaldo quedaba un renglón más corto en el quiz (medido 11 dic 2026). */
+@font-face { font-family: 'Inter Respaldo'; src: local('Arial'); size-adjust: 110%; ascent-override: 90.2%; descent-override: 22.48%; line-gap-override: 0%; }
+.herr { font-family: 'Inter', 'Inter Respaldo', sans-serif; }

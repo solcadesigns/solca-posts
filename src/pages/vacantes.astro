@@ -71,7 +71,7 @@ let recientes: Vacante[] = [];
 let errorCarga = false;
 if (db) {
   try {
-    const [lista, cuenta, res, rec] = await db.batch([
+    const [lista, cuenta, res] = await db.batch([
       db.prepare(
         `SELECT id, empresa, titulo, url, pais, paises, pais_principal_iso, tipo_publicacion, ubicacion, modalidad, rol, nivel, fecha_publicacion, primera_vez, tipo_empresa,
                 COALESCE(length(descripcion), 0) >= 200 AS comparable
@@ -81,20 +81,25 @@ if (db) {
       ).bind(...args, POR_PAGINA, (pagina - 1) * POR_PAGINA),
       db.prepare(`SELECT COUNT(*) AS n FROM vacantes WHERE ${whereSql}`).bind(...args),
       db.prepare('SELECT COUNT(*) AS activas, COUNT(DISTINCT fuente) AS empresas, COUNT(DISTINCT pais) AS paises FROM vacantes WHERE activa = 1'),
-      db.prepare(
-        `SELECT id, empresa, titulo, url, pais, paises, pais_principal_iso, tipo_publicacion, ubicacion, modalidad, rol, nivel, fecha_publicacion, primera_vez, tipo_empresa, 0 AS comparable
-         FROM vacantes WHERE activa = 1 AND tipo_publicacion IS NOT 'banco_talento'
-           AND rol IN ('investigacion_clinica', 'clinical_pm', 'msl', 'medical_affairs', 'farmacovigilancia', 'regulatorio')
-         ORDER BY COALESCE(fecha_publicacion, substr(primera_vez, 1, 10)) DESC, primera_vez DESC LIMIT 3`,
-      ),
     ]);
-    recientes = (rec.results ?? []) as Vacante[];
     vacantes = (lista.results ?? []) as Vacante[];
     total = ((cuenta.results?.[0] as { n?: number })?.n) ?? 0;
     resumen = (res.results?.[0] as typeof resumen) ?? resumen;
   } catch (err) {
     console.error('vacantes query failed', err);
     errorCarga = true;
+  }
+  // Pila del encabezado: consulta aparte para que, si falla, la lista no se caiga (la pila simplemente no aparece).
+  try {
+    const rec = await db.prepare(
+      `SELECT id, empresa, titulo, url, pais, paises, pais_principal_iso, tipo_publicacion, ubicacion, modalidad, rol, nivel, fecha_publicacion, primera_vez, tipo_empresa, 0 AS comparable
+         FROM vacantes WHERE activa = 1 AND tipo_publicacion IS NOT 'banco_talento'
+           AND rol IN ('investigacion_clinica', 'clinical_pm', 'msl', 'medical_affairs', 'farmacovigilancia', 'regulatorio')
+         ORDER BY COALESCE(fecha_publicacion, substr(primera_vez, 1, 10)) DESC, primera_vez DESC LIMIT 3`,
+    ).all();
+    recientes = (rec.results ?? []) as Vacante[];
+  } catch (err) {
+    console.error('vacantes recientes failed', err);
   }
 }
 
@@ -176,6 +181,7 @@ import { navLinks, esActual } from '../lib/nav';
 ---
 
 <BaseLayout
+  precargarBesley
   ogImage="/og/vacantes.png?v=20261119"
   title="Vacantes pharma en América Latina y España · Solca"
   description="Vacantes de industria farmacéutica, CROs y medtech en México, Brasil, Argentina, Colombia, Chile, Perú y España, tomadas de los portales oficiales de las empresas. Filtra por país, rol y nivel."
@@ -226,7 +232,7 @@ import { navLinks, esActual } from '../lib/nav';
         </div>
         {recientes.length > 1 && (
           <div class="herr-sw vp-sw" role="group" aria-label="Elegir vacante reciente" hidden>
-            {recientes.map((v, i) => <button type="button" data-ficha={i} aria-pressed={i === 0 ? 'true' : 'false'} aria-label={`${v.empresa}: ${v.titulo}`}>{i + 1}</button>)}
+            {recientes.map((v, i) => <button type="button" data-ficha={i} aria-pressed={i === 0 ? 'true' : 'false'} aria-label={`${i + 1}: ${v.empresa}, ${v.titulo}`}>{i + 1}</button>)}
           </div>
         )}
       </figure>
@@ -274,7 +280,7 @@ import { navLinks, esActual } from '../lib/nav';
     </form>
     <nav class="vf-paises" aria-label="Filtrar por país">
       <span>País:</span>
-      {PAISES_OBJETIVO.map((p) => <a href={`/vacantes${qs({ pais: p === paisOk ? '' : p, p: '' })}`} aria-current={p === paisOk ? 'true' : undefined}>{PAIS_NOMBRE[p]}</a>)}
+      {PAISES_OBJETIVO.map((p) => <a rel="nofollow" href={`/vacantes${qs({ pais: p === paisOk ? '' : p, p: '' })}`} aria-current={p === paisOk ? 'true' : undefined}>{PAIS_NOMBRE[p]}</a>)}
     </nav>
 
     <p class="vac-conteo">
@@ -566,6 +572,8 @@ import { navLinks, esActual } from '../lib/nav';
     let frente = 0;
     let quieta = reducido;
     let visible = false;
+    let espera = 0;
+    let vueltas = 0; // rota una sola vuelta (3 fichas) y se queda quieta: sin movimiento automático de más de unos segundos (WCAG 2.2.2).
     function mostrar(n: number): void {
       const total = fichas.length;
       fichas.forEach((f, i) => {
@@ -582,11 +590,13 @@ import { navLinks, esActual } from '../lib/nav';
       const actual = fichas[frente];
       if (reducido || !actual) { mostrar((frente + 1) % fichas.length); return; }
       actual.classList.add('sale');
-      setTimeout(() => mostrar((frente + 1) % fichas.length), 450);
+      const destino = (frente + 1) % fichas.length;
+      espera = window.setTimeout(() => { espera = 0; if (!quieta) mostrar(destino); else actual.classList.remove('sale'); }, 450);
     }
     botones.forEach((b, i) => b.addEventListener('click', () => {
       quieta = true;
-      if (i !== frente) mostrar(i);
+      if (espera) { clearTimeout(espera); espera = 0; }
+      if (i !== frente) mostrar(i); else fichas[frente]?.classList.remove('sale');
       try {
         const u = (window as unknown as { __utm?: Record<string, string> }).__utm ?? {};
         const attr = (window as unknown as { __attr?: () => Record<string, unknown> }).__attr?.() ?? {};
@@ -599,6 +609,23 @@ import { navLinks, esActual } from '../lib/nav';
     pila.addEventListener('pointerleave', () => { encima = false; });
     pila.addEventListener('focusin', () => { quieta = true; });
     new IntersectionObserver((es) => { visible = es.some((e) => e.isIntersecting); }).observe(pila);
-    setInterval(() => { if (!quieta && !encima && visible && !document.hidden) siguiente(); }, 5000);
+    const reloj = setInterval(() => {
+      if (quieta) { clearInterval(reloj); return; }
+      if (!encima && visible && !document.hidden) { siguiente(); if (++vueltas >= fichas.length) { quieta = true; clearInterval(reloj); } }
+    }, 5000);
+    // Clics en los enlaces de la pila: además de vacancy_clicked / tool_clicked (que cuentan igual que la lista), pieza_uso
+    // vacantes:ver:<n> o vacantes:sim:<n> para poder separar cuántos clics vienen del encabezado.
+    pila.addEventListener('click', (e) => {
+      const a = (e.target as HTMLElement).closest('a');
+      const f = a?.closest<HTMLElement>('.vp-ficha');
+      if (!a || !f) return;
+      const n = fichas.indexOf(f) + 1;
+      try {
+        const u = (window as unknown as { __utm?: Record<string, string> }).__utm ?? {};
+        const attr = (window as unknown as { __attr?: () => Record<string, unknown> }).__attr?.() ?? {};
+        const body = JSON.stringify({ event: 'pieza_uso', product: `vacantes:${a.classList.contains('vac-tool') ? 'sim' : 'ver'}:${n}`, tag: 'herr-v1', path: location.pathname, ...u, referrer: document.referrer || undefined, ...attr });
+        navigator.sendBeacon?.('/api/simulator-events', new Blob([body], { type: 'application/json' }));
+      } catch { /* medición best-effort */ }
+    });
   }
 </script>

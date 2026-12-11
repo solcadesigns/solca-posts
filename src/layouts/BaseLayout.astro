@@ -19,6 +19,8 @@ interface Props {
   // producción el 21 sep 2026: las dos páginas se servían indexables, y
   // además estaban listadas en sitemap-0.xml.
   noindex?: boolean;
+  // dic 2026: páginas con titulares en Besley (portada y herramientas) precargan la letra para que el titular no salte al cargar.
+  precargarBesley?: boolean;
 }
 
 const {
@@ -28,6 +30,7 @@ const {
   canonicalOverride,
   ogType = 'website',
   noindex = false,
+  precargarBesley = false,
 } = Astro.props;
 
 const siteUrl = Astro.site?.toString() ?? 'https://solcaciencia.com/';
@@ -82,6 +85,7 @@ const ogImageURL = new URL(ogImage, siteUrl).toString();
 <meta name="twitter:image" content={ogImageURL} />
 
 <!-- Fonts -->
+{precargarBesley && <link rel="preload" href="/fuentes/besley.woff2" as="font" type="font/woff2" crossorigin />}
 <link rel="preconnect" href="https://fonts.googleapis.com" />
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet" />

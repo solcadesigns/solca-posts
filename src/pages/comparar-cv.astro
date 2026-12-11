@@ -49,7 +49,7 @@ const PRIORIDADES = [
   {
     id: 'indispensable',
     boton: 'Indispensable',
-    def: 'La vacante lo presenta como obligatorio: required, must, excluyente, un mínimo, años de experiencia o un título que pide.',
+    def: 'La vacante lo presenta como obligatorio: required, must, excluyente, un mínimo, años de experiencia o un título que pide (salvo que acepte experiencia equivalente).',
     senales: ['required', 'must', 'requisitos', 'se requiere', 'excluyente', 'minimum qualifications', '3+ years', 'mínimo 2 años', 'licenciatura', 'bachelor', 'PhD'],
     nota: 'Son los que cuenta el resultado principal de la comparación.',
   },
@@ -70,6 +70,7 @@ const PRIORIDADES = [
 ];
 ---
 <BaseLayout
+  precargarBesley
   ogImage="/og/comparar-cv.png?v=20261119"
   title="Compara tu CV con una vacante · Solca"
   description="Pega una vacante y ve cuántos de sus requisitos indispensables aparecen en tu CV."

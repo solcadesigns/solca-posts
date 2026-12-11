@@ -26,7 +26,7 @@ import '../styles/letras-portada.css';
 import '../styles/herramientas.css';
 // Pieza del encabezado: qué revisa el analizador, por área. Sale tal cual de la rúbrica real
 // (src/lib/cv-review-rubric.ts: GRUPOS y CRITERIOS, los mismos que usan /api/cv-review y el reporte). Si la rúbrica cambia, cambia aquí.
-import { GRUPOS, CRITERIOS, RUBRIC_VERSION } from '../lib/cv-review-rubric';
+import { GRUPOS, CRITERIOS } from '../lib/cv-review-rubric';
 const AREAS = GRUPOS.map((g) => ({
   id: g.id.replace(/_/g, '-'),
   label: g.label,
@@ -34,6 +34,7 @@ const AREAS = GRUPOS.map((g) => ({
 }));
 ---
 <BaseLayout
+  precargarBesley
   ogImage="/og/revisar-cv.png?v=20261119"
   title="Revisor de CV gratis para la industria farmacéutica · Solca"
   description="Recibe feedback estructurado contra 20 criterios de selección en industria farmacéutica. Coherencia, métricas, palabras clave, formato fácil de leer para los portales de empleo, posicionamiento. Gratis, sin pago, sin compromiso."
@@ -63,11 +64,11 @@ const AREAS = GRUPOS.map((g) => ({
         Pega tu CV y recibe feedback estructurado en 20 criterios de redacción y estructura para procesos de selección en la industria farmacéutica: coherencia, métricas, palabras clave, formato (una columna sin tablas ni gráficos facilita que los portales de empleo lean bien tu CV), posicionamiento profesional. Sin pago, sin compromiso.
       </p>
       <div class="cta-row">
-        <a href="#form" class="btn btn-naranja btn-large">Sube tu CV como PDF</a>
+        <a href="#form" class="btn btn-naranja btn-large">Sube o pega tu CV</a>
       </div>
       <ul class="herr-cifras cv-hero-meta">
-        <li><b>20</b>criterios evaluados</li>
-        <li><b>{AREAS.length}</b>áreas del reporte</li>
+        <li><b>20</b> criterios evaluados</li>
+        <li><b>{AREAS.length}</b> áreas del reporte</li>
         <li class="herr-cifra-nota">Análisis cualitativo · Recomendaciones accionables</li>
       </ul>
     </div>
@@ -85,7 +86,7 @@ const AREAS = GRUPOS.map((g) => ({
             </ol>
           </div>
         ))}
-        <p class="rv-pie">Los 20 criterios son los mismos para todos los roles. Es una lectura de tu CV contra criterios de redacción y estructura; no predice si te van a llamar. <span class="rv-version">Rúbrica {RUBRIC_VERSION}</span></p>
+        <p class="rv-pie">Los 20 criterios son los mismos para todos los roles. Es una lectura de tu CV contra criterios de redacción y estructura; no predice si te van a llamar.</p>
       </div>
     </figure>
   </div>

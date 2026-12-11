@@ -252,7 +252,8 @@ const PIEZA = [
     nombre: sm.name,
     sub: sm.sub,
     libroAnte: d.ctaEyebrow,
-    libro: d.ctaTitle,
+    // Título igual al de la ficha a la que lleva el enlace (libros.ts), no el de ROLE_DATA.
+    libro: LIBROS.find((l) => l.slug === r.slug)?.titulo ?? d.ctaTitle,
     libroMeta: corte > 0 ? d.ctaDesc.slice(0, corte) : '',
     libroDesc: corte > 0 ? d.ctaDesc.slice(corte + 2) : d.ctaDesc,
   };
@@ -261,8 +262,10 @@ import { navLinks, esActual } from '../lib/nav';
 // dic 2026: identidad de la portada (páginas de herramientas).
 import '../styles/letras-portada.css';
 import '../styles/herramientas.css';
+import { LIBROS } from '../lib/libros';
 ---
 <BaseLayout
+  precargarBesley
   ogImage="/og/quiz-rol.png?v=20261119"
   title="Quiz: ¿qué rol pharma se ajusta más a ti? · Solca"
   description="Quiz interactivo de 12 preguntas que te dice cuál rol pharma LATAM (PM clínico, MSL, Clinical Research, Farmacovigilancia o Consultoría en ciencias de la vida) es tu mejor match basado en cómo trabajas y qué te energiza."
