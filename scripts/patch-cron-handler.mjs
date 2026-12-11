@@ -21,8 +21,14 @@
  *     fallo de la primera no impide la segunda.
  *     v8 · 24 nov 2026: el diario (0 15) llama también a /api/encuesta-curso-tick (correos de 30 y 90 días del curso V2.0;
  *       &enviar=1 porque el tick simula en cualquier host que no sea solcaciencia.com).
- *     v9 · 11 dic 2026: el diario (0 15) llama al final a /api/campana-tick (correos de campaña de enero 2027: revisión
- *       y envío según la fecha; fuera de esas fechas no hace nada). Va último para que un fallo suyo no afecte a los demás.
+ *     v9 · 11 dic 2026: el diario (0 15) llamaba al final a /api/campana-tick.
+ *     v10 · 11 dic 2026: /api/campana-tick (correos de campaña de enero 2027: revisión y envío según la fecha; fuera
+ *       de esas fechas no hace nada) sale del diario y va en el disparo de cada 5 min, solo cuando la hora UTC del
+ *       disparo está entre 15:30 y 15:34 (9:30 en Mérida). Así no comparte invocación (ni el tope de 1,000
+ *       operaciones KV por invocación) con el drip ni las encuestas. En esa ventana corre PRIMERO: con la cola
+ *       llena, cv-process-pending y cv-medida-process pueden gastar del orden de 100 a 200 operaciones KV leyendo
+ *       la cola, y la campaña necesita casi todo el tope; con la cola vacía gastan unas 4. Si el tick agota el tope,
+ *       esos dos reintentan solos en el disparo siguiente (5 min). Cada llamada va con su try/catch.
  *
  * Por qué un patch post-build: el adapter de Astro solo expone `fetch`. No hay
  * forma documentada de añadir otros handlers (scheduled, queue, etc.) desde
@@ -42,14 +48,19 @@ import { dirname, resolve } from 'node:path';
 const __dirname = dirname(fileURLToPath(import.meta.url));
 const WORKER_INDEX = resolve(__dirname, '..', 'dist', '_worker.js', 'index.js');
 
-const PATCH_MARKER = '/* SOLCA_CRON_PATCH_v9 */';
+const PATCH_MARKER = '/* SOLCA_CRON_PATCH_v10 */';
 
 const PATCH = `
 ${PATCH_MARKER}
-// Wrapper inyectado por scripts/patch-cron-handler.mjs (v9: el cron diario también envía la encuesta de 14 días, los correos de 30/90 días del curso y, al final, los correos de campaña programados).
+// Wrapper inyectado por scripts/patch-cron-handler.mjs (v10: el cron diario también envía la encuesta de 14 días y los correos de 30/90 días del curso; el de cada 5 min, a las 15:30 UTC, los correos de campaña programados).
 // Reemplaza el default export del Astro worker con un módulo que expone
 // AMBOS handlers: fetch (delegado al original) y scheduled (rutea por cron
 // pattern a endpoints internos, sin ir por HTTP externa).
+// v10: ¿el disparo cae entre 15:30 y 15:34 UTC? scheduledTime viene en ms; si falta, la hora actual.
+function __solcaEnVentanaCampana(scheduledTime) {
+  const d = new Date(typeof scheduledTime === 'number' ? scheduledTime : Date.now());
+  return d.getUTCHours() === 15 && d.getUTCMinutes() >= 30 && d.getUTCMinutes() <= 34;
+}
 const __solcaCronWrapper = {
   fetch(request, env, ctx) {
     return __astrojsSsrVirtualEntry.fetch(request, env, ctx);
@@ -77,8 +88,6 @@ const __solcaCronWrapper = {
         \`https://internal.cron/api/drip-tick?key=\${key}&trigger=\${trig}\`,
         \`https://internal.cron/api/encuesta-resultado-tick?key=\${key}&trigger=\${trig}\`,
         \`https://internal.cron/api/encuesta-curso-tick?key=\${key}&trigger=\${trig}&enviar=1\`,
-        // v9 · 11 dic 2026: al final, para que un fallo suyo no afecte a los anteriores.
-        \`https://internal.cron/api/campana-tick?key=\${key}&trigger=\${trig}\`,
       ];
       ctx.waitUntil((async () => {
         for (const u of rutas) {
@@ -101,6 +110,10 @@ const __solcaCronWrapper = {
         \`https://internal.cron/api/cv-process-pending?key=\${key}&trigger=\${trig}\`,
         \`https://internal.cron/api/cv-medida-process?key=\${key}&trigger=\${trig}\`,
       ];
+      // v10 · 11 dic 2026: correos de campaña solo en la ventana 15:30-15:34 UTC (9:30 en Mérida), y primero.
+      if (__solcaEnVentanaCampana(event.scheduledTime)) {
+        rutas.unshift(\`https://internal.cron/api/campana-tick?key=\${key}&trigger=\${trig}\`);
+      }
       ctx.waitUntil((async () => {
         for (const u of rutas) {
           try {

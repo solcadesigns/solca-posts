@@ -6,9 +6,10 @@ import type { CampanaId } from '../../lib/campanas-correo';
 export const prerender = false;
 
 /**
- * Calendario automático de los correos de campaña · 11 dic 2026. Lo llama el cron diario `0 15 * * *` (9:00 en
- * Mérida) desde scripts/patch-cron-handler.mjs (v9), en serie y después de los demás, con `?key=<STATS_KEY>` como
- * drip-tick. Según la fecha UTC del disparo:
+ * Calendario automático de los correos de campaña · 11 dic 2026. Lo llama el cron de cada 5 min (`*\/5 * * * *`)
+ * desde scripts/patch-cron-handler.mjs (v10), solo en el disparo de las 15:30 UTC (9:30 en Mérida) y antes de
+ * cv-process-pending y cv-medida-process, con `?key=<STATS_KEY>`. Va en ese disparo y no en el diario para no
+ * compartir el tope de operaciones KV por invocación con el drip y las encuestas. Según la fecha UTC del disparo:
  * - 2027-01-06: dry_run de `lanzamiento-ene-2027-comparar`, copia de prueba a hello@ y resumen a Oscar.
  * - 2027-01-07: envío real de `comparar`.
  * - 2027-01-13: lo mismo que el 6, para `lanzamiento-ene-2027-curso`.
@@ -81,7 +82,7 @@ const handler: APIRoute = async ({ request, locals, url }) => {
       await alertOscar(
         token,
         `[campaña] Revisión de ${campana}: ${dry.body.eligible ?? '?'} elegibles${bloqueos.length ? `, ${bloqueos.length} bloqueo(s)` : ''}`,
-        `Mañana a las 9:00 (Mérida) sale el envío real de ${campana} si no hay bloqueos.\n` +
+        `Mañana a las 9:30 (Mérida) sale el envío real de ${campana} si no hay bloqueos.\n` +
           `Revisa la copia de prueba que llegó a hello@ (tag ${campana}-prueba): ${prueba.body.result ?? prueba.status}. ` +
           `No des clic en "Darte de baja" de la copia.\n\nConteo (dry_run):\n${resumen(dry)}`,
         'campana-alert',

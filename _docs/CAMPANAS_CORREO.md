@@ -6,7 +6,7 @@ Campañas: `lanzamiento-ene-2027-comparar` y `lanzamiento-ene-2027-curso` (no va
 
 ## Flujo automático (no hay que correr nada)
 
-Después del deploy, el cron diario `0 15 * * *` (9:00 en Mérida) llama al final a `/api/campana-tick` (patch del cron v9). Según la fecha UTC:
+Después del deploy, el cron de cada 5 min (`*/5 * * * *`) llama a `/api/campana-tick` solo en el disparo de las 15:30 UTC (9:30 en Mérida), antes de `cv-process-pending` y `cv-medida-process` (patch del cron v10). Según la fecha UTC:
 
 | Fecha | Qué hace |
 |---|---|
@@ -16,7 +16,7 @@ Después del deploy, el cron diario `0 15 * * *` (9:00 en Mérida) llama al fina
 | jue 14 ene 2027 | envío real de `curso`; acepta hasta 1 compra del curso sin hash (confirmada por Oscar). Más de 1 o cualquier otro bloqueo: no sale y se avisa |
 | otra fecha | nada |
 
-Qué revisar el 6 y el 13: la copia en hello@ (enlaces, baja, cómo se ve) y el correo de resumen. Si algo está mal, hay que corregir y desplegar antes de las 9:00 del día siguiente. Si el cron se repite, el candado evita el reenvío. Los avisos llevan el tag `campana-alert`.
+Qué revisar el 6 y el 13: la copia en hello@ (enlaces, baja, cómo se ve) y el correo de resumen. Si algo está mal, hay que corregir y desplegar antes de las 9:30 del día siguiente. Si el cron se repite, el candado evita el reenvío. Los avisos llevan el tag `campana-alert`.
 
 `?fecha=AAAA-MM-DD` en `/api/campana-tick` solo sirve con el header `x-broadcast-secret` (pruebas); sin él se usa la fecha real.
 
@@ -78,5 +78,5 @@ El pie lleva `{{{ pm:unsubscribe }}}` en HTML y texto; Postmark lo reemplaza tam
 ## Riesgos aceptados
 
 - El candado vive en KV, que es de consistencia eventual: dos corridas casi simultáneas podrían pasar las dos. El cron dispara una vez al día; en el respaldo manual, un solo curl a la vez y nunca el mismo día y hora que el cron.
-- El cron diario corre drip-tick y las encuestas antes de la campaña en la misma invocación, y Cloudflare limita las operaciones KV por invocación (1,000). Si la audiencia se queda sin operaciones, el envío falla cerrado (`audience_failed` o `legacy_unread`) y avisa; entonces se usa el respaldo manual.
+- Operaciones KV: Cloudflare limita a 1,000 por invocación, y la audiencia de la campaña usa casi todo (tope interno de 980 menos la reserva del candado). Por eso el tick no va en el cron diario (drip y encuestas) sino en el de cada 5 min, y en esa ventana corre primero. Estimado leyendo el código (no medido en producción), con la cola vacía `cv-process-pending` y `cv-medida-process` gastan unas 4 operaciones en total (un `get` de `anthropic_paused` y un `list` cada uno); con la cola llena, hasta unas 60 y 100 respectivamente (leen hasta 20 y 50 entradas, uno o dos `get` por entrada) más unas pocas escrituras. Si la campaña agota el tope, esos dos fallan en ese disparo y reintentan en el siguiente (5 min). Si la audiencia se queda sin operaciones, el envío falla cerrado (`audience_failed` o `legacy_unread`) y avisa; entonces se usa el respaldo manual.
 - La exclusión de alumnos une por correo: quien compró el curso con otro correo distinto al de la lista puede recibir la oferta.
