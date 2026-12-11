@@ -41,7 +41,9 @@ export const prerender = false;
  * supresiones de Postmark (broadcast completo; outbound HardBounce/SpamComplaint) y consentimiento comercial
  * (decideMarketing con MARKETING_LEGACY_POLICY; `legacy_unread` no se envía). Mismos motivos en `excluded`.
  * Campaña del curso: además fuera quien ya compró el curso (D1 hotmart_eventos, compradoresCurso), motivo
- * `excluded.alumno`. Si esa consulta falla, el envío real no arranca (409); el dry_run lo reporta.
+ * `excluded.alumno`. Si esa consulta falla, el envío real no arranca (409); el dry_run lo reporta. También bloquean:
+ * cero hashes de alumno con compras en la tabla, y compras del curso sin comprador_hash salvo `?acepto_sin_hash=<n>`
+ * con n igual a ese conteo. Si falla la descarga de supresiones de Postmark, el envío real tampoco arranca.
  *
  * Una sola vez por campaña (candado `campana-lock:<campaña>`, sin correos en claro):
  * - Se reclama en estado `sending` con un `run_id` ANTES de leer la audiencia; una segunda corrida lo ve y se detiene.
@@ -142,6 +144,8 @@ export const POST: APIRoute = async ({ request, locals, url }) => {
 
   const dryRun = url.searchParams.get('dry_run') === '1';
   const resume = url.searchParams.get('resume') === '1';
+  const aceptoRaw = url.searchParams.get('acepto_sin_hash');
+  const aceptoSinHash = aceptoRaw !== null && /^\d+$/.test(aceptoRaw) ? Number(aceptoRaw) : null;
   const started = Date.now();
   const startedIso = new Date(started).toISOString();
   const lockKey = `campana-lock:${id}`;
@@ -208,10 +212,20 @@ export const POST: APIRoute = async ({ request, locals, url }) => {
     }
   }
 
-  // ── Audiencia: base + filtro comercial idéntico a blog-broadcast. ──
-  const base = await collectLeadBase(kv, token);
+  // ── Audiencia: base + filtro comercial idéntico a blog-broadcast. Si falla, se libera el candado y se avisa. ──
+  let base: Awaited<ReturnType<typeof collectLeadBase>>;
+  let mk: Awaited<ReturnType<typeof filterMarketingAudience>>;
+  try {
+    base = await collectLeadBase(kv, token);
+    mk = await filterMarketingAudience(kv, base, started, legacyPolicy(env), KV_OP_BUDGET - KV_RESERVED);
+  } catch (err) {
+    const msg = String((err as Error)?.message ?? err).slice(0, 200);
+    console.error('campana:audience-failed', msg);
+    if (!dryRun) await releaseClaim();
+    await alertOscar(token, `[campaña] No se pudo armar la audiencia de ${id}`, `Error: ${msg}\n\nNo se envió nada${dryRun ? ' (dry_run)' : '; el candado se liberó o restauró'}.`, 'campana-alert');
+    return jsonResponse({ skipped: true, reason: 'audience_failed', error: msg }, 503);
+  }
   const { counter } = base;
-  const mk = await filterMarketingAudience(kv, base, started, legacyPolicy(env), KV_OP_BUDGET - KV_RESERVED);
 
   // ── Alumnos del curso (solo campañas que los excluyen). ──
   let alumnos: AlumnosCurso | null = null;
@@ -278,6 +292,24 @@ export const POST: APIRoute = async ({ request, locals, url }) => {
 
   const blockers: string[] = [];
   if (alumnoCheck === 'failed') blockers.push(`No se pudo leer a los compradores del curso en D1 (${alumnoError}). La campaña del curso no sale sin excluirlos.`);
+  if (alumnos) {
+    // Hay compras del curso pero ningún hash: la exclusión no funcionaría (nombre de producto o columna rota).
+    const comprasCurso = alumnos.productos.filter((p) => p.cuenta_como_curso).reduce((n, p) => n + p.compradores, 0);
+    const comprasTotal = alumnos.productos.reduce((n, p) => n + p.compradores, 0);
+    if (alumnos.hashes.size === 0 && comprasTotal > 0) {
+      blockers.push(
+        `alumnos=0 con ${comprasTotal} compradores en hotmart_eventos (${comprasCurso} del curso): revisa alumno_check.productos (nombre del producto o CURSO_HOTMART_PRODUCT_ID).`,
+      );
+    }
+    // Compras del curso sin comprador_hash: se envía solo si Oscar acepta ese número exacto.
+    if (alumnos.compras_sin_hash > 0 && aceptoSinHash !== alumnos.compras_sin_hash) {
+      blockers.push(
+        `compras_sin_hash=${alumnos.compras_sin_hash}: esas personas no se pueden excluir. Para enviar igual agrega ?acepto_sin_hash=${alumnos.compras_sin_hash}.`,
+      );
+    }
+  }
+  // Sin la lista de supresiones no sale esta campaña (blog-broadcast sí sigue; aquí se prefirió no arriesgar).
+  if (base.suppressionErrors.length) blockers.push(`No se pudo descargar la lista de supresiones de Postmark (${base.suppressionErrors.join('; ')}).`);
   if (recipients.length > MAX_SENDS_PER_RUN) blockers.push(`eligible=${recipients.length} rebasa el tope de ${MAX_SENDS_PER_RUN} por corrida.`);
   if (counter.truncated) blockers.push('El listado de KV EMAILS llegó al tope de páginas.');
 
@@ -403,7 +435,6 @@ export const POST: APIRoute = async ({ request, locals, url }) => {
 
   const problems: string[] = [];
   if (aborted) problems.push(`Corrida abortada tras ${MAX_CONSECUTIVE_FAILS} fallos seguidos (no 406). Candado en sending; revisa Postmark y retoma con ?resume=1 después de 5 min.`);
-  if (base.suppressionErrors.length) problems.push(`No se pudo leer la lista de supresiones (${base.suppressionErrors.join('; ')}). Postmark rechaza a los suprimidos (failed_inactive=${failedInactive}).`);
   if (base.suppressionMaybeTruncated) problems.push('La lista de supresiones del stream broadcast trajo 500 o más registros: podría venir incompleta.');
   if (mk.excluded.legacy_unread > 0) problems.push(`${mk.excluded.legacy_unread} correos legado no se enviaron porque se agotó el tope de operaciones KV antes de verificar su país.`);
   if ((alumnos?.compras_sin_hash ?? 0) > 0) problems.push(`${alumnos?.compras_sin_hash} compras del curso no tienen comprador_hash (anteriores al 30 oct 2026): esas personas pudieron recibir el correo del curso.`);

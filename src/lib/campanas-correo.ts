@@ -8,7 +8,8 @@
  * Medición:
  * - Tag de Postmark = id de la campaña (aperturas y clics por tag en el reporte semanal, email_health).
  * - Enlaces al sitio con utm_source=email&utm_medium=broadcast&utm_campaign=<campaña>&utm_content=<enlace>.
- * - Enlace a Hotmart con sck=broadcast-<campaña>-<enlace> (Hotmart guarda sck, no utm; lib/hotmart-origen.ts).
+ * - Enlace a Hotmart con sck=broadcast-<campaña>-<enlace> y src con el mismo valor (Hotmart no guarda utm;
+ *   lib/hotmart-origen.ts).
  *
  * Baja: `{{{ pm:unsubscribe }}}` en HTML y texto. Postmark lo reemplaza por su enlace de baja en mensajes del stream
  * broadcast también sin plantilla ("You can add an unsubscribe placeholder in the HTML and Plain Text copy of your
@@ -49,9 +50,13 @@ export function urlSitio(origin: string, path: string, campana: CampanaId, conte
   return `${origin}${path}?${q.toString()}`;
 }
 
-/** HotLink del curso con sck (Hotmart no guarda utm). */
+/**
+ * HotLink del curso con sck y src (Hotmart no guarda utm). Va el mismo valor en los dos: el reporte semanal toma
+ * sck primero y src si no llega (lib/hotmart-origen.ts); el HotLink puede quitar los guiones de src.
+ */
 export function urlCursoHotmart(campana: CampanaId, content: string): string {
-  return `https://go.hotmart.com/${CURSO_HOTMART_ID}?sck=broadcast-${campana}-${content}`;
+  const v = `broadcast-${campana}-${content}`;
+  return `https://go.hotmart.com/${CURSO_HOTMART_ID}?sck=${v}&src=${v}`;
 }
 
 export const CAMPANAS: Record<CampanaId, CampanaCorreo> = {
