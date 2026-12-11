@@ -21,6 +21,8 @@
  *     fallo de la primera no impide la segunda.
  *     v8 · 24 nov 2026: el diario (0 15) llama también a /api/encuesta-curso-tick (correos de 30 y 90 días del curso V2.0;
  *       &enviar=1 porque el tick simula en cualquier host que no sea solcaciencia.com).
+ *     v9 · 11 dic 2026: el diario (0 15) llama al final a /api/campana-tick (correos de campaña de enero 2027: revisión
+ *       y envío según la fecha; fuera de esas fechas no hace nada). Va último para que un fallo suyo no afecte a los demás.
  *
  * Por qué un patch post-build: el adapter de Astro solo expone `fetch`. No hay
  * forma documentada de añadir otros handlers (scheduled, queue, etc.) desde
@@ -40,11 +42,11 @@ import { dirname, resolve } from 'node:path';
 const __dirname = dirname(fileURLToPath(import.meta.url));
 const WORKER_INDEX = resolve(__dirname, '..', 'dist', '_worker.js', 'index.js');
 
-const PATCH_MARKER = '/* SOLCA_CRON_PATCH_v8 */';
+const PATCH_MARKER = '/* SOLCA_CRON_PATCH_v9 */';
 
 const PATCH = `
 ${PATCH_MARKER}
-// Wrapper inyectado por scripts/patch-cron-handler.mjs (v8: el cron diario también envía la encuesta de 14 días y los correos de 30/90 días del curso).
+// Wrapper inyectado por scripts/patch-cron-handler.mjs (v9: el cron diario también envía la encuesta de 14 días, los correos de 30/90 días del curso y, al final, los correos de campaña programados).
 // Reemplaza el default export del Astro worker con un módulo que expone
 // AMBOS handlers: fetch (delegado al original) y scheduled (rutea por cron
 // pattern a endpoints internos, sin ir por HTTP externa).
@@ -75,6 +77,8 @@ const __solcaCronWrapper = {
         \`https://internal.cron/api/drip-tick?key=\${key}&trigger=\${trig}\`,
         \`https://internal.cron/api/encuesta-resultado-tick?key=\${key}&trigger=\${trig}\`,
         \`https://internal.cron/api/encuesta-curso-tick?key=\${key}&trigger=\${trig}&enviar=1\`,
+        // v9 · 11 dic 2026: al final, para que un fallo suyo no afecte a los anteriores.
+        \`https://internal.cron/api/campana-tick?key=\${key}&trigger=\${trig}\`,
       ];
       ctx.waitUntil((async () => {
         for (const u of rutas) {

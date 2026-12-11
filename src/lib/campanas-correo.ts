@@ -90,10 +90,6 @@ export const CAMPANAS: Record<CampanaId, CampanaCorreo> = {
           'Con una vacante que te interese, te enviamos por correo tu CV redactado para ella, en Word editable y en español o inglés según la vacante, con un resumen de qué requisitos cumples, cuáles en parte y cuáles no. No agrega experiencia que no diste: lo que falta queda marcado como "no cumple".',
       },
       { t: 'boton', etiqueta: 'Ver CV a la medida', url: urlSitio(origin, '/cv-a-la-medida/', 'lanzamiento-ene-2027-comparar', 'cvm') },
-      {
-        t: 'nota',
-        texto: 'Las dos usan inteligencia artificial y pueden equivocarse, así que revisa el resultado antes de enviarlo. No garantizan entrevistas.',
-      },
     ],
   },
   'lanzamiento-ene-2027-curso': {
@@ -125,11 +121,6 @@ export const CAMPANAS: Record<CampanaId, CampanaCorreo> = {
       { t: 'boton', etiqueta: 'Ver el curso', url: urlCursoHotmart('lanzamiento-ene-2027-curso', 'boton') },
       { t: 'p', texto: 'Si prefieres empezar por una vacante concreta, compara gratis tu CV con ella:' },
       { t: 'boton', etiqueta: 'Comparar mi CV', url: urlSitio(origin, '/comparar-cv/', 'lanzamiento-ene-2027-curso', 'comparar') },
-      {
-        t: 'nota',
-        texto:
-          'El curso ofrece herramientas y metodología para preparar tu candidatura; no garantiza entrevistas ni ofertas de empleo. Las lecciones usan narración generada con inteligencia artificial.',
-      },
     ],
   },
 };

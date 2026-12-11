@@ -1,10 +1,30 @@
 # Correos de campaña a la lista propia
 
-Envío de correos de campaña a KV `EMAILS` por el stream `broadcast` de Postmark, solo a contactos con permiso comercial. Los dispara Oscar a mano. Endpoint: `POST /api/campana-correo`. Textos y configuración: `src/lib/campanas-correo.ts` (copiados de `estrategia-linkedin/lanzamiento-ene-2027/correos.md`).
+Envío de correos de campaña a KV `EMAILS` por el stream `broadcast` de Postmark, solo a contactos con permiso comercial. Textos y configuración: `src/lib/campanas-correo.ts` (copiados de `estrategia-linkedin/lanzamiento-ene-2027/correos.md`). Lógica de envío: `src/lib/campana-envio.ts`.
 
-Campañas disponibles: `lanzamiento-ene-2027-comparar` (jue 7 ene 2027) y `lanzamiento-ene-2027-curso` (jue 14 ene 2027; no va a quien ya compró el curso).
+Campañas: `lanzamiento-ene-2027-comparar` y `lanzamiento-ene-2027-curso` (no va a quien ya compró el curso).
 
-## Comandos
+## Flujo automático (no hay que correr nada)
+
+Después del deploy, el cron diario `0 15 * * *` (9:00 en Mérida) llama al final a `/api/campana-tick` (patch del cron v9). Según la fecha UTC:
+
+| Fecha | Qué hace |
+|---|---|
+| mié 6 ene 2027 | dry_run de `comparar`, copia de prueba a hello@ y correo a Oscar con conteos, exclusiones y bloqueos |
+| jue 7 ene 2027 | envío real de `comparar` y aviso a Oscar con el resultado |
+| mié 13 ene 2027 | lo mismo que el 6, para `curso` |
+| jue 14 ene 2027 | envío real de `curso`; acepta hasta 1 compra del curso sin hash (confirmada por Oscar). Más de 1 o cualquier otro bloqueo: no sale y se avisa |
+| otra fecha | nada |
+
+Qué revisar el 6 y el 13: la copia en hello@ (enlaces, baja, cómo se ve) y el correo de resumen. Si algo está mal, hay que corregir y desplegar antes de las 9:00 del día siguiente. Si el cron se repite, el candado evita el reenvío. Los avisos llevan el tag `campana-alert`.
+
+`?fecha=AAAA-MM-DD` en `/api/campana-tick` solo sirve con el header `x-broadcast-secret` (pruebas); sin él se usa la fecha real.
+
+## Respaldo manual
+
+Solo si el flujo automático falló (el aviso lo dice).
+
+### Comandos
 
 Antes: `export BROADCAST_SECRET='...'` en la terminal (no se escribe en ningún archivo). Cambia `CAMPANA` por la que toque.
 
@@ -57,5 +77,6 @@ El pie lleva `{{{ pm:unsubscribe }}}` en HTML y texto; Postmark lo reemplaza tam
 
 ## Riesgos aceptados
 
-- El candado vive en KV, que es de consistencia eventual: dos curl casi simultáneos podrían pasar los dos. Regla: un solo curl a la vez y esperar su respuesta antes de otro.
+- El candado vive en KV, que es de consistencia eventual: dos corridas casi simultáneas podrían pasar las dos. El cron dispara una vez al día; en el respaldo manual, un solo curl a la vez y nunca el mismo día y hora que el cron.
+- El cron diario corre drip-tick y las encuestas antes de la campaña en la misma invocación, y Cloudflare limita las operaciones KV por invocación (1,000). Si la audiencia se queda sin operaciones, el envío falla cerrado (`audience_failed` o `legacy_unread`) y avisa; entonces se usa el respaldo manual.
 - La exclusión de alumnos une por correo: quien compró el curso con otro correo distinto al de la lista puede recibir la oferta.
