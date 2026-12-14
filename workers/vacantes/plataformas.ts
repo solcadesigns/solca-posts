@@ -328,7 +328,7 @@ export function rutasDe(f: Fuente): { origen: string; rutas: string[] } {
     };
   }
   if (f.plataforma === 'novartis') {
-    return { origen: new URL(f.base).origin, rutas: [`${NV_RUTA_LISTA}LOC_MX${NV_ORDEN}&page=0`, '/careers/career-search/job/details/req-1-x'] };
+    return { origen: new URL(f.base).origin, rutas: [`${NV_RUTA_LISTA}LOC_MX${NV_ORDEN}&page=0`, `${NV_RUTA_LISTA}LOC_MX${NV_ORDEN_INVERSO}&page=0`, '/careers/career-search/job/details/req-1-x'] };
   }
   const sitios = [f.site, ...(f.sitiosExtra ?? [])];
   return { origen: `https://${f.host}`, rutas: sitios.flatMap((s) => [`/wday/cxs/${f.tenant}/${s}/jobs`, `/wday/cxs/${f.tenant}/${s}/job/x`]) };
@@ -1282,6 +1282,11 @@ export const NV_RUTA_LISTA = '/careers/career-search?country%5B0%5D=';
  * vacantes repetía una en la página 2; los 7 países dieron 53 de 62). Con orden por título, 62 de 62.
  */
 const NV_ORDEN = '&sort=asc&order=Title';
+/**
+ * Orden inverso, solo si la primera pasada no llega al total: el portal a veces repite una fila en el corte entre dos
+ * páginas y omite otra (14 dic 2026: España, 44 anunciadas y 43 distintas; en orden inverso salió la que faltaba).
+ */
+const NV_ORDEN_INVERSO = '&sort=desc&order=Title';
 const NV_PAIS: Record<PaisObjetivo, string> = { mx: 'LOC_MX', br: 'LOC_BR', ar: 'LOC_AR', co: 'LOC_CO', cl: 'LOC_CL', pe: 'LOC_PE', es: 'LOC_ES' };
 const NV_MAX_PAGINAS = 40;
 
@@ -1319,7 +1324,7 @@ export function paginaNV(html: string): { total: number | null; filas: Array<{ r
 /**
  * Listado de Novartis: una búsqueda por país (así una vacante con ubicación alternativa en uno de los 7 sabe de cuál es;
  * la ficha solo trae la sede). Id: novartis:REQ-<número>, el mismo que daba Workday. Completo si en cada país se vieron
- * tantas filas distintas como el total. Sin vacantes en un país, la página dice "Showing 0 results" o no trae filas.
+ * tantas filas distintas como el total; si faltan, se repite en orden inverso y se juntan las dos pasadas. Sin vacantes en un país, la página dice "Showing 0 results" o no trae filas.
  */
 async function listarNV(f: FuenteNovartis, limite: number): Promise<Listado> {
   const origen = new URL(f.base).origin;
@@ -1331,35 +1336,41 @@ async function listarNV(f: FuenteNovartis, limite: number): Promise<Listado> {
   for (const p of PAISES_OBJETIVO) {
     let total: number | null = null;
     const delPais = new Set<string>();
-    for (let pagina = 0; pagina < NV_MAX_PAGINAS; pagina++) {
-      if (Date.now() > limite) return { items: [...items.values()], completo: false };
-      const html = await getTextoLento(`${f.base}${NV_RUTA_LISTA}${NV_PAIS[p]}${NV_ORDEN}&page=${pagina}`);
-      const pg = paginaNV(html);
-      if (pagina === 0) {
-        total = pg.total ?? (pg.filas.length === 0 && /career-search/.test(html) && /views-view-table|view-empty|No results/i.test(html) ? 0 : null);
-        if (total === null) throw new Error(`búsqueda de Novartis sin total (${p}, plantilla desconocida)`);
-        if (total === 0) break;
-        if (!pg.filas.length) throw new Error(`búsqueda de Novartis sin filas (${p}, plantilla desconocida)`);
-      }
-      let nuevas = 0;
-      for (const x of pg.filas) {
-        if (delPais.has(x.req)) continue;
-        delPais.add(x.req);
-        nuevas++;
-        if (!x.titulo || RX_PRUEBA.test(x.titulo)) continue;
-        const id = `${f.id}:${x.req}`;
-        const previo = items.get(id);
-        if (previo) {
-          const ref = previo.ref as JobNV;
-          if (!ref.paises.includes(p)) ref.paises.push(p);
-          continue;
+    for (const orden of [NV_ORDEN, NV_ORDEN_INVERSO]) {
+      const pasada = new Set<string>();
+      for (let pagina = 0; pagina < NV_MAX_PAGINAS; pagina++) {
+        if (Date.now() > limite) return { items: [...items.values()], completo: false };
+        const html = await getTextoLento(`${f.base}${NV_RUTA_LISTA}${NV_PAIS[p]}${orden}&page=${pagina}`);
+        const pg = paginaNV(html);
+        if (pagina === 0 && orden === NV_ORDEN) {
+          total = pg.total ?? (pg.filas.length === 0 && /career-search/.test(html) && /views-view-table|view-empty|No results/i.test(html) ? 0 : null);
+          if (total === null) throw new Error(`búsqueda de Novartis sin total (${p}, plantilla desconocida)`);
+          if (total === 0) break;
+          if (!pg.filas.length) throw new Error(`búsqueda de Novartis sin filas (${p}, plantilla desconocida)`);
         }
-        items.set(id, {
-          id, titulo: x.titulo, llave: 'req', url: `${origen}${x.ruta}`,
-          ref: { ruta: x.ruta, titulo: x.titulo, ubicacion: [x.sitio, x.pais].filter(Boolean).join(', '), fecha: x.fecha, paises: [p] } satisfies JobNV,
-        });
+        let nuevas = 0; // filas no vistas en esta pasada: la inversa empieza por vacantes ya conocidas y debe seguir
+        for (const x of pg.filas) {
+          if (pasada.has(x.req)) continue;
+          pasada.add(x.req);
+          nuevas++;
+          if (delPais.has(x.req)) continue;
+          delPais.add(x.req);
+          if (!x.titulo || RX_PRUEBA.test(x.titulo)) continue;
+          const id = `${f.id}:${x.req}`;
+          const previo = items.get(id);
+          if (previo) {
+            const ref = previo.ref as JobNV;
+            if (!ref.paises.includes(p)) ref.paises.push(p);
+            continue;
+          }
+          items.set(id, {
+            id, titulo: x.titulo, llave: 'req', url: `${origen}${x.ruta}`,
+            ref: { ruta: x.ruta, titulo: x.titulo, ubicacion: [x.sitio, x.pais].filter(Boolean).join(', '), fecha: x.fecha, paises: [p] } satisfies JobNV,
+          });
+        }
+        if (delPais.size >= (total ?? 0) || nuevas === 0) break;
       }
-      if (delPais.size >= (total ?? 0) || nuevas === 0) break;
+      if (delPais.size >= (total ?? 0)) break;
     }
     totalGlobal += total ?? 0;
     totalesPais[p] = total ?? 0;

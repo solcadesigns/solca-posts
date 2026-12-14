@@ -202,6 +202,34 @@ await prueba('listar Novartis: orden por título, paginación desde 0 y completo
     assert.equal(pedidas.length, 7);
   });
 });
+await prueba('listar Novartis: si el corte entre páginas omite una fila, la recupera en orden inverso', async () => {
+  const lista = fx('novartis/lista-7paises-p0.html');
+  const vacio = lista.replace(/Showing\s+62\s+results/, 'Showing 0 results').replace(/<table[\s\S]*<\/table>/, '');
+  const fila = (n) => `<tr><td><a href="/careers/career-search/job/details/req-${n}-x">Puesto ${n}</a></td></tr>`;
+  const pag = (total, ns) => `<p>Showing ${total} results</p><table>${ns.map(fila).join('')}</table>`;
+  const caso = (total) => ({
+    // Ascendente: la 2 se repite y la 4 no sale. Inverso: la primera página solo trae conocidas.
+    'LOC_MX&sort=asc&order=Title&page=0': pag(total, [1, 2]),
+    'LOC_MX&sort=asc&order=Title&page=1': pag(total, [2, 3]),
+    'LOC_MX&sort=asc&order=Title&page=': pag(total, []),
+    'LOC_MX&sort=desc&order=Title&page=0': pag(total, [3, 2]),
+    'LOC_MX&sort=desc&order=Title&page=1': pag(total, [4, 1]),
+    'LOC_MX&sort=desc&order=Title&page=': pag(total, []),
+    'career-search?': vacio,
+  });
+  await conPortal(caso(4), async (pedidas) => {
+    const l = await m.listar(fuente('novartis'));
+    assert.equal(l.completo, true);
+    assert.deepEqual(l.items.map((x) => x.id).sort(), [1, 2, 3, 4].map((n) => `novartis:REQ-${n}`));
+    assert.ok(pedidas.filter((u) => u.includes('sort=desc')).every((u) => u.includes('LOC_MX')));
+  });
+  // Si ni con las dos pasadas se llega al total, sigue incompleto y no cierra nada.
+  await conPortal(caso(5), async () => {
+    const l = await m.listar(fuente('novartis'));
+    assert.equal(l.completo, false);
+    assert.equal(l.items.length, 4);
+  });
+});
 await prueba('detalle Novartis: JSON-LD con requisición, fecha y país ISO', async () => {
   const ref = { ruta: '/careers/career-search/job/details/req-10068634-medical-information-agent', titulo: 'Medical Information Agent', ubicacion: 'Mexico', fecha: null, paises: ['mx'] };
   await conPortal({ 'req-10068634': fx('novartis/ficha.html') }, async () => {
