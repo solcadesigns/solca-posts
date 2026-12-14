@@ -17,6 +17,8 @@ Inspiración: https://bertamunoz02.github.io/busqueda_empleo/. Su repositorio no
 | Pieza | Archivo |
 |---|---|
 | Fuentes (15 en la v1, todas Workday; plataformas en "Fuentes evaluadas" y "Portales propios en lugar de Workday") | `src/lib/vacantes-fuentes.ts` |
+
+**Decisión de Oscar (14 dic 2026):** Sanofi e ICON se leen por sus páginas de localidad (`/location/...`), que su robots.txt permite y que publican en su sitemap; `/search-jobs/` sigue sin leerse. El criterio es el robots.txt tal como está escrito, por ruta. Pendiente: reevaluar Parexel y Takeda (excluidas el 23 oct) con este mismo criterio.
 | Clasificación por rol y nivel (reglas sobre el título, sin IA) | `src/lib/vacantes-clasificar.ts` |
 | Lector (worker `solca-vacantes`; cron diario 11:00 UTC y cron de Workday los lunes cada hora de 11:20 a 23:20 UTC) | `workers/vacantes/index.ts`, `workers/vacantes/plataformas.ts`, `workers/vacantes/wrangler.jsonc` |
 | Pruebas offline | `scripts/test-vacantes-*.mjs` (fixtures recortadas de respuestas reales en `scripts/fixtures/`) |
