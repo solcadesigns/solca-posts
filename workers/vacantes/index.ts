@@ -25,6 +25,8 @@ import { DESCRIPTORES_VERSION, extraerDescriptores, type Descriptores } from '..
 import { agruparSimilares, grupoBase, tituloDup } from '../../src/lib/vacantes-duplicados';
 import { reglasMinimas, soltarCandado, tomarCandado } from '../../src/lib/vacantes-candado';
 import { aliasDe, detalle, listar, robotsPermite, rutasDe, type ItemListado } from './plataformas';
+// Los crons y la selección de Workday viven en crons.ts: workerd no acepta exportar constantes desde el módulo principal.
+import { CRON_DIARIO, CRON_WORKDAY, fuentesWorkdayPendientes } from './crons';
 
 interface Env {
   DB: D1Database;
@@ -32,14 +34,18 @@ interface Env {
 }
 
 const MAX_NEW_DETAILS = 400; // detalles nuevos por fuente y corrida; el resto entra en la siguiente lectura de la fuente
-// Desde el 14 dic 2026 todas las plataformas piden una ficha a la vez con pausa (~1.5 a 2 s cada una, Workday incluido):
+// Desde el 14 dic 2026 todas las plataformas piden una ficha a la vez con pausa (1 s, 0.4 s en Phenom; unos 1 a 2 s por ficha con la respuesta):
 // en el cron se limita para caber en 15 min. Jibe no pide fichas (la descripción viene en el listado).
 const MAX_NEW_DETAILS_CRON = 120;
 const FALLAS_SEGUIDAS_MAX = 5; // tras 5 fichas fallidas seguidas se corta la fuente (portal caído o bloqueando)
-
-/** Crons de wrangler.jsonc (14 dic 2026). Deben coincidir con el texto exacto de `triggers.crons`. */
-export const CRON_DIARIO = '0 11 * * *';
-export const CRON_WORKDAY = '20 11-23 * * 1';
+// Fichas con id provisional (TalentBrew) que no se pudieron resolver (14 dic 2026). Pocas se toleran: la lectura sigue
+// 'ok' y cierra. Una ficha rota (sin JSON-LD, sin requisición, 404 o 410) en 3 días seguidos de lectura se descarta
+// (vacantes_descartadas) para no dejar la fuente parcial para siempre, y se vuelve a probar a los 14 días. El contador
+// vive en la misma tabla con id 'fallo:<id del listado>'. Un 429, un 5xx o una falla de red no cuentan: son pasajeros.
+const SIN_RESOLVER_TOLERADAS = 2;
+const SIN_RESOLVER_PROPORCION = 0.05;
+const FICHA_FALLAS_DESCARTE = 3;
+const FICHA_DESCARTE_DIAS = 14;
 
 interface Opciones {
   limite: number; // Date.now() a partir del cual ya no se piden fichas (el cron tiene 15 min de reloj)
@@ -52,6 +58,25 @@ interface Opciones {
 function mismoTitulo(a: string, b: string): boolean {
   const n = (t: string) => t.normalize('NFC').toLowerCase().replace(/&amp;/g, '&').replace(/\s+/g, ' ').trim();
   return n(a) === n(b);
+}
+
+/** Host de una URL, o null si no se puede leer. */
+function hostDe(url: string | null | undefined): string | null {
+  try {
+    return url ? new URL(url).host : null;
+  } catch {
+    return null;
+  }
+}
+
+const esUrlWorkday = (url: string | null | undefined) => hostDe(url)?.endsWith('.myworkdayjobs.com') ?? false;
+
+/** Motivo de una ficha rota de forma estable, o null si la falla puede ser pasajera (429, 5xx, red). */
+function motivoFicha(err: unknown): string | null {
+  const m = String(err);
+  if (/sin JobPosting/.test(m)) return 'ficha_sin_jsonld';
+  if (/sin requisición/.test(m)) return 'ficha_sin_requisicion';
+  return /HTTP (404|410)\b/.test(m) ? 'ficha_no_existe' : null;
 }
 
 /** Sentencias que guardan los descriptores de una vacante (columnas + etiquetas). */
@@ -175,11 +200,12 @@ interface Resultado {
 
 async function leerFuente(env: Env, f: Fuente, ahora: string, opt: Opciones): Promise<Resultado> {
   const res: Resultado = { fuente: f.id, estado: 'ok', vistas: 0, nuevas: 0, cerradas: 0 };
+  let ultimaOk: string | null = null;
   try {
     // 0. robots.txt: si el portal prohíbe las rutas que usamos, la fuente se salta (y se registra).
     const { origen, rutas } = rutasDe(f);
-    const robots = await robotsPermite(origen, rutas);
-    if (!robots.ok) throw new Error(robots.regla?.startsWith('sin confirmar') ? `robots.txt ${robots.regla}` : `robots.txt lo prohíbe: ${robots.regla}`);
+    const robots = await robotsPermite(origen, rutas, opt.limite + 90 * 1000);
+    if (!robots.ok) throw new Error(/^(sin confirmar|robots\.txt)/.test(robots.regla ?? '') ? robots.regla : `robots.txt lo prohíbe: ${robots.regla}`);
 
     // 1. Listado completo de los países objetivo. Una lectura incompleta no cierra nada.
     // El listado tiene 90 s más que las fichas: después ya no cabe en los 15 min del cron (SuccessFactors pagina 36 veces).
@@ -198,7 +224,7 @@ async function leerFuente(env: Env, f: Fuente, ahora: string, opt: Opciones): Pr
          AND ts >= COALESCE((SELECT MAX(ts) FROM vacantes_corridas WHERE fuente = ?1 AND estado = 'ok' AND error LIKE 'aceptada%'), '')
        ORDER BY ts DESC LIMIT 7`,
     ).bind(f.id).all<{ vistas: number; ts: string }>();
-    const ultimaOk = ((previas.results ?? []) as Array<{ ts: string }>)[0]?.ts ?? null;
+    ultimaOk = ((previas.results ?? []) as Array<{ ts: string }>)[0]?.ts ?? null;
     const historico = ((previas.results ?? []) as Array<{ vistas: number }>).map((r) => r.vistas).sort((a, b) => a - b);
     const primeraLectura = historico.length === 0;
     if (historico.length >= 3) {
@@ -211,17 +237,31 @@ async function leerFuente(env: Env, f: Fuente, ahora: string, opt: Opciones): Pr
     }
 
     // 2. Cuáles ya conocemos (guardadas o descartadas antes).
-    const conocidas = new Map<string, { titulo: string; activa: number }>();
+    type Fila = { id: string; titulo: string; activa: number; url: string | null; paises: string | null };
+    const conocidas = new Map<string, { titulo: string; activa: number; url: string | null }>();
     const porAlias = new Map<string, string>(); // id del portal (en la URL guardada) → id de la vacante
-    const rows = await env.DB.prepare('SELECT id, titulo, activa, url FROM vacantes WHERE fuente = ?').bind(f.id).all<{ id: string; titulo: string; activa: number; url: string | null }>();
-    for (const r of (rows.results ?? []) as Array<{ id: string; titulo: string; activa: number; url: string | null }>) {
-      conocidas.set(r.id, { titulo: r.titulo, activa: r.activa });
+    // Vacantes guardadas con llave de ruta cuya ruta termina en la requisición (ICON por Workday:
+    // icon:/job/Mexico-Mexico-City/Facilities---Admin-Coordinator_JR158444): fuente:<requisición> → id guardado.
+    const porReqEnRuta = new Map<string, string>();
+    const activasEnD1: Fila[] = [];
+    const rows = await env.DB.prepare('SELECT id, titulo, activa, url, paises FROM vacantes WHERE fuente = ?').bind(f.id).all<Fila>();
+    for (const r of (rows.results ?? []) as Fila[]) {
+      conocidas.set(r.id, { titulo: r.titulo, activa: r.activa, url: r.url });
       const alias = aliasDe(f, r.url);
       if (alias) porAlias.set(alias, r.id);
+      const req = r.id.slice(f.id.length + 1).match(/^\/.*_([A-Za-z]{0,4}-?\d{4,})$/)?.[1];
+      if (req) porReqEnRuta.set(`${f.id}:${req}`, r.id);
+      if (r.activa) activasEnD1.push(r);
     }
+    // Cambio de plataforma en curso (14 dic 2026): la fuente ya no se lee por Workday y quedan activas con URL de Workday.
+    // Las altas, reaperturas y cierres que salen de ese cambio llevan valor 'cambio_plataforma' en vacantes_ciclo, para no
+    // contarlos como movimiento del mercado.
+    const cambioEnCurso = !esSemanal(f) && activasEnD1.some((r) => esUrlWorkday(r.url));
+    const valorCambio = (url: string | null | undefined) => (!esSemanal(f) && esUrlWorkday(url) ? 'cambio_plataforma' : null);
     // Plataformas cuyo listado no trae la requisición (TalentBrew, 14 dic 2026): si la URL guardada de una vacante es la
     // ficha de este portal, el id del portal ya dice cuál es. Las demás quedan con id provisional y se resuelven al leer su
     // ficha (paso 4). Así las vacantes guardadas en la época de Workday conservan su id (fuente:<requisición>).
+    const resueltas = new Set<string>(); // ids definitivos ya vistos en esta lectura (por URL guardada o por su ficha)
     for (const x of listado.items) {
       if (!x.porFicha || !x.alias) continue;
       const id = porAlias.get(x.alias);
@@ -230,11 +270,18 @@ async function leerFuente(env: Env, f: Fuente, ahora: string, opt: Opciones): Pr
       x.id = id;
       x.porFicha = false;
       vistos.set(id, x);
+      // Otra publicación del portal con la misma requisición (AstraZeneca) se resuelve a este id: no le cambia la URL.
+      resueltas.add(id);
     }
     const ciclo = env.DB.prepare('INSERT INTO vacantes_ciclo (vacante_id, ts, evento, valor) VALUES (?, ?, ?, ?)');
     const descartadas = new Set<string>();
-    const desc = await env.DB.prepare('SELECT id FROM vacantes_descartadas WHERE fuente = ?').bind(f.id).all<{ id: string }>();
-    for (const r of (desc.results ?? []) as Array<{ id: string }>) descartadas.add(r.id);
+    const fallos = new Map<string, { n: number; dia: string }>(); // id del listado → días seguidos con la ficha rota
+    const caduca = new Date(Date.parse(ahora) - FICHA_DESCARTE_DIAS * 86400 * 1000).toISOString();
+    const desc = await env.DB.prepare('SELECT id, motivo, ts FROM vacantes_descartadas WHERE fuente = ?').bind(f.id).all<{ id: string; motivo: string; ts: string }>();
+    for (const r of (desc.results ?? []) as Array<{ id: string; motivo: string; ts: string }>) {
+      if (r.id.startsWith('fallo:')) fallos.set(r.id.slice(6), { n: Number(r.motivo.match(/^fallo:(\d+)/)?.[1] ?? 0), dia: r.ts.slice(0, 10) });
+      else if (!r.motivo.startsWith('ficha_') || r.ts >= caduca) descartadas.add(r.id);
+    }
 
     // 3. Las conocidas que siguen publicadas: actualizar última vez (y reabrir si estaban cerradas).
     // Si la empresa cambió el título, se actualiza y se marca para reclasificar.
@@ -244,6 +291,7 @@ async function leerFuente(env: Env, f: Fuente, ahora: string, opt: Opciones): Pr
       // clasificacion_version vacía (no NULL: la columna es NOT NULL) para que reprocesar la tome.
       "UPDATE vacantes SET ultima_vez = ?, activa = 1, fecha_cierre = NULL, titulo = ?, clasificacion_version = '', descriptores_version = NULL WHERE id = ?",
     );
+    const updUrl = env.DB.prepare('UPDATE vacantes SET url = ? WHERE id = ?');
     const stmtsSiguen: D1PreparedStatement[] = [];
     for (const id of siguen) {
       const previa = conocidas.get(id)!;
@@ -253,7 +301,12 @@ async function leerFuente(env: Env, f: Fuente, ahora: string, opt: Opciones): Pr
       } else {
         stmtsSiguen.push(upd.bind(ahora, id));
       }
-      if (previa.activa === 0) stmtsSiguen.push(ciclo.bind(id, ahora, 'reapertura', null));
+      if (previa.activa === 0) stmtsSiguen.push(ciclo.bind(id, ahora, 'reapertura', valorCambio(previa.url)));
+      // Cambio de plataforma (14 dic 2026): la URL guardada es de otro sitio (Workday) y el listado conoce la del portal.
+      const nuevaUrl = vistos.get(id)!.url;
+      if (nuevaUrl && valorCambio(previa.url)) {
+        stmtsSiguen.push(updUrl.bind(nuevaUrl, id), ciclo.bind(id, ahora, 'cambio_plataforma', previa.url)); // la URL anterior queda en el historial
+      }
     }
     for (let i = 0; i < stmtsSiguen.length; i += 50) await env.DB.batch(stmtsSiguen.slice(i, i + 50));
 
@@ -274,8 +327,12 @@ async function leerFuente(env: Env, f: Fuente, ahora: string, opt: Opciones): Pr
     let insertadas = 0;
     let cortado = false;
     let fallasSeguidas = 0;
-    let sinResolver = 0; // fichas con id provisional que no se pudieron leer: no se sabe qué vacante son, no se cierra nada
-    const resueltas = new Set<string>(); // ids definitivos vistos por su ficha en esta lectura
+    // Fichas con id provisional que no se pudieron resolver: no se sabe qué vacante son.
+    const sinResolver: Array<{ id: string; titulo: string; motivo: string | null }> = [];
+    const upsDesc = env.DB.prepare(
+      'INSERT INTO vacantes_descartadas (id, fuente, ts, motivo) VALUES (?, ?, ?, ?) ON CONFLICT(id) DO UPDATE SET ts = excluded.ts, motivo = excluded.motivo',
+    );
+    const delFallo = env.DB.prepare('DELETE FROM vacantes_descartadas WHERE id = ?');
     const updVista = env.DB.prepare('UPDATE vacantes SET ultima_vez = ?, activa = 1, fecha_cierre = NULL, url = ? WHERE id = ?');
     const updVistaTitulo = env.DB.prepare(
       "UPDATE vacantes SET ultima_vez = ?, activa = 1, fecha_cierre = NULL, url = ?, titulo = ?, clasificacion_version = '', descriptores_version = NULL WHERE id = ?",
@@ -297,8 +354,12 @@ async function leerFuente(env: Env, f: Fuente, ahora: string, opt: Opciones): Pr
         if (!d) return;
         let id = idListado;
         if (x.porFicha) {
-          // Id definitivo con la requisición de la ficha. Sin requisición, el del portal (llave 'ruta').
-          id = d.llave ? `${f.id}:${d.llave}` : idListado;
+          // Id definitivo con la requisición de la ficha. Sin requisición no se sabe qué vacante es: cuenta como sin
+          // resolver (no se guarda con el id del portal, que duplicaría la de Workday).
+          if (!d.llave) throw new Error(`ficha sin requisición ${d.url}`);
+          if (fallos.has(idListado)) pendientes.push(delFallo.bind(`fallo:${idListado}`));
+          id = `${f.id}:${d.llave}`;
+          if (!conocidas.has(id) && porReqEnRuta.has(id)) id = porReqEnRuta.get(id)!;
           if (resueltas.has(id)) return; // dos publicaciones del portal con la misma requisición: una sola vacante
           resueltas.add(id);
           const previa = conocidas.get(id);
@@ -310,11 +371,12 @@ async function leerFuente(env: Env, f: Fuente, ahora: string, opt: Opciones): Pr
             } else {
               pendientes.push(updVista.bind(ahora, d.url, id));
             }
-            if (previa.activa === 0) pendientes.push(ciclo.bind(id, ahora, 'reapertura', null));
+            if (previa.activa === 0) pendientes.push(ciclo.bind(id, ahora, 'reapertura', valorCambio(previa.url)));
+            if (valorCambio(previa.url)) pendientes.push(ciclo.bind(id, ahora, 'cambio_plataforma', previa.url));
             await vaciar();
             return;
           }
-          if (id !== idListado && descartadas.has(id)) return;
+          if (descartadas.has(id)) return;
         }
         const titulo = d.titulo || x.titulo;
         const desc = extraerDescriptores(d.descripcion, titulo);
@@ -344,24 +406,58 @@ async function leerFuente(env: Env, f: Fuente, ahora: string, opt: Opciones): Pr
             primeraLectura ? 1 : 0,
             RX_BANCO_TALENTO.test(titulo) ? 'banco_talento' : 'vacante',
             grupoBase(f.id, titulo, d.descripcion),
-            x.porFicha && !d.llave ? 'ruta' : x.llave,
+            x.llave,
           ),
-          ciclo.bind(id, ahora, 'alta', null),
+          ciclo.bind(id, ahora, 'alta', cambioEnCurso ? 'cambio_plataforma' : null),
           ...descriptoresStmts(env.DB, id, desc),
         );
         await vaciar();
       } catch (err) {
         console.error('detalle falló', f.id, idListado, String(err));
-        if (x.porFicha) sinResolver++;
+        if (x.porFicha) sinResolver.push({ id: idListado, titulo: x.titulo, motivo: motivoFicha(err) });
         if (++fallasSeguidas >= FALLAS_SEGUIDAS_MAX) cortado = true;
       }
     });
     if (cortado) {
       res.estado = 'parcial';
       res.error = 'lectura de fichas cortada (tiempo o fallas seguidas); sigue en la próxima corrida';
-    } else if (sinResolver > 0 && res.estado === 'ok') {
-      res.estado = 'parcial';
-      res.error = `${sinResolver} fichas sin leer con id provisional: no se cierra nada`;
+    } else if (sinResolver.length) {
+      // Solo se cuenta si la lectura no se cortó: con 5 fallas seguidas el problema es del portal, no de la ficha.
+      const hoy = ahora.slice(0, 10);
+      let masDias = 0;
+      let descartadasHoy = 0;
+      for (const x of sinResolver) {
+        if (!x.motivo) continue;
+        const previo = fallos.get(x.id);
+        const n = previo?.dia === hoy ? previo.n : (previo?.n ?? 0) + 1; // dos lecturas el mismo día cuentan una vez
+        masDias = Math.max(masDias, n);
+        if (n >= FICHA_FALLAS_DESCARTE) {
+          descartadasHoy++;
+          pendientes.push(upsDesc.bind(x.id, f.id, ahora, x.motivo), delFallo.bind(`fallo:${x.id}`));
+        } else pendientes.push(upsDesc.bind(`fallo:${x.id}`, f.id, ahora, `fallo:${n}:${x.motivo}`));
+      }
+      const quedan = sinResolver.length - descartadasHoy;
+      const toleradas = quedan <= SIN_RESOLVER_TOLERADAS && quedan < listado.items.length * SIN_RESOLVER_PROPORCION;
+      if (res.estado === 'ok') {
+        if (!toleradas) res.estado = 'parcial';
+        res.error = `${sinResolver.length} fichas sin resolver (${toleradas ? 'toleradas' : 'no se cierra nada'}; la más persistente, ${masDias} días; descartadas hoy: ${descartadasHoy})`;
+      }
+    }
+    // País con vacantes activas en D1 que hoy el portal muestra en 0 (TalentBrew, Novartis): puede ser un cambio del
+    // portal, no un cierre real. Ese día la lectura queda parcial; si otro día se repite (o con &aceptar=1), se acepta.
+    // Solo cuentan las que no se vieron hoy: una vacante de varios países puede seguir en la página de otro.
+    if (listado.totalesPais && res.estado === 'ok' && !opt.aceptar) {
+      const aCero = PAISES_OBJETIVO.filter((p) => listado.totalesPais![p] === 0)
+        .map((p) => ({ p, n: activasEnD1.filter((r) => (r.paises ?? '').split(',').includes(p) && !vistos.has(r.id) && !resueltas.has(r.id)).length }))
+        .filter((x) => x.n > 0);
+      if (aCero.length) {
+        const previa = await env.DB.prepare('SELECT error FROM vacantes_corridas WHERE fuente = ? AND ts < ? ORDER BY ts DESC LIMIT 1')
+          .bind(f.id, ahora.slice(0, 10)).first<{ error: string | null }>();
+        if (!aCero.every((x) => (previa?.error ?? '').includes(`pais_a_cero:${x.p}`))) {
+          res.estado = 'parcial';
+          res.error = `${aCero.map((x) => `pais_a_cero:${x.p} (${x.n} activas)`).join(', ')}; no se cierra nada hasta confirmarlo otro día o con &aceptar=1`;
+        }
+      }
     }
     for (let i = 0; i < pendientes.length; i += 50) await env.DB.batch(pendientes.slice(i, i + 50));
     res.nuevas = insertadas;
@@ -371,10 +467,12 @@ async function leerFuente(env: Env, f: Fuente, ahora: string, opt: Opciones): Pr
     // fecha_cierre es el último día en que se vio y cerrada_en el momento en que se detectó: el cierre real está entre las dos.
     if (res.estado === 'ok') {
       const limite = new Date(Date.parse(ahora) - 30 * 3600 * 1000).toISOString();
-      const activas = await env.DB.prepare('SELECT id, ultima_vez FROM vacantes WHERE fuente = ? AND activa = 1 AND ultima_vez < ?')
+      const activas = await env.DB.prepare('SELECT id, ultima_vez, titulo, url FROM vacantes WHERE fuente = ? AND activa = 1 AND ultima_vez < ?')
         .bind(f.id, limite)
-        .all<{ id: string; ultima_vez: string }>();
-      const cerrar = ((activas.results ?? []) as Array<{ id: string; ultima_vez: string }>).filter((r) => !vistos.has(r.id) && !resueltas.has(r.id));
+        .all<{ id: string; ultima_vez: string; titulo: string; url: string | null }>();
+      // Una ficha sin resolver puede ser una vacante guardada: la que tenga el mismo título no se cierra hoy.
+      const cerrar = ((activas.results ?? []) as Array<{ id: string; ultima_vez: string; titulo: string; url: string | null }>)
+        .filter((r) => !vistos.has(r.id) && !resueltas.has(r.id) && !sinResolver.some((x) => mismoTitulo(x.titulo, r.titulo)));
       const totalActivas = await env.DB.prepare('SELECT COUNT(*) AS n FROM vacantes WHERE fuente = ? AND activa = 1').bind(f.id).first<{ n: number }>();
       if (cerrar.length > 5 && cerrar.length > (totalActivas?.n ?? 0) * topeCierre(ultimaOk, ahora) && !opt.aceptar) {
         // Cerrar más que el tope (30 % en un día, 60 % tras varios días) no es normal: se deja para revisión.
@@ -382,7 +480,7 @@ async function leerFuente(env: Env, f: Fuente, ahora: string, opt: Opciones): Pr
         res.error = `pretendía cerrar ${cerrar.length} de ${totalActivas?.n}`;
       } else {
         const cls = env.DB.prepare('UPDATE vacantes SET activa = 0, fecha_cierre = ?, cerrada_en = ? WHERE id = ?');
-        const stmts = cerrar.flatMap((r) => [cls.bind(r.ultima_vez.slice(0, 10), ahora, r.id), ciclo.bind(r.id, ahora, 'cierre', null)]);
+        const stmts = cerrar.flatMap((r) => [cls.bind(r.ultima_vez.slice(0, 10), ahora, r.id), ciclo.bind(r.id, ahora, 'cierre', valorCambio(r.url))]);
         for (let i = 0; i < stmts.length; i += 50) await env.DB.batch(stmts.slice(i, i + 50));
         res.cerradas = cerrar.length;
         if (opt.aceptar) res.error = `aceptada a mano: ${res.vistas} vistas, ${cerrar.length} cerradas`;
@@ -391,6 +489,11 @@ async function leerFuente(env: Env, f: Fuente, ahora: string, opt: Opciones): Pr
   } catch (err) {
     res.estado = 'error';
     res.error = String(err).slice(0, 300);
+  }
+  // Días desde la última lectura buena, a la vista en vacantes_corridas (una fuente parcial todos los días no cierra nada).
+  if (res.estado !== 'ok' && ultimaOk) {
+    const dias = Math.floor((Date.parse(ahora) - Date.parse(ultimaOk)) / 86400000);
+    if (dias >= 1) res.error = `${res.error ?? res.estado}; ${dias} días sin lectura ok`;
   }
   try {
     await env.DB.prepare(
@@ -479,33 +582,16 @@ async function probar(f: Fuente): Promise<Record<string, unknown>> {
   }
 }
 
-/**
- * Fuentes Workday que tocan hoy y aún no tienen una lectura buena hoy (ok o sospechosa: leída completa). Las que
- * fallaron (429) o quedaron parciales se vuelven a intentar en la siguiente corrida del CRON_WORKDAY, primero las que
- * llevan menos intentos hoy (un "sin tiempo en el cron" no cuenta como intento: no salió a la red).
- */
-export async function fuentesWorkdayPendientes(env: Env, ahora: string): Promise<Fuente[]> {
-  const hoy = FUENTES.filter((f) => esSemanal(f) && tocaLeer(f, ahora));
-  const r = await env.DB.prepare(
-    `SELECT fuente, SUM(CASE WHEN estado IN ('ok', 'sospechosa') THEN 1 ELSE 0 END) AS buenas,
-            SUM(CASE WHEN COALESCE(error, '') LIKE 'sin tiempo%' THEN 0 ELSE 1 END) AS intentos
-     FROM vacantes_corridas WHERE ts >= ? GROUP BY fuente`,
-  ).bind(ahora.slice(0, 10)).all<{ fuente: string; buenas: number; intentos: number }>();
-  const por = new Map(((r.results ?? []) as Array<{ fuente: string; buenas: number; intentos: number }>).map((x) => [x.fuente, x]));
-  const orden = new Map(hoy.map((f, i) => [f.id, i]));
-  return hoy
-    .filter((f) => !(por.get(f.id)?.buenas ?? 0))
-    .sort((a, b) => (por.get(a.id)?.intentos ?? 0) - (por.get(b.id)?.intentos ?? 0) || orden.get(a.id)! - orden.get(b.id)!);
-}
-
 async function correr(env: Env, soloFuente: string | undefined, opt: Opciones): Promise<Resultado[]> {
   const ahora = new Date().toISOString();
   // Cron diario: solo las fuentes diarias. Cron de Workday: las Workday pendientes del lunes. Carga manual: el calendario.
   const fuentes = soloFuente
     ? FUENTES.filter((f) => f.id === soloFuente)
     : opt.cron === 'workday'
-      ? await fuentesWorkdayPendientes(env, ahora)
+      ? await fuentesWorkdayPendientes(env.DB, ahora)
       : FUENTES.filter((f) => tocaLeer(f, ahora) && (opt.cron !== 'diario' || !esSemanal(f)));
+  // Cron de Workday sin fuentes pendientes (ya todas leídas hoy, o no es lunes): no hay nada que fotografiar.
+  if (opt.cron === 'workday' && !fuentes.length) return [];
   const out: Resultado[] = [];
   for (const f of fuentes) {
     // En el cron, si ya se agotó el tiempo de fichas, las fuentes que faltan no empiezan su listado (el tope de 15 min
@@ -534,9 +620,18 @@ async function correr(env: Env, soloFuente: string | undefined, opt: Opciones): 
 export default {
   async scheduled(event: { cron?: string } | undefined, env: Env): Promise<void> {
     const inicio = Date.now();
+    // Un cron que no es de los dos de wrangler.jsonc no hace nada: mejor un aviso que leer las fuentes equivocadas.
+    if (event?.cron !== undefined && event.cron !== CRON_DIARIO && event.cron !== CRON_WORKDAY) {
+      console.error('cron desconocido, no se lee nada:', event.cron);
+      return;
+    }
     const cron = event?.cron === CRON_WORKDAY ? 'workday' : 'diario';
     // 12 min para leer fichas; el resto queda para cerrar, la foto diaria y reprocesar.
     const r = await correr(env, undefined, { limite: inicio + 12 * 60 * 1000, enCron: true, cron });
+    if (cron === 'workday' && !r.length) {
+      console.log('vacantes workday: sin fuentes pendientes');
+      return;
+    }
     let reproc = 0;
     let reagrupadas = 0;
     const dueno = await tomarCandado(env.DB, 'reprocesar');

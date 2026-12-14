@@ -47,11 +47,17 @@ export interface ItemListado {
   // (fuente:<requisición>) sale de la ficha (Detalle.llave). index.ts reconoce las ya guardadas por su URL (aliasDe).
   alias?: string;
   porFicha?: boolean;
+  // URL pública de la ficha, si el listado la conoce (Phenom, TalentBrew, Novartis). index.ts la usa para cambiar la URL
+  // guardada cuando la fuente cambia de plataforma (14 dic 2026: las URL de Workday pasan a la del portal).
+  url?: string;
 }
 
 export interface Listado {
   items: ItemListado[];
   completo: boolean;     // false si no se pudieron leer todas las páginas
+  // Total que anuncia el portal en cada país objetivo (TalentBrew y Novartis, que leen país por país). index.ts deja la
+  // lectura parcial un día si un país con vacantes activas en D1 pasa a 0 (puede ser un cambio del portal).
+  totalesPais?: Partial<Record<PaisObjetivo, number>>;
 }
 
 export interface Detalle {
@@ -116,6 +122,16 @@ export function retryAfterMs(valor: string | null | undefined, ahora: number): n
  * host queda marcado para el resto de la lectura.
  */
 export async function pedirWorkday(url: string, body: unknown | null, limite = Number.POSITIVE_INFINITY): Promise<any> {
+  const r = await respuestaWorkday(url, body, limite, 'application/json');
+  if (!r.ok) throw new Error(`HTTP ${r.status} ${url}`);
+  return r.json(); // JSON inválido con 200 lanza: un reintento no lo arregla
+}
+
+/**
+ * Núcleo de pedirWorkday: devuelve la respuesta si es 2xx o un 4xx que no se reintenta (404, 403…), y lanza si se
+ * agotan los reintentos de 429, 5xx o red. El robots.txt de Workday también pasa por aquí (con Accept de texto).
+ */
+async function respuestaWorkday(url: string, body: unknown | null, limite: number, accept: string): Promise<Response> {
   const host = new URL(url).host;
   if (wdAgotados.has(host)) throw new Error(`HTTP 429 previo en ${host}: reintentos agotados en esta lectura`);
   for (let intento = 0; ; intento++) {
@@ -124,7 +140,7 @@ export async function pedirWorkday(url: string, body: unknown | null, limite = N
     let r: Response | null = null;
     try {
       r = await fetch(url, body === null
-        ? { headers: { Accept: 'application/json', 'User-Agent': UA }, signal: AbortSignal.timeout(WD_RITMO.timeoutMs) }
+        ? { headers: { Accept: accept, 'User-Agent': UA }, signal: AbortSignal.timeout(WD_RITMO.timeoutMs) }
         : {
           method: 'POST',
           headers: { 'Content-Type': 'application/json', Accept: 'application/json', 'User-Agent': UA },
@@ -135,9 +151,9 @@ export async function pedirWorkday(url: string, body: unknown | null, limite = N
     } catch {
       r = null; // falla de red o tiempo agotado: se reintenta como un 5xx
     }
-    if (r && r.ok) return r.json(); // JSON inválido con 200 lanza: un reintento no lo arregla
+    if (r && r.ok) return r;
     const queEs = status ? `HTTP ${status}` : 'sin respuesta';
-    if (status && status !== 429 && status < 500) throw new Error(`${queEs} ${url}`);
+    if (r && status !== 429 && status < 500) return r; // otro 4xx: no se reintenta; quien llama decide
     if (intento >= WD_RITMO.esperasMs.length) {
       if (status === 429) wdAgotados.add(host);
       throw new Error(`${queEs} ${url} (tras ${intento} reintentos)`);
@@ -208,8 +224,22 @@ export function textoPlano(html: string): string {
  * - Gana la regla más larga que coincida (Allow o Disallow); empate: gana Allow.
  * - 404 = todo permitido; 5xx, 429 (tras un reintento) o falla de red = se salta la fuente (se asume prohibido).
  */
-export async function robotsPermite(origen: string, rutas: string[]): Promise<{ ok: boolean; regla?: string }> {
+export async function robotsPermite(origen: string, rutas: string[], limite = Number.POSITIVE_INFINITY): Promise<{ ok: boolean; regla?: string }> {
   let txt = '';
+  // Workday (14 dic 2026): el robots.txt va con la misma política que el resto de sus consultas (pausa, Retry-After,
+  // esperas de 30, 90 y 180 s, corte por reloj). Antes un 429 aquí dejaba la fuente en error sin esperar.
+  if (new URL(origen).host.endsWith('.myworkdayjobs.com')) {
+    wdReiniciarLimites(new URL(origen).host);
+    try {
+      const r = await respuestaWorkday(`${origen}/robots.txt`, null, limite, 'text/plain');
+      if (!r.ok) return { ok: true }; // 404 u otro 4xx: sin robots.txt
+      txt = await r.text();
+    } catch (err) {
+      const m = String(err);
+      return { ok: false, regla: /429/.test(m) ? `sin confirmar: robots.txt respondió 429 tras reintentos (${m.slice(0, 120)})` : `robots.txt no respondió (${m.slice(0, 120)})` };
+    }
+    return reglasPermiten(txt, rutas);
+  }
   try {
     let r = await fetch(`${origen}/robots.txt`, { headers: { 'User-Agent': UA } });
     // 429 es un límite de velocidad o un desafío de Cloudflare (página HTML, no el robots.txt): no se puede
@@ -225,6 +255,11 @@ export async function robotsPermite(origen: string, rutas: string[]): Promise<{ 
   } catch {
     return { ok: false, regla: 'robots.txt no respondió' };
   }
+  return reglasPermiten(txt, rutas);
+}
+
+/** ¿El texto de un robots.txt permite todas las rutas? (grupo de SolcaVacantes o, si no hay, el de "*"). */
+function reglasPermiten(txt: string, rutas: string[]): { ok: boolean; regla?: string } {
   type Regla = { allow: boolean; ruta: string };
   const grupos: Array<{ agentes: string[]; reglas: Regla[] }> = [];
   let actual: { agentes: string[]; reglas: Regla[] } | null = null;
@@ -503,7 +538,7 @@ async function listarPhenom(f: FuentePhenom): Promise<Listado> {
         // Solo si el país pedido aparece en sus ubicaciones (doble control del filtro).
         const ubic = [j.country, j.location, ...(j.multi_location ?? [])].filter(Boolean).join(' | ');
         if (!paisesEnTexto(ubic).includes(p)) continue;
-        vistos.set(`${f.id}:${j.jobId}`, { id: `${f.id}:${j.jobId}`, titulo: j.title, llave: 'req', ref: j });
+        vistos.set(`${f.id}:${j.jobId}`, { id: `${f.id}:${j.jobId}`, titulo: j.title, llave: 'req', ref: j, url: `${f.base}/job/${encodeURIComponent(String(j.jobId))}` });
       }
     }
     if (leidas < total) completo = false;
@@ -1134,8 +1169,10 @@ export function paginaTB(html: string): { total: number | null; filas: Array<{ a
  * lectura queda parcial (un cero del portal no cierra nada).
  */
 async function listarTB(f: FuenteTalentBrew, limite: number): Promise<Listado> {
-  limitados.delete(new URL(f.base).origin);
+  const origen = new URL(f.base).origin;
+  limitados.delete(origen);
   const items = new Map<string, ItemListado>();
+  const totalesPais: Partial<Record<PaisObjetivo, number>> = {};
   let completo = true;
   let totalGlobal = 0;
   for (const p of PAISES_OBJETIVO) {
@@ -1164,16 +1201,17 @@ async function listarTB(f: FuenteTalentBrew, limite: number): Promise<Listado> {
           continue;
         }
         items.set(`${f.id}:${x.alias}`, {
-          id: `${f.id}:${x.alias}`, titulo: x.titulo, llave: 'req', alias: x.alias, porFicha: true,
+          id: `${f.id}:${x.alias}`, titulo: x.titulo, llave: 'req', alias: x.alias, porFicha: true, url: `${origen}${x.ruta}`,
           ref: { ruta: x.ruta, titulo: x.titulo, ubicacion: x.ubicacion, paises: [p] } satisfies JobTB,
         });
       }
       if (delPais.size >= (total ?? 0) || nuevas === 0) break;
     }
     totalGlobal += total ?? 0;
+    totalesPais[p] = total ?? 0;
     if (delPais.size < (total ?? 0)) completo = false;
   }
-  return { items: [...items.values()], completo: completo && totalGlobal > 0 };
+  return { items: [...items.values()], completo: completo && totalGlobal > 0, totalesPais };
 }
 
 /** ISO-2 de un addressCountry de JSON-LD: código ("MX"), nombre ("Spain") u objeto con name. */
@@ -1284,8 +1322,10 @@ export function paginaNV(html: string): { total: number | null; filas: Array<{ r
  * tantas filas distintas como el total. Sin vacantes en un país, la página dice "Showing 0 results" o no trae filas.
  */
 async function listarNV(f: FuenteNovartis, limite: number): Promise<Listado> {
-  limitados.delete(new URL(f.base).origin);
+  const origen = new URL(f.base).origin;
+  limitados.delete(origen);
   const items = new Map<string, ItemListado>();
+  const totalesPais: Partial<Record<PaisObjetivo, number>> = {};
   let completo = true;
   let totalGlobal = 0;
   for (const p of PAISES_OBJETIVO) {
@@ -1315,16 +1355,17 @@ async function listarNV(f: FuenteNovartis, limite: number): Promise<Listado> {
           continue;
         }
         items.set(id, {
-          id, titulo: x.titulo, llave: 'req',
+          id, titulo: x.titulo, llave: 'req', url: `${origen}${x.ruta}`,
           ref: { ruta: x.ruta, titulo: x.titulo, ubicacion: [x.sitio, x.pais].filter(Boolean).join(', '), fecha: x.fecha, paises: [p] } satisfies JobNV,
         });
       }
       if (delPais.size >= (total ?? 0) || nuevas === 0) break;
     }
     totalGlobal += total ?? 0;
+    totalesPais[p] = total ?? 0;
     if (delPais.size < (total ?? 0)) completo = false;
   }
-  return { items: [...items.values()], completo: completo && totalGlobal > 0 };
+  return { items: [...items.values()], completo: completo && totalGlobal > 0, totalesPais };
 }
 
 async function detalleNV(f: FuenteNovartis, ref: unknown): Promise<Detalle | null> {

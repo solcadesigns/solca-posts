@@ -232,6 +232,25 @@ await prueba('retryAfterMs: vacío o ilegible = null', () => {
   assert.equal(m.retryAfterMs('0', 0), 0);
 });
 
+await prueba('robots.txt de Workday: un 429 espera y se recupera; agotado o sin tiempo, no confirmado', async () => {
+  const original = globalThis.fetch;
+  const origen = 'https://h.wd3.myworkdayjobs.com';
+  const con = async (estados, limite) => {
+    reloj.esperas = [];
+    globalThis.fetch = async () => { const e = estados.shift() ?? 200; return new Response(e === 200 ? 'User-agent: *\nDisallow: /refreshFacet/' : 'x', { status: e }); };
+    return m.robotsPermite(origen, ['/wday/cxs/t/s/jobs'], limite);
+  };
+  try {
+    assert.equal((await con([429, 429])).ok, true);
+    assert.deepEqual(sinPausas(), [30000, 90000]);
+    const agotado = await con([429, 429, 429, 429]);
+    assert.equal(agotado.ok, false);
+    assert.match(agotado.regla, /sin confirmar.*429/);
+    assert.equal((await con([404])).ok, true);
+    assert.match((await con([429], reloj.t + 10000)).regla, /sin tiempo/);
+  } finally { globalThis.fetch = original; m.wdReiniciarLimites(); }
+});
+
 // ── robots.txt
 const robots = async (status, texto = '') => {
   globalThis.fetch = async () => new Response(texto, { status });

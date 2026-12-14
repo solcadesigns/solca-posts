@@ -15,7 +15,7 @@ const raiz = join(dirname(fileURLToPath(import.meta.url)), '..');
 const dir = mkdtempSync(join(tmpdir(), 'vacantes-ritmo-'));
 const salida = join(dir, 'ritmo.mjs');
 await build({
-  stdin: { contents: `export * from './src/lib/vacantes-fuentes'; export { default as worker, CRON_DIARIO, CRON_WORKDAY } from './workers/vacantes/index';`, resolveDir: raiz, loader: 'ts' },
+  stdin: { contents: `export * from './src/lib/vacantes-fuentes'; export { default as worker } from './workers/vacantes/index'; export { CRON_DIARIO, CRON_WORKDAY } from './workers/vacantes/crons';`, resolveDir: raiz, loader: 'ts' },
   bundle: true, platform: 'node', format: 'esm', outfile: salida, logLevel: 'silent',
 });
 const m = await import(salida);
@@ -107,6 +107,21 @@ assert.equal(pendientes.registradas.at(-1), b.id);
 const martesWd = await corrida('2026-12-15T11:20:05.000Z', cronWorkday);
 assert.deepEqual(martesWd.registradas, []);
 assert.equal(martesWd.hosts.size, 0);
+// Sin fuentes pendientes sale sin escribir nada (ni foto diaria ni reprocesar); un cron desconocido no hace nada.
+const sentencias = [];
+const DBespia = { prepare: (sql) => ({ bind() { return this; }, all: async () => { sentencias.push(sql); return { results: semanales.map((f) => ({ fuente: f.id, buenas: 1, intentos: 1 })) }; }, first: async () => null, run: async () => { sentencias.push(sql); return {}; } }), batch: async () => { sentencias.push('batch'); return []; } };
+await corrida('2026-12-14T15:20:05.000Z', () => cronWorkday({ DB: DBespia }));
+assert.equal(sentencias.length, 1, 'solo consulta las pendientes');
+const errReal = console.error;
+const avisos = [];
+console.error = (...x) => avisos.push(x.join(' '));
+const raro = await corrida('2026-12-14T11:00:41.000Z', (env) => m.worker.scheduled({ cron: '5 5 * * *' }, env));
+console.error = errReal;
+assert.deepEqual([raro.registradas.length, raro.hosts.size], [0, 0]);
+assert.match(avisos.join(), /cron desconocido.*5 5/);
+// workerd solo acepta handlers como exportaciones del módulo principal.
+const indexTs = (await import('node:fs')).readFileSync(join(raiz, 'workers/vacantes/index.ts'), 'utf8');
+assert.deepEqual(indexTs.match(/^export .*/gm), ['export default {']);
 // Un evento sin cron (prueba manual de scheduled) se comporta como el diario.
 const sinCron = await corrida('2026-12-14T11:00:41.000Z', (env) => m.worker.scheduled({}, env));
 assert.deepEqual(sinCron.registradas.sort(), ids(diarias));

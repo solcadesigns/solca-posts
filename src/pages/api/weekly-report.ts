@@ -1246,6 +1246,8 @@ interface VacantesStats {
     ultima_corrida_por_estado: Record<string, number>;
     sin_lectura_buena_7d: Array<{ fuente: string; ultima_ok: string | null; ultimo_estado: string | null }>;
   };
+  // Fuentes diarias sin lectura buena en más de 2 días (14 dic 2026): una fuente parcial todos los días no cierra nada.
+  diarias_sin_lectura_buena_2d: Array<{ fuente: string; ultima_ok: string | null; ultimo_estado: string | null }>;
   // Calidad de datos (auditoría 22 oct 2026). Revisar antes de citar cualquier cifra.
   calidad: Record<string, number>;
 }
@@ -1328,11 +1330,13 @@ async function buildVacantes(db: D1Database, sinceIso: string): Promise<Vacantes
     )
     .all<{ fuente: string; estado: string; ultima_ok: string | null }>();
   const porFuente = new Map(((corridas.results ?? []) as Array<{ fuente: string; estado: string; ultima_ok: string | null }>).map((r) => [r.fuente, r]));
-  const semanales = FUENTES.filter(esSemanal).map((f) => ({
+  const lectura = (f: (typeof FUENTES)[number]) => ({
     fuente: f.id,
     ultima_ok: porFuente.get(f.id)?.ultima_ok ?? null,
     ultimo_estado: porFuente.get(f.id)?.estado ?? null,
-  }));
+  });
+  const semanales = FUENTES.filter(esSemanal).map(lectura);
+  const hace2d = new Date(Date.now() - 2 * 86400000).toISOString();
   const porEstado: Record<string, number> = {};
   for (const s of semanales) porEstado[s.ultimo_estado ?? 'sin_corrida'] = (porEstado[s.ultimo_estado ?? 'sin_corrida'] ?? 0) + 1;
   type KN = Array<{ k: string | null; n: number }>;
@@ -1343,6 +1347,7 @@ async function buildVacantes(db: D1Database, sinceIso: string): Promise<Vacantes
       ultima_corrida_por_estado: porEstado,
       sin_lectura_buena_7d: semanales.filter((s) => !s.ultima_ok || s.ultima_ok < sinceIso),
     },
+    diarias_sin_lectura_buena_2d: FUENTES.filter((f) => !esSemanal(f)).map(lectura).filter((s) => !s.ultima_ok || s.ultima_ok < hace2d),
     activas: n(tot),
     nuevas_7d: n(nuevas),
     cerradas_7d: n(cerradas),

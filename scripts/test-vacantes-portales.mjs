@@ -1,8 +1,8 @@
 /**
  * Pruebas offline de los portales propios que sustituyen a Workday (14 dic 2026): TalentBrew (AstraZeneca, Sanofi, ICON),
  * Novartis y Phenom (Roche). Usan recortes de respuestas reales guardadas en scripts/fixtures/; no salen a internet.
- * Al final, el cambio de plataforma en el Worker con una D1 simulada: las vacantes guardadas en la época de Workday
- * conservan su id (se reconocen por la requisición de la ficha) y al día siguiente por la URL, sin pedir la ficha.
+ * Al final, el Worker completo contra una base SQLite en memoria con el esquema real (migrations/): cambio de plataforma,
+ * fichas rotas, requisiciones repetidas y países que pasan a 0.
  * Uso: node scripts/test-vacantes-portales.mjs
  */
 import assert from 'node:assert/strict';
@@ -226,93 +226,156 @@ await prueba('Phenom Roche: el id del listado es roche:<requisición de Workday>
   });
 });
 
-// ── Cambio de plataforma en el Worker (D1 simulada)
-// `filas`: vacantes guardadas de la fuente. Devuelve las sentencias que el Worker escribió.
-async function correrSanofi(filas, activasViejas) {
-  const escritas = [];
+// ── El Worker completo contra una base SQLite con el esquema real (migraciones de vacantes)
+const { DatabaseSync } = await import('node:sqlite');
+const { readdirSync } = await import('node:fs');
+function base() {
+  const db = new DatabaseSync(':memory:');
+  for (const x of readdirSync(join(raiz, 'migrations')).sort()) {
+    if (/^\d+_(vacantes\w*|candados)\.sql$/.test(x)) db.exec(readFileSync(join(raiz, 'migrations', x), 'utf8'));
+  }
   const stmt = (sql, args = []) => ({
     bind: (...a) => stmt(sql, a),
-    all: async () => {
-      if (sql.startsWith('SELECT id, titulo, activa, url FROM vacantes WHERE fuente')) return { results: filas };
-      if (sql.startsWith('SELECT id, ultima_vez FROM vacantes WHERE fuente = ? AND activa = 1')) return { results: activasViejas };
-      return { results: [] };
-    },
-    first: async () => (sql.startsWith('SELECT COUNT(*)') ? { n: filas.filter((x) => x.activa).length } : null),
-    run: async () => { escritas.push({ sql, args }); return { meta: { changes: 0 } }; },
+    all: async () => ({ results: db.prepare(sql).all(...args) }),
+    first: async () => db.prepare(sql).get(...args) ?? null,
+    run: async () => ({ meta: { changes: Number(db.prepare(sql).run(...args).changes) } }),
   });
-  const DB = { prepare: (sql) => stmt(sql), batch: async (l) => { for (const x of l) await x.run(); return l.map(() => ({ results: [] })); } };
-  const vacio = fx('talentbrew/sanofi-argentina.html');
-  const rutas = {
-    'robots.txt': 'User-agent: *\nDisallow: /search-jobs/',
-    'spain-jobs/2649/2510769/2/2': fx('talentbrew/sanofi-spain-p2.html'),
-    'spain-jobs/2649/2510769/2': fx('talentbrew/sanofi-spain-p1.html'),
-    '/location/': vacio,
-    // Todas las fichas responden con la de R2879888: la primera la resuelve y las demás son la misma requisición.
-    '/en/job/': fx('talentbrew/sanofi-ficha.html'),
-  };
-  const log = console.log;
-  console.log = () => {};
-  try {
-    return await conPortal(rutas, async (pedidas) => {
-      const r = await m.worker.fetch(new Request('https://x/run?key=k&fuente=sanofi'), { DB, RUN_KEY: 'k' });
-      return { res: (await r.json())[0], escritas, pedidas };
-    });
-  } finally { console.log = log; }
+  const DB = { prepare: (sql) => stmt(sql), batch: async (l) => { const r = []; for (const x of l) r.push(await x.run()); return r; } };
+  return { DB, q: (sql, ...a) => db.prepare(sql).all(...a) };
 }
-const URL_WD = 'https://sanofi.wd3.myworkdayjobs.com/SanofiCareers/job/Barcelona/Regional-Access_R2879888';
-await prueba('Worker: la vacante de Workday se reconoce por la requisición, cambia su URL y reabre', async () => {
-  const { res, escritas } = await correrSanofi(
-    [
-      { id: 'sanofi:R2879888', titulo: 'Regional Access and Hospital Manager', activa: 0, url: URL_WD },
-      { id: 'sanofi:R0000001', titulo: 'Vieja', activa: 1, url: 'https://sanofi.wd3.myworkdayjobs.com/x' },
-    ],
-    [{ id: 'sanofi:R0000001', ultima_vez: '2026-12-01T11:00:00.000Z' }],
-  );
-  assert.equal(res.estado, 'ok', JSON.stringify(res));
-  const vista = escritas.find((x) => x.sql.startsWith('UPDATE vacantes SET ultima_vez = ?, activa = 1, fecha_cierre = NULL, url = ?') && x.args.at(-1) === 'sanofi:R2879888');
-  assert.ok(vista, 'actualiza la vacante existente');
-  assert.match(vista.args[1], /^https:\/\/jobs\.sanofi\.com\/en\/job\//);
-  assert.ok(escritas.some((x) => x.sql.startsWith('INSERT INTO vacantes_ciclo') && x.args[0] === 'sanofi:R2879888' && x.args[2] === 'reapertura'));
-  assert.ok(!escritas.some((x) => x.sql.startsWith('INSERT INTO vacantes (') && String(x.args[0]).startsWith('sanofi:R2879888')), 'no la duplica');
-  assert.ok(!escritas.some((x) => x.sql.startsWith('INSERT INTO vacantes (') && /^sanofi:\d+$/.test(x.args[0])), 'ningún id provisional se guarda');
-  // La que no apareció se cierra; la reconocida por su ficha no.
-  const cierres = escritas.filter((x) => x.sql.startsWith('UPDATE vacantes SET activa = 0')).map((x) => x.args.at(-1));
-  assert.deepEqual(cierres, ['sanofi:R0000001']);
+function guardar(b, { id, titulo = 'Otra', url, paises = 'es', activa = 1, ultima = '2026-12-01T11:00:00.000Z' }) {
+  b.q(`INSERT INTO vacantes (id, fuente, empresa, tipo_empresa, titulo, url, pais, paises, ubicacion, modalidad, rol, nivel, primera_vez, ultima_vez, activa, clasificacion_version)
+       VALUES (?, ?, 'X', 'farma', ?, ?, ?, ?, '', 'no_especificado', 'otro', 'no_especificado', ?, ?, ?, 'x')`,
+  id, id.split(':')[0], titulo, url ?? `https://sanofi.wd3.myworkdayjobs.com/S/job/x/${id}`, paises.split(',')[0], paises, ultima, ultima, activa);
+}
+const RealDate = Date;
+/** Carga manual de una fuente en la fecha dada. `paginas`: { pais: [[alias, título], …] }; `ficha(alias)`: HTML o número de estado. */
+async function leer(b, id, iso, paginas, ficha, extra = '') {
+  const t0 = RealDate.parse(iso);
+  const f = fuente(id);
+  const pedidas = [];
+  const original = globalThis.fetch;
+  const [log, err] = [console.log, console.error];
+  globalThis.Date = class extends RealDate { constructor(...a) { super(...(a.length ? a : [t0])); } static now() { return t0; } };
+  console.log = () => {}; console.error = () => {};
+  globalThis.fetch = async (url) => {
+    const u = String(url);
+    if (u.endsWith('/robots.txt')) return new Response('', { status: 404 });
+    const pais = { spain: 'es', mexico: 'mx', brazil: 'br', argentina: 'ar', colombia: 'co', chile: 'cl', peru: 'pe' }[u.match(/\/location\/(\w+)-jobs/)?.[1]];
+    if (pais) {
+      const filas = paginas[pais] ?? [];
+      return new Response(`<section data-total-results="${filas.length}"><div id="search-results-list"><ul>${filas.map(([a, t]) => `<li><a href="/job/x/y/${f.org}/${a}" data-job-id="${a}"><h2>${t}</h2></a><span class="job-location">Madrid, Spain</span></li>`).join('')}</ul></div><nav id="pagination-bottom"></nav>`);
+    }
+    const alias = u.match(/\/(\d+)$/)[1];
+    pedidas.push(alias);
+    const r = ficha(alias);
+    return typeof r === 'number' ? new Response('x', { status: r }) : new Response(r);
+  };
+  try {
+    const r = await m.worker.fetch(new Request(`https://x/run?key=k&fuente=${id}${extra}`), { DB: b.DB, RUN_KEY: 'k' });
+    return { res: (await r.json())[0], pedidas };
+  } finally { globalThis.fetch = original; globalThis.Date = RealDate; console.log = log; console.error = err; }
+}
+const ld = (req, pais = 'ES') => `<script type="application/ld+json">${JSON.stringify({ '@type': 'JobPosting', title: 'T', ...(req ? { identifier: { value: req } } : {}), datePosted: '2026-12-10', description: 'Texto de la vacante', jobLocation: { address: { addressCountry: pais } } })}</script>`;
+const SIN_LD = '<html>vacante vencida</html>';
+// 60 vacantes: el alias 1000+i corresponde a la requisición R9000+i.
+const lista = (n) => Array.from({ length: n }, (_, i) => [String(1000 + i), `Puesto ${i}`]);
+const req = (a) => `R${Number(a) + 8000}`;
+const estadoDe = (b, id) => b.q('SELECT activa, url FROM vacantes WHERE id = ?', id)[0];
+const ciclos = (b, id) => b.q('SELECT evento, valor FROM vacantes_ciclo WHERE vacante_id = ? ORDER BY rowid', id).map((x) => `${x.evento}:${x.valor}`);
+
+await prueba('cambio de plataforma: conserva ids, cambia URL, reabre, cierra, y marca los eventos', async () => {
+  const b = base();
+  guardar(b, { id: 'icon:R9000', titulo: 'PUESTO 0', url: 'https://icon.wd3.myworkdayjobs.com/a' });
+  guardar(b, { id: 'icon:R9001', titulo: 'Puesto 1', activa: 0 });
+  guardar(b, { id: 'icon:R1', titulo: 'Vieja' });
+  const r = await leer(b, 'icon', '2026-12-15T16:00:00Z', { es: lista(60) }, (a) => ld(req(a)));
+  assert.equal(r.res.estado, 'ok', JSON.stringify(r.res));
+  assert.equal(b.q('SELECT COUNT(*) n FROM vacantes')[0].n, 61, 'sin duplicados');
+  assert.equal(estadoDe(b, 'icon:R9000').url, 'https://careers.iconplc.com/job/x/y/3784/1000');
+  assert.deepEqual(ciclos(b, 'icon:R9000'), ['cambio_plataforma:https://icon.wd3.myworkdayjobs.com/a']);
+  assert.equal(ciclos(b, 'icon:R9001')[0], 'reapertura:cambio_plataforma');
+  assert.deepEqual(ciclos(b, 'icon:R9002'), ['alta:cambio_plataforma']);
+  assert.deepEqual(ciclos(b, 'icon:R1'), ['cierre:cambio_plataforma']);
+  assert.equal(estadoDe(b, 'icon:R1').activa, 0);
+  // Al día siguiente: ninguna ficha conocida se vuelve a pedir y una alta nueva ya no lleva la marca.
+  const r2 = await leer(b, 'icon', '2026-12-16T11:00:00Z', { es: lista(61) }, (a) => ld(req(a)));
+  assert.deepEqual(r2.pedidas, ['1060']);
+  assert.deepEqual(ciclos(b, 'icon:R9060'), ['alta:null']);
 });
-await prueba('Worker: al día siguiente la URL guardada basta (no pide la ficha) y sin cambio de título por mayúsculas', async () => {
-  const todas = [...m.paginaTB(fx('talentbrew/sanofi-spain-p1.html')).filas, ...m.paginaTB(fx('talentbrew/sanofi-spain-p2.html')).filas];
-  // Las 28 ya guardadas con su URL de TalentBrew: ninguna ficha por pedir.
-  const filas = todas.map((x, i) => ({ id: `sanofi:R${i}`, titulo: x.titulo.toUpperCase(), activa: 1, url: `https://jobs.sanofi.com${x.ruta}` }));
-  const { res, escritas, pedidas } = await correrSanofi(filas, []);
-  assert.equal(res.estado, 'ok', JSON.stringify(res));
-  assert.ok(!pedidas.some((u) => u.includes('/en/job/')), 'sin fichas');
-  assert.ok(!escritas.some((x) => x.sql.includes('vacantes_ciclo') && x.args[2] === 'cambio_titulo'));
-  assert.ok(escritas.some((x) => x.sql.startsWith('UPDATE vacantes SET ultima_vez = ?, activa = 1, fecha_cierre = NULL WHERE id = ?') && x.args[1] === 'sanofi:R0'));
+await prueba('vacante de Workday guardada con llave de ruta: se reconoce por la requisición del final', async () => {
+  const b = base();
+  const id = 'icon:/job/Mexico-Mexico-City/Facilities---Admin-Coordinator_JR158444';
+  guardar(b, { id, titulo: 'Puesto 0' });
+  await leer(b, 'icon', '2026-12-15T16:00:00Z', { es: lista(1) }, () => ld('JR158444'));
+  assert.deepEqual(b.q('SELECT id, activa FROM vacantes').map((x) => [x.id, x.activa]), [[id, 1]]);
 });
-await prueba('Worker: una ficha que falla deja la lectura parcial y no cierra nada', async () => {
-  const filas = [{ id: 'sanofi:R0000001', titulo: 'Vieja', activa: 1, url: 'https://sanofi.wd3.myworkdayjobs.com/x' }];
-  // Fichas sin JSON-LD: ninguna se resuelve.
-  const { res, escritas } = await (async () => {
-    const escritasLocal = [];
-    const stmt = (sql, args = []) => ({
-      bind: (...a) => stmt(sql, a),
-      all: async () => (sql.startsWith('SELECT id, titulo, activa, url') ? { results: filas } : sql.startsWith('SELECT id, ultima_vez') ? { results: [{ id: 'sanofi:R0000001', ultima_vez: '2026-12-01T11:00:00.000Z' }] } : { results: [] }),
-      first: async () => ({ n: 1 }),
-      run: async () => { escritasLocal.push({ sql, args }); return { meta: { changes: 0 } }; },
-    });
-    const DB = { prepare: (sql) => stmt(sql), batch: async (l) => { for (const x of l) await x.run(); return []; } };
-    const rutas = { 'robots.txt': '', 'spain-jobs/2649/2510769/2/2': fx('talentbrew/sanofi-spain-p2.html'), 'spain-jobs/2649/2510769/2': fx('talentbrew/sanofi-spain-p1.html'), '/location/': fx('talentbrew/sanofi-argentina.html'), '/en/job/': '<html>mantenimiento</html>' };
-    const log = console.log, err = console.error;
-    console.log = () => {}; console.error = () => {};
-    try {
-      return await conPortal(rutas, async () => {
-        const r = await m.worker.fetch(new Request('https://x/run?key=k&fuente=sanofi'), { DB, RUN_KEY: 'k' });
-        return { res: (await r.json())[0], escritas: escritasLocal };
-      });
-    } finally { console.log = log; console.error = err; }
-  })();
-  assert.equal(res.estado, 'parcial', JSON.stringify(res));
-  assert.ok(!escritas.some((x) => x.sql.startsWith('UPDATE vacantes SET activa = 0')), 'no cierra');
+await prueba('2 fichas rotas entre 60 buenas: lectura ok, cierra, y no cierra la guardada con el mismo título', async () => {
+  const b = base();
+  guardar(b, { id: 'icon:R1', titulo: 'Vieja' });
+  guardar(b, { id: 'icon:R9005', titulo: 'Puesto 5' }); // su ficha es una de las rotas
+  const rota = (a) => (a === '1005' ? SIN_LD : a === '1030' ? ld(null) : ld(req(a)));
+  const { res } = await leer(b, 'icon', '2026-12-15T16:00:00Z', { es: lista(60) }, rota);
+  assert.equal(res.estado, 'ok', JSON.stringify(res));
+  assert.match(res.error, /2 fichas sin resolver \(toleradas/);
+  assert.equal(estadoDe(b, 'icon:R1').activa, 0);
+  assert.equal(estadoDe(b, 'icon:R9005').activa, 1);
+  assert.equal(estadoDe(b, 'icon:1030'), undefined, 'sin requisición no se guarda con id provisional');
+});
+await prueba('3 fichas rotas: parcial y sin cierres; al tercer día se descartan, la fuente vuelve a ok y a los 14 días se reintentan', async () => {
+  const b = base();
+  guardar(b, { id: 'icon:R1', titulo: 'Vieja' });
+  const rota = (a) => (['1005', '1020', '1040'].includes(a) ? SIN_LD : ld(req(a)));
+  const dia = (d, h = '11') => leer(b, 'icon', `2026-12-${d}T${h}:00:00Z`, { es: lista(60) }, rota);
+  const d1 = await dia(15);
+  assert.equal(d1.res.estado, 'parcial');
+  await dia(15, '16'); // segunda lectura del mismo día: no suma
+  assert.equal(estadoDe(b, 'icon:R1').activa, 1, 'no cierra');
+  const d2 = await dia(16);
+  assert.equal(d2.res.estado, 'parcial');
+  assert.match(d2.res.error, /la más persistente, 2 días/);
+  const d3 = await dia(17);
+  assert.equal(d3.res.estado, 'ok', JSON.stringify(d3.res));
+  assert.equal(estadoDe(b, 'icon:R1').activa, 0);
+  assert.deepEqual(b.q('SELECT id, motivo FROM vacantes_descartadas ORDER BY id').map((x) => `${x.id} ${x.motivo}`), ['icon:1005 ficha_sin_jsonld', 'icon:1020 ficha_sin_jsonld', 'icon:1040 ficha_sin_jsonld']);
+  assert.deepEqual((await dia(18)).pedidas, [], 'descartadas: no se piden');
+  // La ficha se arregló: a los 14 días se vuelve a pedir y entra.
+  const tras = await leer(b, 'icon', '2027-01-01T11:00:00Z', { es: lista(60) }, (a) => ld(req(a)));
+  assert.equal(tras.pedidas.length, 3);
+  assert.equal(estadoDe(b, 'icon:R9005').activa, 1);
+});
+await prueba('portal caído (5 fichas seguidas) o 5xx: no cuenta contra las fichas', async () => {
+  const b = base();
+  for (const d of [15, 16, 17, 18]) {
+    const { res } = await leer(b, 'icon', `2026-12-${d}T11:00:00Z`, { es: lista(60) }, () => SIN_LD);
+    assert.equal(res.estado, 'parcial');
+  }
+  await leer(b, 'icon', '2026-12-19T11:00:00Z', { es: lista(60) }, (a) => (a === '1003' ? 503 : ld(req(a))));
+  assert.equal(b.q('SELECT COUNT(*) n FROM vacantes_descartadas')[0].n, 0);
+});
+await prueba('dos publicaciones con la misma requisición: la URL guardada no alterna', async () => {
+  const b = base();
+  const ficha = (a) => ld(a === '1001' ? req('1000') : req(a));
+  await leer(b, 'astrazeneca', '2026-12-15T11:00:00Z', { es: lista(60) }, ficha);
+  const url = estadoDe(b, 'astrazeneca:R9000').url;
+  for (const d of [16, 17]) {
+    await leer(b, 'astrazeneca', `2026-12-${d}T11:00:00Z`, { es: lista(60) }, ficha);
+    assert.equal(estadoDe(b, 'astrazeneca:R9000').url, url);
+  }
+});
+await prueba('país con activas que pasa a 0: parcial ese día; al día siguiente se confirma y cierra', async () => {
+  const b = base();
+  const todo = { es: lista(60), pe: [['2000', 'Puesto Lima']] };
+  const ficha = (a) => ld(req(a), a === '2000' ? 'PE' : 'ES');
+  await leer(b, 'sanofi', '2026-12-15T11:00:00Z', todo, ficha);
+  const d1 = await leer(b, 'sanofi', '2026-12-17T11:00:00Z', { es: lista(60) }, ficha);
+  assert.equal(d1.res.estado, 'parcial');
+  assert.match(d1.res.error, /pais_a_cero:pe \(1 activas\).*2 días sin lectura ok/);
+  assert.equal((await leer(b, 'sanofi', '2026-12-17T16:00:00Z', { es: lista(60) }, ficha)).res.estado, 'parcial', 'el mismo día no confirma');
+  const d2 = await leer(b, 'sanofi', '2026-12-18T11:00:00Z', { es: lista(60) }, ficha);
+  assert.equal(d2.res.estado, 'ok', JSON.stringify(d2.res));
+  assert.equal(d2.res.cerradas, 1);
+  assert.equal((await leer(b, 'sanofi', '2026-12-19T11:00:00Z', { es: lista(60) }, ficha)).res.estado, 'ok');
 });
 
 globalThis.setTimeout = timeoutReal;
