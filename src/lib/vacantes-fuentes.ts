@@ -1,5 +1,5 @@
 /**
- * Fuentes del buscador de vacantes (22 oct 2026).
+ * Fuentes del buscador de vacantes (22 oct 2026; portales propios en lugar de Workday, 14 dic 2026).
  *
  * Solo portales oficiales de empleo de cada empresa. Nunca LinkedIn ni agregadores.
  * Plataformas: Workday (API pública /wday/cxs/, la misma que consume su página de carreras), Jibe, Jobvite
@@ -110,18 +110,61 @@ export interface FuenteSuccessFactors {
   camposPais?: string[];
 }
 
-export type Fuente = FuenteWorkday | FuentePhenom | FuenteJibe | FuenteJobvite | FuenteSuccessFactors;
+/**
+ * Portales TalentBrew de Radancy (14 dic 2026): AstraZeneca, Sanofi, ICON. Se leen las páginas de localidad por país
+ * (`<base>/location/<pais>-jobs/<org>/<geonameid>/2[/<página>]`), que el propio portal publica en su sitemap. No se usa
+ * `/search-jobs/`: Sanofi e ICON lo prohíben en robots.txt (mismo motivo por el que Parexel quedó fuera el 23 oct).
+ * El listado trae el id de TalentBrew, no la requisición; la requisición (`R-265993`, `R2879888`, `JR166249`) sale del
+ * JSON-LD de la ficha (`identifier`), así que el id de la vacante sigue siendo `fuente:<requisición>` como en Workday.
+ * `base`: origen y prefijo de idioma, sin diagonal final (https://jobs.sanofi.com/en). `org`: número de organización
+ * que aparece en las URL de las fichas (/job/<ciudad>/<título>/<org>/<id>).
+ */
+export interface FuenteTalentBrew {
+  plataforma: 'talentbrew';
+  id: string;
+  alta: string;
+  empresa: string;
+  tipo: TipoEmpresa;
+  base: string;
+  org: string;
+}
+
+/**
+ * Portal propio de Novartis (14 dic 2026): www.novartis.com/careers/career-search, una tabla filtrable por país
+ * (country[]=LOC_MX) con 10 filas por página, y ficha con JSON-LD JobPosting. La URL de la ficha trae la requisición
+ * (req-10068634-…), así que el id sigue siendo `novartis:REQ-…` como en Workday. `base` = https://www.novartis.com.
+ */
+export interface FuenteNovartis {
+  plataforma: 'novartis';
+  id: string;
+  alta: string;
+  empresa: string;
+  tipo: TipoEmpresa;
+  base: string;
+}
+
+export type Fuente = FuenteWorkday | FuentePhenom | FuenteJibe | FuenteJobvite | FuenteSuccessFactors | FuenteTalentBrew | FuenteNovartis;
 
 export const FUENTES: Fuente[] = [
   { id: 'iqvia', alta: '2026-10-22', empresa: 'IQVIA', tipo: 'cro', host: 'iqvia.wd1.myworkdayjobs.com', tenant: 'iqvia', site: 'IQVIA' },
-  { id: 'icon', alta: '2026-10-22', empresa: 'ICON', tipo: 'cro', host: 'icon.wd3.myworkdayjobs.com', tenant: 'icon', site: 'broadbean_external' },
+  // 14 dic 2026: ICON, Novartis, AstraZeneca, Sanofi y Roche pasan de Workday (429) a su portal propio. Mismo id
+  // de fuente, misma fecha de alta y mismo id de vacante (fuente:<requisición>): la historia sigue. Detalle y conteos en
+  // _docs/VACANTES_BUSCADOR.md, "Portales propios en lugar de Workday". Sus Workday eran (host, tenant, site):
+  // icon.wd3 icon broadbean_external · novartis.wd3 novartis Novartis_Careers · astrazeneca.wd3 astrazeneca Careers ·
+  // sanofi.wd3 sanofi SanofiCareers · roche.wd3 roche roche-ext (todos .myworkdayjobs.com).
+  { plataforma: 'talentbrew', id: 'icon', alta: '2026-10-22', empresa: 'ICON', tipo: 'cro', base: 'https://careers.iconplc.com', org: '3784' },
   { id: 'fortrea', alta: '2026-10-22', empresa: 'Fortrea', tipo: 'cro', host: 'fortrea.wd1.myworkdayjobs.com', tenant: 'fortrea', site: 'Fortrea' },
   { id: 'pfizer', alta: '2026-10-22', empresa: 'Pfizer', tipo: 'farma', host: 'pfizer.wd1.myworkdayjobs.com', tenant: 'pfizer', site: 'PfizerCareers' },
   { id: 'msd', alta: '2026-10-22', empresa: 'MSD', tipo: 'farma', host: 'msd.wd5.myworkdayjobs.com', tenant: 'msd', site: 'SearchJobs' },
-  { id: 'novartis', alta: '2026-10-22', empresa: 'Novartis', tipo: 'farma', host: 'novartis.wd3.myworkdayjobs.com', tenant: 'novartis', site: 'Novartis_Careers' },
-  { id: 'astrazeneca', alta: '2026-10-22', empresa: 'AstraZeneca', tipo: 'farma', host: 'astrazeneca.wd3.myworkdayjobs.com', tenant: 'astrazeneca', site: 'Careers' },
-  { id: 'sanofi', alta: '2026-10-22', empresa: 'Sanofi', tipo: 'farma', host: 'sanofi.wd3.myworkdayjobs.com', tenant: 'sanofi', site: 'SanofiCareers' },
-  { id: 'roche', alta: '2026-10-22', empresa: 'Roche', tipo: 'farma', host: 'roche.wd3.myworkdayjobs.com', tenant: 'roche', site: 'roche-ext' },
+  { plataforma: 'novartis', id: 'novartis', alta: '2026-10-22', empresa: 'Novartis', tipo: 'farma', base: 'https://www.novartis.com' },
+  // AstraZeneca publica también con otra organización (43991, enlaces /job/…/43991/…) en el mismo portal; el lector
+  // acepta cualquier número de organización en la ruta de la ficha.
+  { plataforma: 'talentbrew', id: 'astrazeneca', alta: '2026-10-22', empresa: 'AstraZeneca', tipo: 'farma', base: 'https://careers.astrazeneca.com', org: '7684' },
+  { plataforma: 'talentbrew', id: 'sanofi', alta: '2026-10-22', empresa: 'Sanofi', tipo: 'farma', base: 'https://jobs.sanofi.com/en', org: '2649' },
+  // Roche: Phenom; su jobId es la requisición de Workday (202611-129131).
+  { plataforma: 'phenom', id: 'roche', alta: '2026-10-22', empresa: 'Roche', tipo: 'farma', base: 'https://careers.roche.com/global/en' },
+  // GSK sigue en Workday: su Phenom (jobs.gsk.com/gb/en) mostró 15 vacantes en los 7 países el 14 dic contra 36 activas
+  // de su Workday, que ese día respondió (lectura parcial). Ver _docs/VACANTES_BUSCADOR.md.
   { id: 'gsk', alta: '2026-10-22', empresa: 'GSK', tipo: 'farma', host: 'gsk.wd5.myworkdayjobs.com', tenant: 'gsk', site: 'GSKCareers' },
   { id: 'amgen', alta: '2026-10-22', empresa: 'Amgen', tipo: 'farma', host: 'amgen.wd1.myworkdayjobs.com', tenant: 'amgen', site: 'Careers' },
   { id: 'viatris', alta: '2026-10-22', empresa: 'Viatris', tipo: 'farma', host: 'viatris.wd5.myworkdayjobs.com', tenant: 'viatris', site: 'External' },
@@ -164,7 +207,9 @@ export const FUENTES: Fuente[] = [
 /**
  * Ritmo de lectura (7 dic 2026, decisión de Oscar). Workday responde 429 desde el 2 dic: sus fuentes descansan
  * hasta el lunes 14 dic y desde entonces se leen una vez por semana, los lunes. Las demás se leen a diario.
- * No hay reintento entre semana. El cron corre a las 11:00 UTC (5:00 en CDMX): el día UTC y el de CDMX coinciden.
+ * No hay reintento entre semana. El cron diario corre a las 11:00 UTC (5:00 en CDMX): el día UTC y el de CDMX coinciden.
+ * Desde el 14 dic 2026 las Workday se leen en el cron de los lunes de cada hora (11:20 a 23:20 UTC): cada corrida toma
+ * las que ese lunes aún no tienen una lectura buena (workers/vacantes/index.ts, fuentesWorkdayPendientes).
  */
 export const LECTURA_SEMANAL_DESDE = '2026-12-14';
 

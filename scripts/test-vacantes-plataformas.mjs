@@ -3,6 +3,7 @@
  * - Workday con varios sitios (BD): une por requisición, la ficha se lee del primer sitio, sitio extra vacío no es error.
  * - robots.txt: 429 (desafío de Cloudflare) se trata como no confirmado; 404 permite.
  * - Tipo de empresa por división (J&J, Abbott).
+ * - Reintentos de Workday (14 dic 2026): 429 con y sin Retry-After, 5xx, agotamiento y corte por reloj (reloj simulado).
  * Uso: node scripts/test-vacantes-plataformas.mjs
  */
 import assert from 'node:assert/strict';
@@ -24,6 +25,13 @@ await build({
 });
 const m = await import(salida);
 rmSync(dir, { recursive: true, force: true });
+
+// Reloj simulado para los reintentos de Workday: dormir avanza el reloj y anota la espera, sin esperar de verdad.
+const reloj = { t: Date.parse('2026-12-14T11:20:00Z'), esperas: [] };
+m.reloj.ahora = () => reloj.t;
+m.reloj.dormir = async (ms) => { reloj.esperas.push(ms); reloj.t += ms; };
+m.reloj.azar = () => 0.5; // centro del ±20 %: las esperas sin Retry-After son exactas
+const sinPausas = () => reloj.esperas.filter((ms) => ms !== m.WD_RITMO.pausaMs);
 
 let n = 0;
 async function prueba(nombre, fn) {
@@ -117,6 +125,111 @@ await prueba('pendientes con alta POR-DEFINIR (no pasan por fecha buena)', () =>
 await prueba('rutasDe: robots.txt revisa todos los sitios', () => {
   const r = m.rutasDe(fuenteBD);
   assert.deepEqual(r.rutas.filter((x) => x.endsWith('/jobs')), ['/wday/cxs/t/MX/jobs', '/wday/cxs/t/BR/jobs', '/wday/cxs/t/PE/jobs']);
+});
+
+// ── Reintentos de Workday (14 dic 2026)
+// `respuestas`: lista de [status, cabeceras] que el portal da en orden; después, 200.
+async function conRespuestas(respuestas, fn) {
+  const original = globalThis.fetch;
+  const pedidas = [];
+  globalThis.fetch = async (url) => {
+    pedidas.push(String(url));
+    const r = respuestas.shift();
+    if (!r) return json({ ok: 1 });
+    if (r === 'red') throw new TypeError('fetch failed');
+    return new Response('<html>Security Check</html>', { status: r[0], headers: r[1] ?? {} });
+  };
+  reloj.esperas = [];
+  m.wdReiniciarLimites();
+  try { return await fn(pedidas); } finally { globalThis.fetch = original; }
+}
+const URL_WD = 'https://h.wd3.myworkdayjobs.com/wday/cxs/t/S/jobs';
+await prueba('Workday 429 con Retry-After en segundos: espera eso y sigue', async () => {
+  await conRespuestas([[429, { 'Retry-After': '7' }]], async (pedidas) => {
+    assert.deepEqual(await m.pedirWorkday(URL_WD, {}), { ok: 1 });
+    assert.equal(pedidas.length, 2);
+    assert.deepEqual(sinPausas(), [7000]);
+    assert.equal(reloj.esperas.filter((ms) => ms === m.WD_RITMO.pausaMs).length, 2, 'pausa de 1 s antes de cada petición');
+  });
+});
+await prueba('Workday 429 con Retry-After como fecha HTTP', async () => {
+  const fecha = new Date(reloj.t + 45000).toUTCString();
+  await conRespuestas([[429, { 'Retry-After': fecha }]], async () => {
+    await m.pedirWorkday(URL_WD, {});
+    // La fecha HTTP no tiene milisegundos y la pausa de 1 s ya corrió: entre 43 y 45 s.
+    const [ms] = sinPausas();
+    assert.ok(ms >= 43000 && ms <= 45000, String(ms));
+  });
+});
+await prueba('Workday 429 sin Retry-After: 30 s, 90 s y 180 s', async () => {
+  await conRespuestas([[429], [429], [429]], async (pedidas) => {
+    await m.pedirWorkday(URL_WD, {});
+    assert.deepEqual(sinPausas(), [30000, 90000, 180000]);
+    assert.equal(pedidas.length, 4);
+  });
+});
+await prueba('Workday: el azar mueve la espera ±20 %', async () => {
+  m.reloj.azar = () => 0;
+  await conRespuestas([[429]], async () => { await m.pedirWorkday(URL_WD, {}); assert.deepEqual(sinPausas(), [24000]); });
+  m.reloj.azar = () => 1;
+  await conRespuestas([[429]], async () => { await m.pedirWorkday(URL_WD, {}); assert.deepEqual(sinPausas(), [36000]); });
+  m.reloj.azar = () => 0.5;
+});
+await prueba('Workday 503 y falla de red también se reintentan; 404 no', async () => {
+  await conRespuestas([[503], 'red'], async (pedidas) => { await m.pedirWorkday(URL_WD, null); assert.equal(pedidas.length, 3); });
+  await conRespuestas([[404]], async (pedidas) => {
+    await assert.rejects(m.pedirWorkday(URL_WD, null), /HTTP 404/);
+    assert.equal(pedidas.length, 1);
+  });
+});
+await prueba('Workday: reintentos agotados lanzan error y el host no se vuelve a pedir en esa lectura', async () => {
+  await conRespuestas([[429], [429], [429], [429]], async (pedidas) => {
+    await assert.rejects(m.pedirWorkday(URL_WD, {}), /HTTP 429 .*tras 3 reintentos/);
+    assert.equal(pedidas.length, 4);
+    await assert.rejects(m.pedirWorkday(URL_WD.replace('/jobs', '/job/x'), null), /429 previo/);
+    assert.equal(pedidas.length, 4, 'sin salir a la red');
+    // Otro host no se afecta.
+    await m.pedirWorkday('https://otro.wd1.myworkdayjobs.com/wday/cxs/o/S/jobs', {});
+  });
+});
+await prueba('Workday: Retry-After mayor que el máximo no se espera (queda para la siguiente corrida)', async () => {
+  await conRespuestas([[429, { 'Retry-After': '3600' }]], async (pedidas) => {
+    await assert.rejects(m.pedirWorkday(URL_WD, {}), /Retry-After de 3600 s/);
+    assert.equal(pedidas.length, 1);
+    assert.deepEqual(sinPausas(), []);
+  });
+});
+await prueba('Workday: corte por reloj, no espera más allá del límite del cron', async () => {
+  await conRespuestas([[429], [429]], async (pedidas) => {
+    const limite = reloj.t + 60000; // cabe la espera de 30 s, no la de 90 s
+    await assert.rejects(m.pedirWorkday(URL_WD, {}, limite), /sin tiempo para reintentar: esperaría 90 s/);
+    assert.equal(pedidas.length, 2);
+    assert.deepEqual(sinPausas(), [30000]);
+    assert.ok(reloj.t <= limite);
+  });
+});
+await prueba('Workday: listado con 429 en una página se recupera y queda completo', async () => {
+  const original = globalThis.fetch;
+  let posts = 0;
+  globalThis.fetch = async (_u, o) => {
+    posts++;
+    if (posts === 2) return new Response('x', { status: 429, headers: { 'Retry-After': '5' } });
+    const b = JSON.parse(o.body);
+    const todas = [job('A1', 'Uno'), job('A2', 'Dos')];
+    return json({ total: 2, facets: faceta([['mx1', 'Mexico'], ['us1', 'United States'], ['de1', 'Germany']]), jobPostings: todas.slice(b.offset, b.offset + b.limit) });
+  };
+  reloj.esperas = [];
+  try {
+    const l = await m.listar({ id: 'x', alta: '2026-12-14', empresa: 'X', tipo: 'farma', host: 'h2', tenant: 't', site: 'S' });
+    assert.equal(l.completo, true);
+    assert.equal(l.items.length, 2);
+    assert.deepEqual(sinPausas(), [5000]);
+  } finally { globalThis.fetch = original; }
+});
+await prueba('retryAfterMs: vacío o ilegible = null', () => {
+  assert.equal(m.retryAfterMs(null, 0), null);
+  assert.equal(m.retryAfterMs('pronto', 0), null);
+  assert.equal(m.retryAfterMs('0', 0), 0);
 });
 
 // ── robots.txt

@@ -10,6 +10,12 @@
  * - Jobvite: lista HTML /<empresa>/jobs en una página y ficha /<empresa>/job/<id> con JSON-LD JobPosting.
  * - SuccessFactors (Career Site Builder): /search/ paginada o /sitemap.xml, y ficha /job/<slug>/<id>/ con microdatos
  *   schema.org (sin JSON-LD). Una petición a la vez, pausa de 1 s, y un 429 detiene la fuente sin reintentar.
+ * - TalentBrew (Radancy: AstraZeneca, Sanofi, ICON; 14 dic 2026): páginas de localidad por país y ficha con JSON-LD.
+ *   La requisición sale de la ficha: ver `porFicha` en ItemListado y la resolución en index.ts.
+ * - Novartis (portal propio, 14 dic 2026): tabla /careers/career-search filtrada por país y ficha con JSON-LD.
+ *
+ * Workday (14 dic 2026): ante 429 o 5xx se reintenta con espera (Retry-After si viene; si no, 30 s, 90 s y 180 s con
+ * ±20 % de azar), una petición a la vez con pausa de 1 s, y nunca más allá del reloj del cron. Ver pedirWorkday.
  */
 import {
   PAISES_OBJETIVO,
@@ -22,6 +28,8 @@ import {
   type FuenteJibe,
   type FuenteJobvite,
   type FuenteSuccessFactors,
+  type FuenteTalentBrew,
+  type FuenteNovartis,
   type PaisObjetivo,
 } from '../../src/lib/vacantes-fuentes';
 
@@ -31,10 +39,14 @@ const MAX_PAGES = 60;
 const DESC_MAX = 20000;
 
 export interface ItemListado {
-  id: string;            // fuente:llave
+  id: string;            // fuente:llave (provisional si porFicha: fuente:<alias>)
   titulo: string;
   llave: 'req' | 'ruta';
   ref: unknown;          // lo que necesita detalle() para leer la ficha
+  // Plataformas cuyo listado no trae la requisición (TalentBrew): `alias` es el id del portal y el id definitivo
+  // (fuente:<requisición>) sale de la ficha (Detalle.llave). index.ts reconoce las ya guardadas por su URL (aliasDe).
+  alias?: string;
+  porFicha?: boolean;
 }
 
 export interface Listado {
@@ -52,16 +64,7 @@ export interface Detalle {
   modalidad: string | null;      // texto crudo para clasificarModalidad
   fecha: string | null;          // YYYY-MM-DD
   descripcion: string | null;    // texto plano
-}
-
-async function postJson(url: string, body: unknown): Promise<any> {
-  const r = await fetch(url, {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json', Accept: 'application/json', 'User-Agent': UA },
-    body: JSON.stringify(body),
-  });
-  if (!r.ok) throw new Error(`HTTP ${r.status} ${url}`);
-  return r.json();
+  llave?: string | null;         // requisición leída en la ficha (solo plataformas con porFicha)
 }
 
 async function getJson(url: string): Promise<any> {
@@ -71,6 +74,84 @@ async function getJson(url: string): Promise<any> {
 }
 
 const espera = (ms: number) => new Promise((r) => setTimeout(r, ms));
+
+/** Reloj y espera de los reintentos de Workday. Las pruebas los reemplazan para simular el tiempo sin esperar. */
+export const reloj = {
+  ahora: () => Date.now(),
+  dormir: (ms: number) => espera(ms) as Promise<unknown>,
+  azar: () => Math.random(),
+};
+
+/**
+ * Ritmo con Workday (14 dic 2026). Workday está detrás de la protección de bots de Cloudflare y responde 429 de forma
+ * intermitente (diagnóstico en _docs/VACANTES_WORKDAY_429_2026-12-14.md). Pausa antes de cada petición (listado y
+ * fichas, una a la vez); ante 429, 5xx o falla de red, hasta 3 reintentos: si la respuesta trae Retry-After se espera
+ * eso (hasta `retryAfterMaxMs`; más que eso, se deja para la siguiente corrida); si no, 30 s, 90 s y 180 s con ±20 % de
+ * azar. Ninguna espera pasa del reloj del cron (`limite`). No se cambia nada para pasar el desafío: solo se espera.
+ */
+export const WD_RITMO = { pausaMs: 1000, esperasMs: [30000, 90000, 180000], azar: 0.2, retryAfterMaxMs: 300000, timeoutMs: 25000 };
+
+/** Hosts de Workday que agotaron los reintentos con 429 en esta lectura: lo que falta de esa fuente no sale a la red. */
+const wdAgotados = new Set<string>();
+
+/** Para las pruebas y al empezar cada lectura de una fuente Workday. */
+export function wdReiniciarLimites(host?: string): void {
+  if (host) wdAgotados.delete(host);
+  else wdAgotados.clear();
+}
+
+/** Retry-After en milisegundos: segundos ("120") o fecha HTTP. Vacío o ilegible: null. */
+export function retryAfterMs(valor: string | null | undefined, ahora: number): number | null {
+  const v = (valor ?? '').trim();
+  if (!v) return null;
+  if (/^\d+$/.test(v)) return Number(v) * 1000;
+  const t = Date.parse(v);
+  return Number.isFinite(t) ? Math.max(0, t - ahora) : null;
+}
+
+/**
+ * Petición JSON a la API de Workday con pausa y reintentos (WD_RITMO). `body` null = GET (ficha); objeto = POST (listado).
+ * `limite`: Date.now() después del cual no se espera más; si el siguiente reintento no cabe, lanza "sin tiempo para
+ * reintentar" y la fuente queda en error o parcial sin cerrar nada (index.ts). Tras agotar los reintentos con 429, el
+ * host queda marcado para el resto de la lectura.
+ */
+export async function pedirWorkday(url: string, body: unknown | null, limite = Number.POSITIVE_INFINITY): Promise<any> {
+  const host = new URL(url).host;
+  if (wdAgotados.has(host)) throw new Error(`HTTP 429 previo en ${host}: reintentos agotados en esta lectura`);
+  for (let intento = 0; ; intento++) {
+    await reloj.dormir(WD_RITMO.pausaMs);
+    let status = 0;
+    let r: Response | null = null;
+    try {
+      r = await fetch(url, body === null
+        ? { headers: { Accept: 'application/json', 'User-Agent': UA }, signal: AbortSignal.timeout(WD_RITMO.timeoutMs) }
+        : {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', Accept: 'application/json', 'User-Agent': UA },
+          body: JSON.stringify(body),
+          signal: AbortSignal.timeout(WD_RITMO.timeoutMs),
+        });
+      status = r.status;
+    } catch {
+      r = null; // falla de red o tiempo agotado: se reintenta como un 5xx
+    }
+    if (r && r.ok) return r.json(); // JSON inválido con 200 lanza: un reintento no lo arregla
+    const queEs = status ? `HTTP ${status}` : 'sin respuesta';
+    if (status && status !== 429 && status < 500) throw new Error(`${queEs} ${url}`);
+    if (intento >= WD_RITMO.esperasMs.length) {
+      if (status === 429) wdAgotados.add(host);
+      throw new Error(`${queEs} ${url} (tras ${intento} reintentos)`);
+    }
+    const ra = status === 429 || status === 503 ? retryAfterMs(r?.headers.get('Retry-After'), reloj.ahora()) : null;
+    if (ra !== null && ra > WD_RITMO.retryAfterMaxMs) {
+      if (status === 429) wdAgotados.add(host);
+      throw new Error(`${queEs} ${url} (Retry-After de ${Math.round(ra / 1000)} s: queda para la siguiente corrida)`);
+    }
+    const ms = ra ?? Math.round(WD_RITMO.esperasMs[intento] * (1 - WD_RITMO.azar + 2 * WD_RITMO.azar * reloj.azar()));
+    if (reloj.ahora() + ms > limite) throw new Error(`${queEs} ${url} (sin tiempo para reintentar: esperaría ${Math.round(ms / 1000)} s)`);
+    await reloj.dormir(ms);
+  }
+}
 
 /** HTML de un portal. Phenom responde 410/429 si se le pide rápido: se espera y se reintenta una vez. */
 async function getTexto(url: string): Promise<string> {
@@ -97,6 +178,8 @@ export function decodificarEntidades(t: string): string {
     .replace(/&quot;/g, '"')
     .replace(/&#39;|&apos;/g, "'")
     .replace(/&#(\d+);/g, (_, n) => String.fromCharCode(Number(n)))
+    // TalentBrew escribe los acentos en hexadecimal ("Oncolog&#xED;a", 14 dic 2026).
+    .replace(/&#x([0-9a-f]+);/gi, (_, n) => String.fromCodePoint(parseInt(n, 16)))
     .replace(/&amp;/g, '&');
 }
 
@@ -202,6 +285,16 @@ export function rutasDe(f: Fuente): { origen: string; rutas: string[] } {
     const u = new URL(f.base);
     return { origen: u.origin, rutas: [`${u.pathname}/search-results`, `${u.pathname}/search-results?qcountry=Mexico&from=0`, `${u.pathname}/job/0`] };
   }
+  if (f.plataforma === 'talentbrew') {
+    const u = new URL(f.base);
+    return {
+      origen: u.origin,
+      rutas: [new URL(urlLocalidadTB(f, 'mx', 1)).pathname, new URL(urlLocalidadTB(f, 'mx', 2)).pathname, `${u.pathname.replace(/\/$/, '')}/job/x/y/${f.org}/1`],
+    };
+  }
+  if (f.plataforma === 'novartis') {
+    return { origen: new URL(f.base).origin, rutas: [`${NV_RUTA_LISTA}LOC_MX${NV_ORDEN}&page=0`, '/careers/career-search/job/details/req-1-x'] };
+  }
   const sitios = [f.site, ...(f.sitiosExtra ?? [])];
   return { origen: `https://${f.host}`, rutas: sitios.flatMap((s) => [`/wday/cxs/${f.tenant}/${s}/jobs`, `/wday/cxs/${f.tenant}/${s}/job/x`]) };
 }
@@ -247,20 +340,21 @@ function facetasPais(facets: any[]): { param: string; ids: string[] } | 'ninguno
  * la misma requisición publicada en varios sitios queda una sola vez y su ficha se lee del primer sitio que la trae.
  * Si cualquier sitio falla, la fuente entera falla (no se cierra nada); si un sitio queda incompleto, la fuente es parcial.
  */
-async function listarWorkday(f: FuenteWorkday): Promise<Listado> {
+async function listarWorkday(f: FuenteWorkday, limite: number): Promise<Listado> {
   const vistos = new Map<string, ItemListado>();
   let completo = true;
+  wdReiniciarLimites(f.host); // cada lectura empieza sin los 429 de una lectura anterior del mismo isolate
   for (const site of [f.site, ...(f.sitiosExtra ?? [])]) {
-    const r = await listarSitioWorkday(f, site, site !== f.site);
+    const r = await listarSitioWorkday(f, site, site !== f.site, limite);
     if (!r.completo) completo = false;
     for (const x of r.items) if (!vistos.has(x.id)) vistos.set(x.id, x);
   }
   return { items: [...vistos.values()], completo };
 }
 
-async function listarSitioWorkday(f: FuenteWorkday, site: string, extra: boolean): Promise<Listado> {
+async function listarSitioWorkday(f: FuenteWorkday, site: string, extra: boolean, limite: number): Promise<Listado> {
   const base = `https://${f.host}/wday/cxs/${f.tenant}/${site}`;
-  const first = await postJson(`${base}/jobs`, { appliedFacets: {}, limit: 1, offset: 0, searchText: '' });
+  const first = await pedirWorkday(`${base}/jobs`, { appliedFacets: {}, limit: 1, offset: 0, searchText: '' }, limite);
   // Un sitio adicional por país (BD Perú) puede quedarse sin vacantes: sin facetas, pero no es un error.
   // Riesgo aceptado: un 429 o un sitio renombrado lanzan error (no llegan aquí); solo un JSON válido con total 0 pasa.
   if (extra && (first.total ?? 0) === 0 && !(first.jobPostings ?? []).length) return { items: [], completo: true };
@@ -275,7 +369,7 @@ async function listarSitioWorkday(f: FuenteWorkday, site: string, extra: boolean
   let leidas = 0;
   const rutas = new Set<string>();
   for (let p = 0; p < MAX_PAGES && p * PAGE < total; p++) {
-    const d = await postJson(`${base}/jobs`, { appliedFacets: filtro, limit: PAGE, offset: p * PAGE, searchText: '' });
+    const d = await pedirWorkday(`${base}/jobs`, { appliedFacets: filtro, limit: PAGE, offset: p * PAGE, searchText: '' }, limite);
     if (p === 0) total = d.total ?? 0;
     const page: Array<{ title?: string; externalPath?: string; bulletFields?: string[]; locationsText?: string }> = d.jobPostings ?? [];
     if (!page.length) break;
@@ -299,10 +393,10 @@ async function listarSitioWorkday(f: FuenteWorkday, site: string, extra: boolean
   return { items, completo: leidas >= Math.min(total, MAX_PAGES * PAGE) };
 }
 
-async function detalleWorkday(f: FuenteWorkday, ref: unknown): Promise<Detalle | null> {
+async function detalleWorkday(f: FuenteWorkday, ref: unknown, limite: number): Promise<Detalle | null> {
   const { externalPath, locationsText, site: sitioRef } = ref as { externalPath: string; locationsText: string; site?: string };
   const site = sitioRef ?? f.site;
-  const det = await getJson(`https://${f.host}/wday/cxs/${f.tenant}/${site}${externalPath}`);
+  const det = await pedirWorkday(`https://${f.host}/wday/cxs/${f.tenant}/${site}${externalPath}`, null, limite);
   const info = det.jobPostingInfo ?? {};
   const titulo: string = info.title ?? '';
   const adicionales: string[] = Array.isArray(info.additionalLocations) ? info.additionalLocations : [];
@@ -633,18 +727,22 @@ export const SF_RUTA_BUSQUEDA = '/search/?q=&sortColumn=referencedate&sortDirect
  * Orígenes que respondieron 429 en esta ejecución del worker. Tras el primero no se pide nada más a ese portal:
  * las fichas que faltan fallan sin salir a la red y la fuente se corta (FALLAS_SEGUIDAS_MAX en index.ts).
  * No se reintenta un 429 ni se cambia nada para pasarlo. Solo afecta a la fuente de ese origen.
+ * Vale para SuccessFactors, TalentBrew y Novartis (getTextoLento); Workday tiene su propia política (pedirWorkday).
  */
-const sfLimitados = new Set<string>();
+const limitados = new Set<string>();
 
 /** Para las pruebas: olvida los 429 vistos. */
 export function sfReiniciarLimites(): void {
-  sfLimitados.clear();
+  limitados.clear();
 }
 
-/** HTML de un portal SuccessFactors: pausa previa, tiempo máximo, un reintento solo ante 5xx o falla de red. 429 = alto. */
+/**
+ * HTML de un portal lento (SuccessFactors, TalentBrew, Novartis): pausa previa (SF_RITMO), tiempo máximo, un reintento
+ * solo ante 5xx o falla de red. 429 = alto.
+ */
 async function getTextoSF(url: string): Promise<string> {
   const origen = new URL(url).origin;
-  if (sfLimitados.has(origen)) throw new Error(`HTTP 429 previo en ${origen}: no se piden más páginas hoy`);
+  if (limitados.has(origen)) throw new Error(`HTTP 429 previo en ${origen}: no se piden más páginas hoy`);
   for (let intento = 0; intento < 2; intento++) {
     await espera(intento === 0 ? SF_RITMO.pausaMs : SF_RITMO.reintentoMs);
     let r: Response;
@@ -656,7 +754,7 @@ async function getTextoSF(url: string): Promise<string> {
     }
     if (r.ok) return r.text();
     if (r.status === 429) {
-      sfLimitados.add(origen);
+      limitados.add(origen);
       throw new Error(`HTTP 429 ${url}`);
     }
     if (intento === 0 && r.status >= 500) continue;
@@ -664,6 +762,8 @@ async function getTextoSF(url: string): Promise<string> {
   }
   throw new Error(`HTTP sin respuesta ${url}`);
 }
+
+const getTextoLento = getTextoSF;
 
 const MESES: Record<string, string> = {
   jan: '01', feb: '02', mar: '03', apr: '04', may: '05', jun: '06', jul: '07', aug: '08', sep: '09', oct: '10', nov: '11', dec: '12',
@@ -864,7 +964,7 @@ async function listarSitemapSF(f: FuenteSuccessFactors): Promise<Listado> {
 
 function listarSF(f: FuenteSuccessFactors, limite: number): Promise<Listado> {
   // Cada lectura de la fuente empieza sin el 429 de una ejecución anterior del mismo isolate (carga manual y cron).
-  sfLimitados.delete(new URL(f.base).origin);
+  limitados.delete(new URL(f.base).origin);
   return f.listado === 'sitemap' ? listarSitemapSF(f) : listarBusquedaSF(f, limite);
 }
 
@@ -963,25 +1063,331 @@ async function detalleSF(f: FuenteSuccessFactors, ref: unknown): Promise<Detalle
   };
 }
 
+// ──────────────────────────────── TalentBrew de Radancy (AstraZeneca, Sanofi, ICON; 14 dic 2026)
+
+/**
+ * GeoNames del país (el número que TalentBrew usa en sus páginas de localidad) y el nombre en la URL. Son los mismos en
+ * los tres portales (los publican en su sitemap.xml: /location/mexico-jobs/<org>/3996063/2).
+ */
+const TB_GEO: Record<PaisObjetivo, [string, string]> = {
+  mx: ['mexico', '3996063'], br: ['brazil', '3469034'], ar: ['argentina', '3865483'], co: ['colombia', '3686110'],
+  cl: ['chile', '3895114'], pe: ['peru', '3932488'], es: ['spain', '2510769'],
+};
+/** Tope de páginas por país (ICON España: 5 de 15 filas el 14 dic 2026). */
+const TB_MAX_PAGINAS = 40;
+
+/** Página de localidad de un país: la 1 es .../2 y la n es .../2/n (el "2" es el nivel país de TalentBrew). */
+export function urlLocalidadTB(f: FuenteTalentBrew, p: PaisObjetivo, pagina: number): string {
+  const [nombre, geo] = TB_GEO[p];
+  return `${f.base}/location/${nombre}-jobs/${f.org}/${geo}/2${pagina > 1 ? `/${pagina}` : ''}`;
+}
+
+interface JobTB {
+  ruta: string;          // /en/job/<ciudad>/<título>/<org>/<id>
+  titulo: string;
+  ubicacion: string;
+  paises: PaisObjetivo[]; // países cuya página de localidad la lista
+}
+
+/**
+ * Lee una página de localidad: total de resultados y filas del bloque de resultados (de id="search-results-list" a la
+ * paginación de abajo). Las tres plantillas vistas el 14 dic 2026 (AstraZeneca, Sanofi, ICON) ponen el enlace a la ficha
+ * con data-job-id, el título en un <h2> y la ubicación en un elemento con clase job-location.
+ */
+export function paginaTB(html: string): { total: number | null; filas: Array<{ alias: string; ruta: string; titulo: string; ubicacion: string }> } {
+  const total = html.match(/data-total-results="(\d+)"/)?.[1];
+  const ini = html.indexOf('id="search-results-list"');
+  if (ini < 0) return { total: total === undefined ? null : Number(total), filas: [] };
+  const finPag = html.indexOf('id="pagination-bottom"', ini);
+  const bloque = html.slice(ini, finPag > ini ? finPag : undefined);
+  const rx = new RegExp(`<a\\b[^>]*href="([^"]*/job/[^"]*/\\d+/(\\d+))"[^>]*>`, 'g');
+  const primeras: Array<{ alias: string; ruta: string; pos: number }> = [];
+  const vistos = new Set<string>();
+  for (const m of bloque.matchAll(rx)) {
+    if (vistos.has(m[2])) continue;
+    vistos.add(m[2]);
+    let ruta = decodificarEntidades(m[1]);
+    if (/^https?:/i.test(ruta)) ruta = new URL(ruta).pathname;
+    // El bloque de la fila empieza en el último <li> antes de su primer enlace.
+    primeras.push({ alias: m[2], ruta, pos: Math.max(0, bloque.lastIndexOf('<li', m.index!)) });
+  }
+  const limpio = (t: string) => decodificarEntidades(textoPlano(t)).replace(/\s+/g, ' ').trim();
+  const filas = primeras.map((x, i) => {
+    const fila = bloque.slice(x.pos, i + 1 < primeras.length ? primeras[i + 1].pos : undefined);
+    const h2 = fila.match(/<h2[^>]*>([\s\S]*?)<\/h2>/)?.[1];
+    const ancla = fila.match(new RegExp(`<a\\b[^>]*data-job-id="${x.alias}"[^>]*>([\\s\\S]*?)<\\/a>`))?.[1];
+    const loc = fila.match(/class="[^"]*\bjob-location\b[^"]*"[^>]*>([\s\S]*?)<\/(?:span|li|div)>/)?.[1];
+    return {
+      alias: x.alias,
+      ruta: x.ruta,
+      titulo: limpio(h2 ?? ancla ?? ''),
+      ubicacion: limpio(loc ?? '').replace(/^(location|ubicaci[oó]n)\s*:\s*/i, ''),
+    };
+  });
+  return { total: total === undefined ? null : Number(total), filas };
+}
+
+/**
+ * Listado de TalentBrew: las páginas de localidad de los 7 países. El id del listado es provisional (fuente:<id de
+ * TalentBrew>); el definitivo sale de la ficha (requisición del JSON-LD). Completo si en cada país se vieron tantas
+ * vacantes distintas como el total que anuncia su página. Un país con total 0 es un país sin vacantes; si los 7 dan 0, la
+ * lectura queda parcial (un cero del portal no cierra nada).
+ */
+async function listarTB(f: FuenteTalentBrew, limite: number): Promise<Listado> {
+  limitados.delete(new URL(f.base).origin);
+  const items = new Map<string, ItemListado>();
+  let completo = true;
+  let totalGlobal = 0;
+  for (const p of PAISES_OBJETIVO) {
+    let total: number | null = null;
+    const delPais = new Set<string>();
+    for (let pagina = 1; pagina <= TB_MAX_PAGINAS; pagina++) {
+      if (Date.now() > limite) return { items: [...items.values()], completo: false };
+      const pg = paginaTB(await getTextoLento(urlLocalidadTB(f, p, pagina)));
+      if (pagina === 1) {
+        total = pg.total;
+        // Sin contador, la página no es la plantilla conocida: error, no se cierra nada.
+        if (total === null) throw new Error(`página de localidad sin total de resultados (${p}, plantilla desconocida)`);
+        if (total === 0) break;
+        if (!pg.filas.length) throw new Error(`página de localidad sin filas (${p}, plantilla desconocida)`);
+      }
+      let nuevas = 0;
+      for (const x of pg.filas) {
+        if (delPais.has(x.alias)) continue;
+        delPais.add(x.alias);
+        nuevas++;
+        if (!x.titulo || RX_PRUEBA.test(x.titulo)) continue;
+        const previo = items.get(`${f.id}:${x.alias}`);
+        if (previo) {
+          const ref = previo.ref as JobTB;
+          if (!ref.paises.includes(p)) ref.paises.push(p);
+          continue;
+        }
+        items.set(`${f.id}:${x.alias}`, {
+          id: `${f.id}:${x.alias}`, titulo: x.titulo, llave: 'req', alias: x.alias, porFicha: true,
+          ref: { ruta: x.ruta, titulo: x.titulo, ubicacion: x.ubicacion, paises: [p] } satisfies JobTB,
+        });
+      }
+      if (delPais.size >= (total ?? 0) || nuevas === 0) break;
+    }
+    totalGlobal += total ?? 0;
+    if (delPais.size < (total ?? 0)) completo = false;
+  }
+  return { items: [...items.values()], completo: completo && totalGlobal > 0 };
+}
+
+/** ISO-2 de un addressCountry de JSON-LD: código ("MX"), nombre ("Spain") u objeto con name. */
+function isoPaisLd(v: unknown): string | null {
+  const t = typeof v === 'string' ? v : typeof (v as { name?: unknown })?.name === 'string' ? (v as { name: string }).name : '';
+  const s = t.trim();
+  if (/^[A-Z]{2}$/.test(s)) return s.toLowerCase();
+  return isoDe(s) ?? paisesEnTexto(s)[0] ?? null;
+}
+
+/** Requisición del JSON-LD: identifier como texto o como PropertyValue ({ value }). */
+function requisicionLd(jp: any): string | null {
+  const v = typeof jp?.identifier === 'string' ? jp.identifier : jp?.identifier?.value;
+  const t = typeof v === 'string' || typeof v === 'number' ? String(v).trim() : '';
+  return /^[A-Za-z0-9][A-Za-z0-9_-]{2,40}$/.test(t) ? t : null;
+}
+
+/** Sedes de un JSON-LD JobPosting: [{ iso, texto }] de cada jobLocation. */
+function sedesLd(jp: any): Array<{ iso: string | null; texto: string }> {
+  const lugares: any[] = Array.isArray(jp?.jobLocation) ? jp.jobLocation : jp?.jobLocation ? [jp.jobLocation] : [];
+  return lugares.map((l) => {
+    const a = l?.address ?? {};
+    const pais = typeof a.addressCountry === 'string' ? a.addressCountry : a.addressCountry?.name ?? '';
+    return {
+      iso: isoPaisLd(a.addressCountry),
+      texto: [a.addressLocality, pais].filter((x) => typeof x === 'string' && x.trim()).join(', '),
+    };
+  });
+}
+
+async function detalleTB(f: FuenteTalentBrew, ref: unknown): Promise<Detalle | null> {
+  const j = ref as JobTB;
+  const url = `${new URL(f.base).origin}${j.ruta}`;
+  const jp = jobPostingLd(await getTextoLento(url));
+  // Sin JSON-LD no hay requisición: no se puede saber si es una vacante ya guardada. Error (la fuente queda parcial).
+  if (!jp) throw new Error(`ficha sin JobPosting ${url}`);
+  const sedes = sedesLd(jp);
+  const principalIso = sedes[0]?.iso ?? null;
+  const objetivo = (x: string | null): x is PaisObjetivo => Boolean(x) && (PAISES_OBJETIVO as readonly string[]).includes(x!);
+  // Países: las sedes del JSON-LD, las páginas de país que la listan y lo que se reconozca en la ubicación del listado.
+  const paises = [...new Set<PaisObjetivo>([
+    ...sedes.map((x) => x.iso).filter(objetivo),
+    ...j.paises,
+    ...paisesEnTexto(j.ubicacion),
+  ])];
+  const ubicacion = j.ubicacion || sedes[0]?.texto || '';
+  return {
+    // El título del listado manda (el de la ficha a veces viene en minúsculas): así no parece un cambio de título cada día.
+    titulo: j.titulo || (typeof jp.title === 'string' ? decodificarEntidades(jp.title) : ''),
+    url,
+    principalIso,
+    paises,
+    ubicacion: ubicacion.slice(0, 300),
+    nUbicaciones: Math.max(1, sedes.length),
+    modalidad: [typeof jp.jobLocationType === 'string' ? jp.jobLocationType : '', ubicacion].join(' ').trim() || null,
+    fecha: typeof jp.datePosted === 'string' ? jp.datePosted.slice(0, 10) : null,
+    descripcion: typeof jp.description === 'string' ? textoPlano(decodificarEntidades(jp.description)) : null,
+    llave: requisicionLd(jp),
+  };
+}
+
+// ──────────────────────────────── Novartis (portal propio; 14 dic 2026)
+
+/** Lista filtrada por un país; se le agrega el código del país y &page=N (desde 0). */
+export const NV_RUTA_LISTA = '/careers/career-search?country%5B0%5D=';
+/**
+ * Orden explícito por título. Sin orden, la paginación repite y omite filas entre páginas (14 dic 2026: México con 11
+ * vacantes repetía una en la página 2; los 7 países dieron 53 de 62). Con orden por título, 62 de 62.
+ */
+const NV_ORDEN = '&sort=asc&order=Title';
+const NV_PAIS: Record<PaisObjetivo, string> = { mx: 'LOC_MX', br: 'LOC_BR', ar: 'LOC_AR', co: 'LOC_CO', cl: 'LOC_CL', pe: 'LOC_PE', es: 'LOC_ES' };
+const NV_MAX_PAGINAS = 40;
+
+interface JobNV {
+  ruta: string;          // /careers/career-search/job/details/req-10068634-medical-information-agent
+  titulo: string;
+  ubicacion: string;     // "INSURGENTES, Mexico"
+  fecha: string | null;
+  paises: PaisObjetivo[]; // países cuyo filtro la lista (incluye ubicaciones alternativas)
+}
+
+/** Tabla del buscador de Novartis: total ("Showing 62 results") y filas. */
+export function paginaNV(html: string): { total: number | null; filas: Array<{ req: string; ruta: string; titulo: string; pais: string; sitio: string; fecha: string | null }> } {
+  const t = html.match(/Showing\s+([\d.,]+)\s+results?/i)?.[1];
+  const limpio = (x: string) => decodificarEntidades(textoPlano(x)).replace(/\s+/g, ' ').trim();
+  const filas = [];
+  for (const tr of html.split(/<tr\b/).slice(1)) {
+    const cuerpo = tr.split(/<\/tr>/)[0];
+    const a = cuerpo.match(/<a[^>]*href="([^"]*\/careers\/career-search\/job\/details\/(req-(\d+)[^"?#]*))"[^>]*>([\s\S]*?)<\/a>/i);
+    if (!a) continue;
+    const celda = (campo: string) => cuerpo.match(new RegExp(`views-field-field-job-${campo}"[^>]*>([\\s\\S]*?)<\\/td>`))?.[1] ?? '';
+    const ruta = /^https?:/i.test(a[1]) ? new URL(a[1]).pathname : a[1];
+    filas.push({
+      req: `REQ-${a[3]}`,
+      ruta,
+      titulo: limpio(a[4]),
+      pais: limpio(celda('country').replace(/<span class="alternative-locations">[\s\S]*?<\/span>/, '')),
+      sitio: limpio(celda('work-location')),
+      fecha: fechaSF(limpio(celda('posted-date'))),
+    });
+  }
+  return { total: t === undefined ? null : Number(t.replace(/[.,]/g, '')), filas };
+}
+
+/**
+ * Listado de Novartis: una búsqueda por país (así una vacante con ubicación alternativa en uno de los 7 sabe de cuál es;
+ * la ficha solo trae la sede). Id: novartis:REQ-<número>, el mismo que daba Workday. Completo si en cada país se vieron
+ * tantas filas distintas como el total. Sin vacantes en un país, la página dice "Showing 0 results" o no trae filas.
+ */
+async function listarNV(f: FuenteNovartis, limite: number): Promise<Listado> {
+  limitados.delete(new URL(f.base).origin);
+  const items = new Map<string, ItemListado>();
+  let completo = true;
+  let totalGlobal = 0;
+  for (const p of PAISES_OBJETIVO) {
+    let total: number | null = null;
+    const delPais = new Set<string>();
+    for (let pagina = 0; pagina < NV_MAX_PAGINAS; pagina++) {
+      if (Date.now() > limite) return { items: [...items.values()], completo: false };
+      const html = await getTextoLento(`${f.base}${NV_RUTA_LISTA}${NV_PAIS[p]}${NV_ORDEN}&page=${pagina}`);
+      const pg = paginaNV(html);
+      if (pagina === 0) {
+        total = pg.total ?? (pg.filas.length === 0 && /career-search/.test(html) && /views-view-table|view-empty|No results/i.test(html) ? 0 : null);
+        if (total === null) throw new Error(`búsqueda de Novartis sin total (${p}, plantilla desconocida)`);
+        if (total === 0) break;
+        if (!pg.filas.length) throw new Error(`búsqueda de Novartis sin filas (${p}, plantilla desconocida)`);
+      }
+      let nuevas = 0;
+      for (const x of pg.filas) {
+        if (delPais.has(x.req)) continue;
+        delPais.add(x.req);
+        nuevas++;
+        if (!x.titulo || RX_PRUEBA.test(x.titulo)) continue;
+        const id = `${f.id}:${x.req}`;
+        const previo = items.get(id);
+        if (previo) {
+          const ref = previo.ref as JobNV;
+          if (!ref.paises.includes(p)) ref.paises.push(p);
+          continue;
+        }
+        items.set(id, {
+          id, titulo: x.titulo, llave: 'req',
+          ref: { ruta: x.ruta, titulo: x.titulo, ubicacion: [x.sitio, x.pais].filter(Boolean).join(', '), fecha: x.fecha, paises: [p] } satisfies JobNV,
+        });
+      }
+      if (delPais.size >= (total ?? 0) || nuevas === 0) break;
+    }
+    totalGlobal += total ?? 0;
+    if (delPais.size < (total ?? 0)) completo = false;
+  }
+  return { items: [...items.values()], completo: completo && totalGlobal > 0 };
+}
+
+async function detalleNV(f: FuenteNovartis, ref: unknown): Promise<Detalle | null> {
+  const j = ref as JobNV;
+  const url = `${new URL(f.base).origin}${j.ruta}`;
+  const jp = jobPostingLd(await getTextoLento(url));
+  if (!jp) throw new Error(`ficha sin JobPosting ${url}`);
+  const sedes = sedesLd(jp);
+  const principalIso = sedes[0]?.iso ?? isoDe(j.ubicacion.split(',').at(-1));
+  const objetivo = (x: string | null): x is PaisObjetivo => Boolean(x) && (PAISES_OBJETIVO as readonly string[]).includes(x!);
+  const paises = [...new Set<PaisObjetivo>([...(objetivo(principalIso) ? [principalIso] : []), ...j.paises])];
+  return {
+    titulo: j.titulo || (typeof jp.title === 'string' ? decodificarEntidades(jp.title) : ''),
+    url,
+    principalIso,
+    paises,
+    ubicacion: (j.ubicacion || sedes[0]?.texto || '').slice(0, 300),
+    nUbicaciones: Math.max(1, new Set([principalIso, ...j.paises].filter(Boolean)).size),
+    modalidad: j.ubicacion || null,
+    fecha: (typeof jp.datePosted === 'string' ? jp.datePosted.slice(0, 10) : null) ?? j.fecha,
+    descripcion: typeof jp.description === 'string' ? textoPlano(decodificarEntidades(jp.description)) : null,
+    llave: requisicionLd(jp),
+  };
+}
+
 // ──────────────────────────────── despacho
 
-/** `limite`: Date.now() a partir del cual un listado largo (SuccessFactors por búsqueda) se corta y queda parcial. */
+/**
+ * Id del portal guardado en la URL de una vacante (plataformas con porFicha). Sirve para reconocer, sin pedir la ficha,
+ * una vacante ya guardada cuya URL es la ficha del portal. Una URL de Workday (historia anterior al cambio) da null.
+ */
+export function aliasDe(f: Fuente, url: string | null | undefined): string | null {
+  if (f.plataforma !== 'talentbrew' || !url) return null;
+  try {
+    const u = new URL(url);
+    if (u.origin !== new URL(f.base).origin) return null;
+    return u.pathname.match(new RegExp(`/job/.+/\\d+/(\\d+)/?$`))?.[1] ?? null;
+  } catch {
+    return null;
+  }
+}
+
+/** `limite`: Date.now() a partir del cual un listado largo se corta (parcial) o Workday deja de reintentar. */
 export function listar(f: Fuente, limite = Number.POSITIVE_INFINITY): Promise<Listado> {
   switch (f.plataforma) {
     case 'phenom': return listarPhenom(f);
     case 'jibe': return listarJibe(f);
     case 'jobvite': return listarJobvite(f);
     case 'successfactors': return listarSF(f, limite);
-    default: return listarWorkday(f);
+    case 'talentbrew': return listarTB(f, limite);
+    case 'novartis': return listarNV(f, limite);
+    default: return listarWorkday(f, limite);
   }
 }
 
-export function detalle(f: Fuente, ref: unknown): Promise<Detalle | null> {
+export function detalle(f: Fuente, ref: unknown, limite = Number.POSITIVE_INFINITY): Promise<Detalle | null> {
   switch (f.plataforma) {
     case 'phenom': return detallePhenom(f, ref);
     case 'jibe': return detalleJibe(f, ref);
     case 'jobvite': return detalleJobvite(f, ref);
     case 'successfactors': return detalleSF(f, ref);
-    default: return detalleWorkday(f, ref);
+    case 'talentbrew': return detalleTB(f, ref);
+    case 'novartis': return detalleNV(f, ref);
+    default: return detalleWorkday(f, ref, limite);
   }
 }

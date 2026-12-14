@@ -16,9 +16,11 @@ Inspiración: https://bertamunoz02.github.io/busqueda_empleo/. Su repositorio no
 
 | Pieza | Archivo |
 |---|---|
-| Fuentes (15 en la v1, todas Workday) | `src/lib/vacantes-fuentes.ts` |
+| Fuentes (15 en la v1, todas Workday; plataformas en "Fuentes evaluadas" y "Portales propios en lugar de Workday") | `src/lib/vacantes-fuentes.ts` |
 | Clasificación por rol y nivel (reglas sobre el título, sin IA) | `src/lib/vacantes-clasificar.ts` |
-| Lector (worker `solca-vacantes`, cron 11:00 UTC) | `workers/vacantes/index.ts`, `workers/vacantes/wrangler.jsonc` |
+| Lector (worker `solca-vacantes`; cron diario 11:00 UTC y cron de Workday los lunes cada hora de 11:20 a 23:20 UTC) | `workers/vacantes/index.ts`, `workers/vacantes/plataformas.ts`, `workers/vacantes/wrangler.jsonc` |
+| Pruebas offline | `scripts/test-vacantes-*.mjs` (fixtures recortadas de respuestas reales en `scripts/fixtures/`) |
+| Prueba real de solo lectura de una fuente (sin D1) | `node scripts/probar-vacantes-fuente.mjs <id> [n\|todas]` |
 | Tablas D1 `vacantes`, `vacantes_corridas`, `vacantes_eventos` | `migrations/0004_vacantes.sql` |
 | Página | `src/pages/vacantes.astro` |
 | Medición | `src/pages/api/vacantes-evento.ts`, `page_viewed` con `page='vacantes'`, sección `vacantes` de `/api/weekly-report` |
@@ -217,7 +219,7 @@ Textos públicos: con las 5 nuevas, `FUENTES.length` = 34 empresas distintas (fa
 - **Solo portales oficiales de las empresas.** Nunca LinkedIn ni agregadores: leerlos de forma automática viola sus condiciones.
 - **Sin IA en la actualización diaria:** cero tokens. El costo es tiempo de Cloudflare dentro del plan Workers Paid; en el estimado de arranque, el consumo queda dentro de lo incluido. Se confirma con la primera semana de uso.
 - **Una fuente que falla no cierra vacantes.** Las vacantes solo se marcan como cerradas cuando la lectura de esa fuente fue completa (`estado='ok'` en `vacantes_corridas`).
-- **Ritmo:** una fuente a la vez y 5 consultas en paralelo como máximo, una vez al día. El `robots.txt` de myworkdayjobs.com no bloquea la API `/wday/cxs/`.
+- **Ritmo:** una fuente a la vez y una consulta a la vez, con pausa entre consultas (desde el 14 dic 2026 también en Workday, que antes pedía 5 fichas en paralelo). El `robots.txt` de myworkdayjobs.com no bloquea la API `/wday/cxs/`. Reintentos de Workday en "Workday: reintentos y cron de los lunes".
 - **Clasificación:** el rol y el nivel son una estimación a partir del título. La página lo dice. Al cambiar reglas, sube `CLASIFICACION_VERSION`.
 - **Cobertura:** una vacante entra si al menos una de sus ubicaciones es de un país objetivo. `pais` es el principal y `paises` incluye todos.
 
@@ -226,18 +228,19 @@ Textos públicos: con las 5 nuevas, `FUENTES.length` = 34 empresas distintas (fa
 - **Despliegue del worker** (Oscar): `cd website/workers/vacantes && npx wrangler deploy`
 - **Llave para la carga manual** (una vez): `npx wrangler secret put RUN_KEY`
 - **Carga manual** (primera carga o pruebas): `https://solca-vacantes.<subdominio>.workers.dev/run?key=<RUN_KEY>[&fuente=iqvia]`
+- **Tras el despliegue del 14 dic 2026** (portales propios): primera carga a mano de `icon`, `astrazeneca`, `sanofi`, `novartis` y `roche`, una a la vez (`/run?key=<RUN_KEY>&fuente=icon`, etc.). Antes, si quieres ver la muestra sin escribir: `&modo=probar`.
 - **Fallas:** `SELECT * FROM vacantes_corridas WHERE estado != 'ok' ORDER BY ts DESC`
 - **Workday sin vacantes en los 7 países (23 nov 2026):** Workday solo lista en la faceta de país los países con vacantes. Si la faceta de país existe (3 o más valores, al menos uno legible en inglés, como "United States") y ninguno es objetivo, el listado sale vacío y completo, y se cierran las vacantes que quedaban. Antes lanzaba "sin facetas de país objetivo" y dejaba abiertas vacantes ya cerradas (BMS, 19 al 23 nov: 2 vacantes de BR y CO). Si falta la faceta de país o viene en otro idioma o formato, sigue siendo error (así no se cierra todo por un cambio del portal).
 - **Agregar fuente Workday:** una línea en `vacantes-fuentes.ts`, con host, tenant y site tomados de la URL del portal. Si la empresa tiene un sitio por país, usa `sitiosExtra`.
 - **Probar una fuente sin escribir en D1:** `/run?key=<RUN_KEY>&fuente=<id>&modo=probar` (también sirve para las de `FUENTES_PENDIENTES`).
 - **Workday 429 (2 dic 2026):** ese día 22 de las 23 fuentes Workday fallaron con `HTTP 429` (desafío de Cloudflare). El lector no cierra nada cuando una fuente falla, así que sus vacantes siguen activas con `ultima_vez` del 1 dic. Al 7 dic, 16 seguían sin lectura buena desde el 1 dic y 6 eran intermitentes.
 
-### Ritmo de lectura (decisión de Oscar, 7 dic 2026)
+### Ritmo de lectura (decisión de Oscar, 7 dic 2026; ajustado el 14 dic 2026)
 
-- **Workday (23 fuentes):** en pausa hasta el lunes 14 dic 2026; desde entonces, una lectura por semana, los lunes a las 5:00 CDMX. Sin reintento entre semana. No está comprobado que la frecuencia cause el 429; es una prueba.
-- **Las demás (11 fuentes):** a diario.
+- **Workday (23 fuentes; 18 desde el 14 dic 2026, ver "Portales propios en lugar de Workday"):** en pausa hasta el lunes 14 dic 2026; desde entonces, una lectura por semana, los lunes. Sin reintento entre semana. No está comprobado que la frecuencia cause el 429; es una prueba. Desde el 14 dic 2026 los lunes se leen en un cron propio, cada hora (ver abajo).
+- **Las demás (11 fuentes; 16 desde el 14 dic 2026):** a diario, en el cron de las 11:00 UTC (5:00 CDMX).
 - Reglas en `src/lib/vacantes-fuentes.ts` (`LECTURA_SEMANAL_DESDE`, `esSemanal`, `tocaLeer`, `topeCierre`). Prueba: `node scripts/test-vacantes-ritmo.mjs`.
-- La carga manual sin `&fuente` respeta el calendario. Con `&fuente=<id>` lee esa fuente aunque no le toque: no la uses con Workday durante la pausa.
+- La carga manual sin `&fuente` respeta el calendario (un lunes incluye las Workday). Con `&fuente=<id>` lee esa fuente aunque no le toque.
 - Si la lectura del 14 dic falla, el hueco llega a 20 días y alguna fuente chica (Viatris, Regeneron) puede pasar el tope de 60 % y quedar `sospechosa` cada lunes: revisa su portal y usa `&aceptar=1`.
 - La pausa empieza al desplegar el worker `solca-vacantes`, no al subir el código.
 - En el sitio solo se dice que las vacantes se actualizan constantemente; no se explica el calendario.
@@ -315,6 +318,46 @@ Las correcciones están en las reglas r7/d3 y en la migración 0007.
 - El rol se clasifica solo con el título. Por ejemplo, IQVIA tiene un "MSL" que en la descripción es delegado comercial.
 - La modalidad solo existe en 5 fuentes: **no publiques "% remotos"** salvo con las fuentes que la reportan.
 - BMS solo aporta 1 o 2 vacantes porque no tiene faceta de país; hay que configurarla.
+
+### Workday: reintentos y cron de los lunes (14 dic 2026)
+
+Diagnóstico y opciones en `_docs/VACANTES_WORKDAY_429_2026-12-14.md`. Código en `workers/vacantes/plataformas.ts` (`pedirWorkday`, `WD_RITMO`) y `workers/vacantes/index.ts` (`CRON_WORKDAY`, `fuentesWorkdayPendientes`).
+
+- **Una petición a la vez** a Workday (listado y fichas), con pausa de 1 s antes de cada una y 25 s de tiempo máximo por petición.
+- **429 o 5xx:** si trae `Retry-After` (segundos o fecha HTTP), se espera eso; si no, 30 s, 90 s y 180 s, cada uno con ±20 % al azar. Una falla de red se reintenta igual. Otro 4xx no se reintenta.
+- **Retry-After de más de 5 min:** no se espera; la fuente falla y queda para la siguiente corrida.
+- **Reintentos agotados (4 intentos):** la fuente falla con `HTTP 429 … (tras 3 reintentos)` y ese host no se vuelve a pedir en esa lectura.
+- **Reloj del cron:** si la siguiente espera pasaría el límite de la corrida (12 min para fichas desde el inicio; el listado tiene 90 s más), no se espera: error `sin tiempo para reintentar`. Si el corte llega en el listado, la fuente queda en `error`; si llega en las fichas, en `parcial`. En los dos casos no se cierra nada.
+- **Cron de Workday:** `20 11-23 * * 1` (lunes, 13 corridas de 11:20 a 23:20 UTC, es decir de 5:20 a 17:20 CDMX). Cada corrida toma las fuentes Workday que ese lunes (día UTC) aún no tienen una corrida `ok` o `sospechosa`, primero las que llevan menos intentos ese día (una fila `sin tiempo en el cron` no cuenta como intento). Una fuente que falla a las 11:20 se reintenta a las 12:20 y así hasta las 23:20. Una `parcial` (fichas cortadas) también se repite: las fichas ya guardadas no se piden otra vez.
+- **Por qué así:** el 429 es intermitente (minutos después el mismo portal responde 200, ver el diagnóstico). Repartir 18 fuentes en 13 corridas espaciadas da varias oportunidades a cada una sin insistir sobre el mismo portal, y deja el cron de las 11:00 solo para las diarias, que ya no compiten por los 12 min con las esperas de Workday. Se respeta el calendario semanal: el cron solo corre los lunes y solo con las fuentes a las que `tocaLeer` da lectura.
+- **Costo:** 13 invocaciones más por semana; la mayoría terminan sin fuentes pendientes (solo leen `vacantes_corridas`). El plan Workers Paid permite 250 crons por cuenta según `_herramientas/cloudflare-plan-y-limites.md` (1,000 según la página de límites de Cloudflare, consultada el 14 dic 2026); el Worker usa 2.
+- **Cómo se mide:** `SELECT fuente, estado, error, ts FROM vacantes_corridas WHERE ts >= '<lunes>' AND fuente IN (<Workday>) ORDER BY fuente, ts`. Indicador: fuentes Workday con lectura buena cada lunes y cuántas corridas les tomó.
+- **Pruebas:** `node scripts/test-vacantes-plataformas.mjs` (429 con y sin `Retry-After`, 5xx, agotamiento, corte por reloj, `Retry-After` excesivo) y `node scripts/test-vacantes-ritmo.mjs` (qué fuentes lee cada cron y en qué orden).
+
+### Portales propios en lugar de Workday (14 dic 2026)
+
+Cinco empresas que Workday bloqueaba con 429 se leen desde el 14 dic 2026 en su portal de empleo propio. Conservan el id de fuente, la fecha de alta y el id de cada vacante (`fuente:<requisición>`), así que su historia sigue. Rol, nivel y descriptores salen de las mismas funciones.
+
+| Empresa | Plataforma nueva | robots.txt (leído el 14 dic 2026) | Vacantes en los 7 países (prueba del 14 dic) | Activas en D1 (última lectura buena por Workday) | Ids en común | Continuidad del id |
+|---|---|---|---|---|---|---|
+| ICON | TalentBrew (`careers.iconplc.com`, org 3784): páginas de localidad | Prohíbe `/search-jobs/`; las páginas de localidad están permitidas y en el sitemap | 168 (MX 44, BR 36, AR 18, CO 9, CL 8, PE 6, ES 73; una vacante puede estar en varios países) | 173 (14 dic) | 166 | Requisición `JR…` en el JSON-LD de la ficha |
+| Novartis | Portal propio (Drupal, `www.novartis.com/careers/career-search`) | Permite la búsqueda; `Crawl-delay: 2` solo para bots con nombre | 62 (MX 11, BR 7, CO 1, ES 44; AR, CL y PE sin vacantes) | 71 (1 dic) | 30 | `REQ-<número>` en la URL del listado |
+| AstraZeneca | TalentBrew (`careers.astrazeneca.com`, org 7684; también publica con la org 43991) | Permite todo | 74 (MX 12, BR 13, AR 9, CL 1, PE 1, ES 39; CO sin vacantes) | 74 (1 dic) | 32 | `R-…` en el JSON-LD |
+| Sanofi | TalentBrew (`jobs.sanofi.com/en`, org 2649) | Prohíbe `/search-jobs/`; localidades permitidas | 44 (MX 7, BR 1, CO 7, ES 29; AR, CL y PE sin vacantes) | 62 (1 dic) | 26 | `R…` en el JSON-LD |
+| Roche | Phenom (`careers.roche.com/global/en`), el lector que ya usan Lilly y PPD | Solo prohíbe postulación, chatbot y similares | 143 (MX 11, BR 5, AR 3, CO 2, CL 2, ES 120) | 73 (3 dic) | 54 | El `jobId` de Phenom es la requisición de Workday (`202611-129131`) |
+
+- **GSK sigue en Workday:** su Phenom (`jobs.gsk.com/gb/en`) mostró 15 vacantes en los 7 países contra 36 activas de su Workday, que el 14 dic respondió (lectura parcial). No mejora la cobertura.
+- **Cómo se contó:** `node scripts/probar-vacantes-fuente.mjs` con todas las fichas, el 14 dic 2026 entre 11:12 y 11:18 CDMX, sin D1. Las activas y los ids en común, con `scripts/d1-leer.sh` el mismo día. Salvo ICON, la última lectura buena en D1 es de hace 11 a 13 días: la diferencia de ids es sobre todo rotación de esas semanas, no pérdida del lector. ICON, leída por Workday el mismo día, coincide en 166 de 173.
+- **Roche ve más en España** (120 contra 58): Phenom lista las vacantes con España entre varias sedes; en 31 de ellas la sede principal es otro país (Suiza 15, Polonia 10, Estados Unidos 1, Alemania 1 y 4 sin país legible). Quedan con `es_principal = 0`, como las multipaís de Workday. Cuenta con eso al comparar semanas.
+- **TalentBrew no trae la requisición en el listado.** El listado da un id provisional (`fuente:<id de TalentBrew>`) y la requisición sale del JSON-LD de la ficha. El worker: (1) reconoce sin pedir la ficha las vacantes cuya URL guardada ya es la ficha de TalentBrew (`aliasDe`); (2) pide la ficha de las demás; si la requisición ya existe en D1 (guardada en la época de Workday), la marca como vista, cambia su URL a la del portal y la reabre si estaba cerrada; si no, la inserta. Una ficha que no se pudo leer deja la lectura `parcial` y no se cierra nada. Dos publicaciones con la misma requisición son una sola vacante.
+- **Primera lectura tras el despliegue:** TalentBrew pide la ficha de todas sus vacantes una vez (ICON 168, unos 5.5 min; AstraZeneca 74, 1.6 min; Sanofi 44, 1.4 min). En el cron se leen como máximo 120 fichas por fuente y la lectura queda `parcial` hasta terminar, así que conviene hacer la primera carga a mano (ver "Operación").
+- **Cierres esperados en la primera lectura buena:** las vacantes de D1 que ya no están en el portal (rotación desde el 1 dic): AstraZeneca 42 de 74 (57 %), Sanofi 36 de 62 (58 %), Novartis 41 de 71 (58 %), Roche 19 de 73 (26 %), ICON 7 de 173. Las cuatro primeras quedan bajo el tope de 60 % (más de 3 días sin lectura buena); si la rotación sube y alguna pasa el tope, queda `sospechosa`: revisa el portal y usa `&aceptar=1`.
+- **Ritmo:** una petición a la vez, pausa de 1.5 s a 2 s y 25 s de tiempo máximo (el limitador de SuccessFactors). Un 429 no se reintenta: corta ese portal en esa lectura. Peticiones de listado al día: ICON 17, Novartis 13, AstraZeneca 10, Sanofi 9, Roche 22, más las fichas nuevas. Unos 70 s de listado en total (medido en la prueba local).
+- **Novartis pagina mal sin orden:** con `&page=N` y sin orden, repetía unas filas y omitía otras entre páginas (México: 11 vacantes, 10 distintas; la lectura de los 7 países vio 53 de 62). Con `&sort=asc&order=Title`, España dio 44 de 44 y los 7 países, 62 de 62. Si un día el total no cuadra, la lectura queda `parcial`.
+- **TalentBrew pagina por ruta** (`/2/2`, `/2/3`); el parámetro `?p=` se ignora.
+- **Pruebas:** `node scripts/test-vacantes-portales.mjs` (paginación, filas, fichas, `aliasDe`, y el cambio de plataforma en el worker con una D1 simulada).
+- **Riesgo de criterio:** Parexel y Takeda se excluyeron el 23 oct porque su `robots.txt` de Radancy prohíbe `/search-jobs/`, y el 2 dic se anotó "no se lee `jobs.parexel.com`". Sanofi e ICON tienen la misma regla; aquí se leen las páginas de localidad, que esa regla no prohíbe. Si Oscar prefiere mantener el criterio del 23 oct para todo el host, Sanofi e ICON vuelven a Workday con una línea cada una en `vacantes-fuentes.ts` (sus datos de Workday están en el comentario).
+- **Análisis de largo plazo:** estas cinco pasan de semanales a diarias desde el 14 dic. En el panel semanal no cambia nada (cuentan si tienen lectura `ok` el lunes); en duración y cierres, su intervalo pasa de unos 7 días a 1.
 
 ### Análisis de largo plazo con dos ritmos de lectura (desde el 7 dic 2026)
 

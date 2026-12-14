@@ -8,7 +8,9 @@
 	"compatibility_date": "2025-01-01",
 	"workers_dev": true,
 	// 11:00 UTC = 5:00 en Ciudad de México (12:00 o 13:00 en Madrid): vacantes listas al empezar el día.
-	"triggers": { "crons": ["0 11 * * *"] },
+	// Segundo cron (14 dic 2026): los lunes, cada hora de 11:20 a 23:20 UTC, lee las fuentes Workday que ese día aún no
+	// tienen una lectura buena. El texto debe coincidir con CRON_DIARIO y CRON_WORKDAY de index.ts.
+	"triggers": { "crons": ["0 11 * * *", "20 11-23 * * 1"] },
 	"limits": { "cpu_ms": 300000 },
 	"observability": { "enabled": true },
 	"d1_databases": [
