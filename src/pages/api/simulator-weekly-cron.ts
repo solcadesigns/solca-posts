@@ -1,9 +1,12 @@
 /**
  * Cron semanal del Simulador de Entrevistas (Fase 1.4.E · 19 jun 2026).
  *
- * Dispara los lunes a las 8 AM CDMX (14:00 UTC) vía Cloudflare Cron Trigger
- * (configurado en wrangler.jsonc; el wrapper `worker-entry.mjs` reenvía el
- * evento `scheduled` a este endpoint).
+ * Dispara los lunes a las 8 AM CDMX (14:00 UTC) vía Cloudflare Cron Trigger `0 14 * * MON`
+ * (wrangler.jsonc; el handler `scheduled` que inyecta scripts/patch-cron-handler.mjs reenvía
+ * el evento a este endpoint).
+ * 14 dic 2026: antes era `0 14 * * 1`, que en Cloudflare es DOMINGO (1 = domingo … 7 = sábado).
+ * Corriendo en domingo, el digest salía con una semana de atraso (la semana N-2, no la N-1).
+ * Desde el cambio corre en lunes y cubre la semana que acaba de terminar.
  *
  * Lógica:
  *   1. Calcula la ventana de la semana anterior (lunes 00:00 → domingo 23:59 UTC).
@@ -29,6 +32,7 @@
  */
 
 import type { APIRoute } from 'astro';
+import { previousWeekWindow } from '../../lib/semana-iso';
 import { contarSesionesPrueba, filtroSesionesReales, type ConteoSesionesPrueba } from '../../lib/simulator-test-sessions';
 
 export const prerender = false;
@@ -65,47 +69,6 @@ function jsonResponse(data: unknown, status = 200) {
     status,
     headers: { 'Content-Type': 'application/json; charset=utf-8' },
   });
-}
-
-/**
- * Calcula la ventana semanal previa (lunes 00:00 UTC → domingo 23:59:59 UTC)
- * desde "ahora". Devuelve también la etiqueta ISO YYYY-WNN.
- */
-function previousWeekWindow(now: Date): { startMs: number; endMs: number; weekIso: string } {
-  // Encuentra el lunes 00:00 UTC de ESTA semana
-  const d = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate()));
-  // getUTCDay: domingo=0, lunes=1, ... sábado=6
-  const dayOfWeek = (d.getUTCDay() + 6) % 7; // 0 = lunes, 6 = domingo
-  d.setUTCDate(d.getUTCDate() - dayOfWeek);
-  // Semana previa = una semana antes
-  const startThis = d.getTime();
-  const startPrev = startThis - 7 * 24 * 3600 * 1000;
-  const endPrev = startThis - 1; // un milisegundo antes del lunes actual
-
-  // Etiqueta ISO YYYY-WNN — el AÑO ISO puede no coincidir con el año
-  // calendario cuando la semana cruza enero (ej. semana del 29 dic 2025 al 4 ene 2026 = 2026-W01).
-  const { year, week } = getIsoYearWeek(new Date(startPrev));
-  const weekIso = `${year}-W${String(week).padStart(2, '0')}`;
-
-  return { startMs: startPrev, endMs: endPrev, weekIso };
-}
-
-/**
- * Devuelve año ISO + número de semana ISO para una fecha (ISO 8601).
- * Algoritmo estándar: la semana N de año Y es la que contiene el primer jueves de Y.
- * Para fechas a fin/principio de año, el año ISO puede diferir del año calendario.
- */
-function getIsoYearWeek(date: Date): { year: number; week: number } {
-  // Copia inmutable
-  const d = new Date(Date.UTC(date.getUTCFullYear(), date.getUTCMonth(), date.getUTCDate()));
-  // Mover al jueves más cercano (domingo cuenta como día 7)
-  d.setUTCDate(d.getUTCDate() + 4 - (d.getUTCDay() || 7));
-  const isoYear = d.getUTCFullYear();
-  // Inicio del año ISO (1 de enero del año del jueves)
-  const yearStart = new Date(Date.UTC(isoYear, 0, 1));
-  // Número de semana = ceil(días desde inicio de año / 7)
-  const week = Math.ceil(((d.getTime() - yearStart.getTime()) / 86400000 + 1) / 7);
-  return { year: isoYear, week };
 }
 
 async function computeWeeklyDigest(db: D1Database, startMs: number, endMs: number): Promise<Omit<WeeklyDigest, 'generated_at' | 'week_iso' | 'range' | 'notas'>> {

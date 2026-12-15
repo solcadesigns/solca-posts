@@ -7,16 +7,21 @@
 	// UTC-6 (CDMX, sin DST desde 2022):
 	//   14:00 UTC = 08:00 CDMX · slots ya usados (Lun simulator, Vie blog)
 	//   15:00 UTC = 09:00 CDMX · drip diario (todos los días)
+	// Día de la semana: SIEMPRE con abreviatura (MON, FRI). En Cloudflare los números van
+	// de 1 = domingo a 7 = sábado, no como en cron de Unix. Hasta el 14 dic 2026 había
+	// "0 14 * * 1" (corría en domingo) y "0 14 * * 5" (corría en jueves).
+	// https://developers.cloudflare.com/workers/configuration/cron-triggers/
 	// El handler scheduled lo inyecta scripts/patch-cron-handler.mjs
 	// al final del build (post astro build, antes de wrangler deploy).
-	// El handler debe rutear por controller.cron:
-	//   "0 14 * * 1" → /api/simulator-weekly-cron  (digest simulador)
-	//   "0 14 * * 5" → /api/blog-broadcast         (broadcast blog Vie)
+	// El handler rutea por controller.cron, que es el texto EXACTO de esta lista:
+	// si cambias uno aquí, cámbialo igual allá (scripts/test-cron-dias.mjs lo revisa).
+	//   "0 14 * * MON" → /api/simulator-weekly-cron  (digest simulador, lunes)
+	//   "0 14 * * FRI" → /api/blog-broadcast         (broadcast blog, viernes)
 	//   "0 15 * * *" → /api/drip-tick              (drip diario CV + Quiz)
 	"triggers": {
 		"crons": [
-			"0 14 * * 1",
-			"0 14 * * 5",
+			"0 14 * * MON",
+			"0 14 * * FRI",
 			"0 15 * * *",
 			"*/5 * * * *"
 		]

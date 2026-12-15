@@ -1078,7 +1078,7 @@ Esta sección consolida lo que efectivamente se construyó y deployó en Fase 1.
 | 1.4.B | Endpoint `/api/simulator-metrics` + writer compartido + integración al cierre de sesión | `src/pages/api/simulator-metrics.ts`, `src/lib/simulator-metrics-writer.ts`, `src/pages/api/simulator-session.ts:400` |
 | 1.4.C | PDF descargable client-side con jsPDF, disponible en TODOS los planes (per §7.14.3) | `src/pages/simulador-entrevistas-beta/sesion.astro` · función `generateSimulatorPdf` |
 | 1.4.D | Dashboard interno `/admin/simulator-metrics` con Chart.js y endpoint agregador | `src/pages/admin/simulator-metrics.astro`, `src/pages/api/simulator-stats.ts` |
-| 1.4.E | Cron Trigger semanal lunes 14:00 UTC + endpoint del digest + patch post-build del worker | `src/pages/api/simulator-weekly-cron.ts`, `scripts/patch-cron-handler.mjs`, `wrangler.jsonc triggers.crons` |
+| 1.4.E | Cron Trigger semanal lunes 14:00 UTC (`0 14 * * MON`; hasta el 14 dic 2026 era `0 14 * * 1`, que en Cloudflare corre en domingo) + endpoint del digest + patch post-build del worker | `src/pages/api/simulator-weekly-cron.ts`, `scripts/patch-cron-handler.mjs`, `wrangler.jsonc triggers.crons` |
 | 1.4.F | Sección 6 nueva en `/privacidad` dedicada al Simulador (renumeradas 7-11) | `src/pages/privacidad.astro` |
 | 1.4.G.1 | Select de área con 5 optgroup + 8 áreas nuevas (matemáticas, computacionales, admin) | `src/pages/simulador-entrevistas-beta/sesion.astro` |
 | 1.4.G.2 | Nota "texto editable" debajo del textarea de respuesta | mismo `sesion.astro` |

@@ -20,7 +20,7 @@ El blog es la versión larga, indexable y enlazable de una pieza del sprint. Usa
 | Al aprobar | `npm run deploy` desde la terminal de Oscar (git push no despliega). El post aparece el viernes de su pubDate. | Oscar |
 | Vie 8am (cron Worker) | Broadcast a KV EMAILS vía Postmark: hook + link al blog. | Cloudflare Worker |
 
-**Regla operativa:** el blog debe estar desplegado antes del jueves para dar margen al cron del viernes.
+**Regla operativa:** el blog debe estar desplegado antes del jueves para dar margen al cron del viernes. El envío toma el post más reciente con `pubDate` de los últimos 7 días; si en esa ventana hay dos posts, solo sale el más nuevo.
 
 ---
 
@@ -92,7 +92,8 @@ Detonante: review del draft `cro-latam-entry-level-icon-iqvia-que-piden-en-reali
 **Sin copiar el post entero.** Objetivo del broadcast: driver de tráfico al sitio, no reemplazar la lectura del blog.
 
 **Implementación técnica:**
-- Endpoint interno `/api/blog-broadcast` triggered por cron trigger Vie 8am (`0 14 * * 5` UTC = 8am CDMX)
+- Endpoint interno `/api/blog-broadcast` triggered por cron trigger Vie 8am (`0 14 * * FRI` UTC = 8am CDMX)
+- **Ojo con el día (14 dic 2026):** en Cloudflare los días van de 1 = domingo a 7 = sábado. Hasta el 14 dic 2026 el cron era `0 14 * * 5` y el newsletter salió en **jueves** (reportes `broadcast-report:` del 24 sep al 10 dic). Desde entonces el día va con abreviatura (`FRI`) y sale en viernes. Al comparar aperturas o clics, separa el periodo de jueves del de viernes.
 - Lee el último blog publicado desde `src/content/blog/` ordenado por `pubDate` desc
 - Itera KV EMAILS con throttling (~100ms entre envíos para no gatillar rate limits Postmark)
 - Usa template Postmark `weekly-blog-broadcast` (TBD, crear cuando aterricemos primer blog)

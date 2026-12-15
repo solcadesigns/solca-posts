@@ -111,7 +111,7 @@ Si `first_name` viene vacío (que es lo que hoy manda el broadcast, línea 111 d
 Nada más que hacer en Postmark. El código ya está listo:
 
 - `src/pages/api/blog-broadcast.ts` → construye el TemplateModel con las 4 variables.
-- `scripts/patch-cron-handler.mjs` v3 → rutea el cron `0 14 * * 5` (Vie 8am CDMX) a `/api/blog-broadcast` con el header `x-broadcast-secret`.
+- `scripts/patch-cron-handler.mjs` v3 → rutea el cron `0 14 * * 5` (pensado para Vie 8am CDMX; corría en jueves porque en Cloudflare 5 = jueves. Desde v11, 14 dic 2026: `0 14 * * FRI`) a `/api/blog-broadcast` con el header `x-broadcast-secret`.
 - `wrangler.jsonc` → tiene el cron trigger declarado.
 
 Solo faltan dos secretos en Cloudflare (los pone Oscar):

@@ -15,7 +15,9 @@ export const prerender = false;
 
 /**
  * Broadcast semanal del blog más reciente a los suscriptores KV EMAILS.
- * Triggered por cron Vie 8am CDMX (14:00 UTC · `0 14 * * 5`).
+ * Triggered por cron Vie 8am CDMX (14:00 UTC · `0 14 * * FRI`).
+ * Del 24 sep al 10 dic 2026 el cron era `0 14 * * 5`, que en Cloudflare es JUEVES (1 = domingo … 7 = sábado):
+ * los `broadcast-report:<ISO>` de ese periodo están fechados en jueves. Corre en viernes desde el 14 dic 2026.
  *
  * Audiencia (2 nov 2026):
  * - Suscriptores = llaves con prefijo `email:` (CV entregado), `quiz:` (quiz-rol) y

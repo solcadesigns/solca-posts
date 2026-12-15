@@ -3,14 +3,18 @@
  * scripts/patch-cron-handler.mjs · Fase 1.4.E · 19 jun 2026
  * · v3 · 21 jul 2026 — rutea por cron pattern a múltiples endpoints
  * · v4 · 4 ago 2026  — añade drip diario 9am CDMX
+ * · v11 · 14 dic 2026 — días de la semana con abreviatura (MON, FRI). En Cloudflare 1 = domingo
+ *   … 7 = sábado, así que "0 14 * * 1" corría en domingo y "0 14 * * 5" en jueves.
  *
  * Inyecta un handler `scheduled` en el worker generado por @astrojs/cloudflare
  * para que Cloudflare Cron Triggers (configurados en wrangler.jsonc) puedan
  * disparar endpoints internos sin pasar por HTTP.
  *
  * Rutas actuales:
- *   "0 14 * * 1" (Lun 8am CDMX) → /api/simulator-weekly-cron
- *   "0 14 * * 5" (Vie 8am CDMX) → /api/blog-broadcast
+ *   "0 14 * * MON" (Lun 8am CDMX) → /api/simulator-weekly-cron
+ *   "0 14 * * FRI" (Vie 8am CDMX) → /api/blog-broadcast
+ *   El texto debe ser idéntico al de wrangler.jsonc (controller.cron llega tal cual se escribió);
+ *   scripts/test-cron-dias.mjs compara las dos listas.
  *   "0 15 * * *" (Diario 9am CDMX) → /api/drip-tick
  *   "*\/5 * * * *" (escrito con \/ para no cerrar este comentario) (cada 5 min) → /api/cv-process-pending (reintentos del revisor de CV; 6 nov 2026).
  *     Va por Cron Trigger y no por cron-job.org: un análisis tarda ~30 s y una conexión HTTP
@@ -48,11 +52,11 @@ import { dirname, resolve } from 'node:path';
 const __dirname = dirname(fileURLToPath(import.meta.url));
 const WORKER_INDEX = resolve(__dirname, '..', 'dist', '_worker.js', 'index.js');
 
-const PATCH_MARKER = '/* SOLCA_CRON_PATCH_v10 */';
+const PATCH_MARKER = '/* SOLCA_CRON_PATCH_v11 */';
 
 const PATCH = `
 ${PATCH_MARKER}
-// Wrapper inyectado por scripts/patch-cron-handler.mjs (v10: el cron diario también envía la encuesta de 14 días y los correos de 30/90 días del curso; el de cada 5 min, a las 15:30 UTC, los correos de campaña programados).
+// Wrapper inyectado por scripts/patch-cron-handler.mjs (v11: días de la semana con abreviatura MON/FRI; v10: el cron diario también envía la encuesta de 14 días y los correos de 30/90 días del curso; el de cada 5 min, a las 15:30 UTC, los correos de campaña programados).
 // Reemplaza el default export del Astro worker con un módulo que expone
 // AMBOS handlers: fetch (delegado al original) y scheduled (rutea por cron
 // pattern a endpoints internos, sin ir por HTTP externa).
@@ -71,11 +75,11 @@ const __solcaCronWrapper = {
     let extraHeaders = {};
 
     // Rutear por cron pattern
-    if (cronExpr === '0 14 * * 1') {
+    if (cronExpr === '0 14 * * MON') {
       // Lun 8am CDMX · digest simulador
       const key = env.STATS_KEY ?? '';
       url = \`https://internal.cron/api/simulator-weekly-cron?key=\${encodeURIComponent(key)}&trigger=\${encodeURIComponent(cronExpr)}\`;
-    } else if (cronExpr === '0 14 * * 5') {
+    } else if (cronExpr === '0 14 * * FRI') {
       // Vie 8am CDMX · blog broadcast
       url = 'https://internal.cron/api/blog-broadcast';
       extraHeaders['x-broadcast-secret'] = env.BROADCAST_SECRET ?? '';
