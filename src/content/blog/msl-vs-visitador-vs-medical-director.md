@@ -1,67 +1,67 @@
 ---
-title: "MSL vs visitador médico vs Medical Director: la disambiguación que decide la entrevista"
-description: "Tres roles que solo se parecen en superficie. La confusión más cara que veo en candidatos PhD en transición a pharma. Cómo hablar como MSL desde la primera línea del CV."
+title: "MSL, visitador médico y Medical Director: en qué se diferencian"
+description: "Qué hace cada rol, qué metas guían su trabajo y qué lenguaje usar en tu CV para que se lea como el de un MSL y no como el de un visitador médico."
 pubDate: 2026-06-12
+updatedDate: 2026-12-15
 heroImage: "/blog/msl-vs-visitador-vs-medical-director.png"
 category: "carreras-pharma"
 tags: ["MSL", "Medical Affairs", "Pharma LATAM", "PhD a Industria", "CV", "Entrevista"]
 series: "newsletter"
 seriesIndex: 6
-readingMinutes: 6
+readingMinutes: 4
 ---
 
-"Soy médico" o "Soy PhD biomédico" — esa frase abre o cierra puertas en pharma según el rol al que apliques. La confusión más cara que veo en candidatos en transición no es desconocer las regulaciones ni mal traducir publicaciones. Es mezclar tres roles que solo se parecen en superficie. La diferencia explica una porción enorme de los rechazos en primera ronda.
+> **Respuesta corta.** El MSL (Medical Science Liaison) intercambia información científica con especialistas y no vende. El visitador médico promueve productos aprobados ante los médicos que los prescriben. El Medical Director lidera al equipo médico y responde por el cumplimiento científico de la operación.
 
-## Los tres roles, definidos sin floritura
+| | MSL | Visitador médico | Medical Director |
+|---|---|---|---|
+| **Tipo de rol** | Científico | Comercial | Liderazgo médico |
+| **Qué hace** | Conversa con especialistas sobre evidencia clínica | Promueve productos aprobados | Lidera equipos y firma materiales clave |
+| **¿Vende?** | No | Sí | No |
+| **Qué guía su trabajo** | La necesidad de intercambio científico | Metas de prescripción o de ventas | Varía según la compañía |
 
-### MSL (Medical Science Liaison) — rol científico-estratégico
+Los tres roles comparten vocabulario y por eso es fácil confundirlos desde fuera. La confusión se nota en el CV y en la entrevista, porque cada puesto describe su trabajo con un lenguaje distinto.
 
-Habla con KOLs (Key Opinion Leaders, médicos e investigadores influyentes en un área terapéutica), traduce data clínica compleja, captura insights del campo. **No vende.**
+## Qué hace un MSL (Medical Science Liaison)
 
-La regulación distingue scientific exchange (lo que hace un MSL) de promoción (lo que hace un visitador). Se mide por la calidad y profundidad del intercambio científico, no por prescripciones generadas.
+Habla con KOL (Key Opinion Leaders, médicos e investigadores influyentes en un área terapéutica), explica datos clínicos complejos y lleva a la compañía lo que aprende en campo. **No vende.**
 
-### Visitador médico (medical rep) — rol comercial
+El intercambio científico, que es lo que hace un MSL, es distinto de la promoción, que es lo que hace un visitador. Según la [declaración conjunta de cuatro asociaciones de Medical Affairs](https://pmc.ncbi.nlm.nih.gov/articles/PMC8492581/), entre ellas la MSL Society, la actividad de un MSL no debe guiarse por metas de prescripción o de ventas, sino por indicadores de intercambio científico y difusión de datos.
 
-Promueve productos aprobados a médicos prescriptores, opera dentro de las restricciones de MLR (Medical-Legal-Regulatory, el filtro interno que aprueba cada material antes de salir al mercado). Se mide por ventas, reach o frequency de visitas.
+## Qué hace un visitador médico
 
-Es legítimo y necesario para el negocio. **No es lo mismo que MSL.**
+Promueve productos aprobados ante médicos prescriptores, con materiales que antes pasaron por una revisión médica, legal y regulatoria (MLR, por sus siglas en inglés). La misma declaración señala las metas de prescripción o de ventas como sus métricas de referencia.
 
-### Medical Director — rol de gobernanza médica
+Es un puesto necesario para el negocio y distinto del de MSL.
 
-Lidera equipos médicos, firma materiales clave, responde por el compliance científico de la operación. Se mide por outputs estratégicos, signoffs y la integridad del oficio en su área.
+## Qué hace un Medical Director
 
-Tres roles, tres skill sets, tres trayectorias.
+Lidera equipos médicos, firma materiales clave y responde por el cumplimiento científico de la operación. El alcance del puesto cambia entre compañías, así que conviene leer las responsabilidades de cada vacante.
 
-## Por qué se confunden — y por qué el hiring manager te descarta
+## Cómo se nota la confusión en un CV
 
-Lo que pasa en entrevistas: un PhD aplica a MSL pero en su CV usa lenguaje de visitador — *"buscar oportunidades de venta"*, *"construir relaciones con prescriptores para promocionar"*. El hiring manager lo descarta porque parece no entender el rol.
+Un caso posible: alguien con doctorado se postula a MSL, pero su CV usa lenguaje de visitador, como *"buscar oportunidades de venta"* o *"construir relaciones con prescriptores para promocionar"*. Quien evalúa puede concluir que no conoce el rol.
 
-O al revés: un médico aplica a MSL pero usa lenguaje de Medical Director — *"liderar equipos médicos"*, *"firmar materiales"* — y suena como si quisiera saltarse el escalón al que aplica.
+Otro: alguien con formación en medicina se postula a MSL con lenguaje de Medical Director, como *"liderar equipos médicos"* o *"firmar materiales"*. Su CV describe otro puesto, no el que busca.
 
-Si tu doctorado toca un área terapéutica, MSL es el match natural más probable. Pero tienes que hablar como MSL desde la primera línea del CV.
+Si tu doctorado toca un área terapéutica, MSL es una opción natural por explorar. Conviene que tu CV use el lenguaje de ese rol desde la primera línea.
 
-## El dato
+## Una revisión rápida de tu CV
 
-La MSL Society reporta consistentemente que la mayoría de los MSLs activos en mercados desarrollados tiene PhD o PharmD como formación inicial. En LATAM la proporción es menor pero está creciendo año tras año.
+Abre el CV que preparaste para MSL y busca las palabras "ventas", "promover", "comercializar" y "prescriptores". Si alguna aparece, revisa si describe lo que hiciste o si acerca tu perfil a un rol comercial.
 
-Lectura para ti: pharma sí busca PhDs específicamente para MSL — pero te tienen que reconocer como MSL en los primeros segundos de leer tu CV. Si pareces visitador, te van a evaluar como visitador.
+## Frases que acercan tu CV al rol de MSL
 
-## Una pregunta para tu CV ahora mismo
-
-Abre tu CV apuntando a MSL y busca las palabras "ventas", "promover", "comercializar", "prescriptores". ¿Alguna aparece? Si sí, esas son las pistas falsas que confunden al hiring manager.
-
-## Tip rápido · tres frases que te identifican como MSL
-
-| ✅ Frase MSL | ❌ Frase visitador |
+| Lenguaje de MSL | Lenguaje de visitador |
 |---|---|
-| Scientific engagement con KOLs en [área terapéutica] | Construcción de relaciones con prescriptores |
-| Insights de mercado capturados y traducidos a evidence generation | Feedback de campo sobre el producto |
-| Soporte científico a clinical development o medical affairs | Soporte al equipo comercial |
+| Intercambio científico (scientific engagement) con KOL en [área terapéutica] | Construcción de relaciones con prescriptores |
+| Hallazgos de campo que orientan la generación de evidencia | Comentarios de campo sobre el producto |
+| Soporte científico a desarrollo clínico o Medical Affairs | Soporte al equipo comercial |
 
-La diferencia está en el verbo y en el sujeto. **MSL habla de ciencia. Visitador habla de producto.**
+Usa solo las frases que describan trabajo que sí hiciste. **El MSL habla de ciencia. El visitador habla de producto.**
 
 ## El siguiente paso
 
-Si tu CV ya está apuntando a MSL pero quieres verificar que el headline de LinkedIn y la actividad reciente refuerzan la misma señal, lee primero [los tres lugares de tu LinkedIn que un reclutador pharma checa](/blog/despues-del-cv). Y si quieres validar que MSL es el cuadrante con más vacantes abiertas para ti hoy en LATAM, mira la [distribución real del mes pasado](/blog/clinical-ops-40-pharma-latam).
+Para revisar que tu perfil de LinkedIn dé la misma señal que tu CV, lee [los tres lugares de tu LinkedIn que un reclutador pharma checa](/blog/despues-del-cv). Si quieres conocer la formación y las rutas de entrada, sigue con [cómo ser MSL en México](/blog/como-ser-msl-en-mexico-perfil-formacion-ruta).
 
-El libro 2 de Solca (*De Doctorado a MSL*) cubre el reverse-engineering completo del rol, los patrones de pregunta que más se repiten en entrevista, y plantillas de CV específicas para PhDs apuntando a MSL en LATAM. Disponible en [Hotmart](https://pay.hotmart.com/Y105718405Y).
+El libro [*De Doctorado a MSL*](https://pay.hotmart.com/Y105718405Y) cubre el rol con más detalle y cómo prepararte para la entrevista.

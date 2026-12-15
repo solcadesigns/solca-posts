@@ -70,7 +70,7 @@ Cuatro puertas de entrada real a MSL en México.
 
 **Puerta tres · Desde farmacovigilancia o Medical Information.** Perfiles farmacéuticos con dos a tres años en área médica interna de farmacéutica (farmacovigilancia, Medical Information, drug safety) pueden moverse lateralmente a MSL. La ruta interna es la más frecuente para QFB sin formación médica formal.
 
-**Puerta cuatro · Desde visita médica.** El clásico "visitador médico que se mueve a MSL". Real pero más difícil: requiere formación adicional (curso MSL, certificación MSL-BC de la MSL Society), cambio explícito de identidad profesional, y frecuentemente cambio de compañía. Salida más común en México en 2024-2026 según reportaje de El Nacional 2023 sobre migración de visitadores médicos a MSL ([El Nacional](https://www.elnacional.com/2023/02/msl-la-nueva-profesion-a-la-que-estan-migrando-los-visitadores-medicos-segun-la-firma-kol/)).
+**Puerta cuatro · Desde visita médica.** El clásico "visitador médico que se mueve a MSL" ([en qué se diferencian los dos roles](/blog/msl-vs-visitador-vs-medical-director/)). Real pero más difícil: requiere formación adicional (curso MSL, certificación MSL-BC de la MSL Society), cambio explícito de identidad profesional, y frecuentemente cambio de compañía. Salida más común en México en 2024-2026 según reportaje de El Nacional 2023 sobre migración de visitadores médicos a MSL ([El Nacional](https://www.elnacional.com/2023/02/msl-la-nueva-profesion-a-la-que-estan-migrando-los-visitadores-medicos-segun-la-firma-kol/)).
 
 ## Cómo saber si tu perfil alcanza para aplicar hoy
 

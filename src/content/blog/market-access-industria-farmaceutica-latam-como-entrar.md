@@ -1,8 +1,8 @@
 ---
-title: "Market Access en pharma LATAM: qué hace y cómo entrar en 2026"
-description: "Market Access en LATAM: qué piden el Compendio en México y la CONETEC en Argentina, desde qué puestos se llega y cómo preparar la entrevista."
+title: "Market Access en LATAM: qué es, qué hace y cómo entrar"
+description: "Qué es el acceso al mercado farmacéutico, quién evalúa los medicamentos en México, Argentina y Colombia, y desde qué puestos se llega al área."
 pubDate: 2026-07-13
-updatedDate: 2026-10-05
+updatedDate: 2026-12-15
 heroImage: "/blog/market-access-industria-farmaceutica-latam-como-entrar.png"
 category: "carreras-pharma"
 tags: ["Market Access", "Industria Farmacéutica", "LATAM", "Evaluación de Tecnologías Sanitarias", "Pagadores", "Entrevistas"]
@@ -16,9 +16,9 @@ cta: "simulador"
 
 Esta guía es para quien estudió o trabaja en ciencias de la salud y ve vacantes de Market Access en LATAM sin saber bien qué hace el puesto. Un registro sanitario de COFEPRIS (la autoridad sanitaria de México) o de ANMAT (la de Argentina) autoriza a vender un medicamento. No obliga a nadie a comprarlo. El tramo entre esa aprobación y el paciente que lo recibe pagado por su sistema de salud es el trabajo de Market Access.
 
-## Qué es Market Access en LATAM: del registro sanitario al pagador
+## Qué es el acceso al mercado farmacéutico (Market Access) en LATAM
 
-Quien decide si un medicamento se financia es una institución pública, una obra social (el seguro de salud sindical en Argentina) o una aseguradora, no el paciente. México, Argentina y Colombia tienen además un organismo técnico que evalúa antes de esa decisión:
+El acceso al mercado farmacéutico, o Market Access, es el área que consigue que un medicamento aprobado sea financiado por los sistemas de salud. Quien decide si un medicamento se financia es una institución pública, una obra social (el seguro de salud sindical en Argentina) o una aseguradora, no el paciente. México, Argentina y Colombia tienen además un organismo técnico que evalúa antes de esa decisión:
 
 **México.** El Compendio Nacional de Insumos para la Salud es, según sus [Normas de Organización y Funcionamiento publicadas en el Diario Oficial](https://sidof.segob.gob.mx/notas/docFuente/5722808) en marzo de 2024, el documento al que "se ajustarán las instituciones públicas del Sistema Nacional de Salud". Para pedir que un medicamento entre, esas normas exigen un estudio de evaluación económica que incluya una revisión sistemática de la evidencia clínica y un análisis de impacto presupuestal. Los proveedores, es decir, las farmacéuticas, están entre quienes pueden presentar la solicitud.
 

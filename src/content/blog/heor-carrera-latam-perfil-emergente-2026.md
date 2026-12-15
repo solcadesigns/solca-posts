@@ -14,7 +14,7 @@ Health Economics Outcomes Research (HEOR) es el perfil pharma que más rápido c
 
 ## Qué hace HEOR en el día a día
 
-HEOR genera y comunica evidencia sobre el valor económico y clínico de los productos farmacéuticos. El output alimenta decisiones internas de pricing, dossiers de valor para Market Access, publicaciones científicas para Medical Affairs, y respuestas a pagadores institucionales. El trabajo se organiza en cuatro tipos de actividad.
+HEOR genera y comunica evidencia sobre el valor económico y clínico de los productos farmacéuticos. El output alimenta decisiones internas de pricing, dossiers de valor para [Market Access](/blog/market-access-industria-farmaceutica-latam-como-entrar/), publicaciones científicas para Medical Affairs, y respuestas a pagadores institucionales. El trabajo se organiza en cuatro tipos de actividad.
 
 **Análisis de bases de datos secundarias.** Trabajo cuantitativo sobre datos administrativos de sistemas de salud, registros hospitalarios, o bases privadas de aseguradoras. El objetivo es estimar carga de enfermedad (prevalencia, incidencia, costos asociados), patrones de tratamiento actual, y outcomes clínicos en el mundo real.
 

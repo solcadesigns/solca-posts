@@ -84,16 +84,26 @@ export const GET: APIRoute = async ({ url, locals }) => {
 
     // rowLimit alto porque el filtrado interesante (clicks === 0) es justo la
     // cola: la API ordena por clicks desc, así que lo que buscamos vive al final.
-    const [totalesRaw, queriesRaw, paginasRaw, paisesRaw] = await Promise.all([
+    const [totalesRaw, queriesRaw, paginasRaw, paisesRaw, paresRaw] = await Promise.all([
       gscQuery(token, siteUrl, { ...rango }),
       gscQuery(token, siteUrl, { ...rango, dimensions: ['query'], rowLimit: 1000 }),
       gscQuery(token, siteUrl, { ...rango, dimensions: ['page'], rowLimit: 500 }),
       gscQuery(token, siteUrl, { ...rango, dimensions: ['country'], rowLimit: 25 }),
+      gscQuery(token, siteUrl, { ...rango, dimensions: ['page', 'query'], rowLimit: 2000 }),
     ]);
 
     const queries = gscRows(queriesRaw);
     const paginas = gscRows(paginasRaw, true);
     const paises = gscRows(paisesRaw);
+
+    // Qué búsqueda muestra qué página. Lo usa el detector de mejoras
+    // (automatizacion/mejoras) para saber a qué intención responder.
+    const paresValidos = paresRaw.filter((r) => r.keys?.[0]);
+    const pares = gscRows(paresValidos, true)
+      .map(({ key, ...r }, i) => ({ pagina: key, query: paresValidos[i].keys?.[1] ?? '', ...r }))
+      .filter((r) => r.impresiones >= minImpresiones)
+      .sort((a, b) => b.impresiones - a.impresiones)
+      .slice(0, 300);
 
     const t = totalesRaw[0];
     const totales = {
@@ -134,10 +144,13 @@ export const GET: APIRoute = async ({ url, locals }) => {
         paginas_analizadas: paginas.length,
         oportunidades: oportunidades_query.length,
         fixes: fixes_pagina.length,
+        pares_analizados: paresRaw.length,
       },
       oportunidades_query,
       fixes_pagina,
       ganadoras,
+      paginas,
+      pares,
       paises: paises.sort((a, b) => b.clicks - a.clicks).slice(0, 12),
       // Recordatorios para quien consuma esto (incluida la tarea del lunes).
       // Van en el payload a propósito: si el endpoint se lee sin contexto, las
@@ -145,6 +158,7 @@ export const GET: APIRoute = async ({ url, locals }) => {
       advertencias: [
         'Estos números son de GSC y son citables como propios ("según Search Console de solcaciencia.com"). NO son datos de industria ni del mercado pharma: no extrapolar.',
         'rowLimit está topado. Si queries_analizadas llega a 1000, hay cola sin ver y los conteos son un piso, no un total.',
+        'Si pares_analizados llega a 2000, faltan pares de página y búsqueda sin clics.',
         'La ventana termina hace 3 días por el lag de publicación de GSC.',
       ],
     });

@@ -70,7 +70,7 @@ Cuatro roles concentran la mayoría de las vacantes de entrada y crecimiento en 
 
 **Formación pedida.** Economía de la salud, epidemiología, biostatística, farmacoeconomía. Suele requerir maestría o doctorado. Perfiles con doctorado en ciencias básicas pueden entrar si tienen componente cuantitativo fuerte (biostatística o data science).
 
-**Experiencia previa aceptada.** Rol difícil de entrar como junior en LATAM. Hay pocas vacantes HEOR puras; frecuentemente se combinan con Market Access. Entrada frecuente vía posiciones regionales en Roche, Boehringer, MSD o Bristol-Myers Squibb.
+**Experiencia previa aceptada.** Rol difícil de entrar como junior en LATAM. Hay pocas vacantes HEOR puras; frecuentemente se combinan con [Market Access](/blog/market-access-industria-farmaceutica-latam-como-entrar/). Entrada frecuente vía posiciones regionales en Roche, Boehringer, MSD o Bristol-Myers Squibb.
 
 **Inglés.** C1 en la práctica. Todos los outputs relevantes se comparten con equipos globales y muchos manuscritos son en inglés.
 
