@@ -538,6 +538,11 @@ await prueba('IQVIA: dentro del margen del 2 %, lo que sigue en el sitemap no se
   assert.match(r.error, /1 fichas nuevas sin leer/);
   assert.equal(estadoDe(b, 'iqvia:R2098').activa, 1);
   assert.equal(estadoDe(b, 'iqvia:R2099').activa, 0);
+  // R2000 es la única de México: si falta en la página pero sigue en el sitemap, no cuenta como país a 0 y queda anotada.
+  const sinMx = await correr(b, 'iqvia', '2026-12-17T11:00:00Z', portalIQ(todas.slice(1, 98), { mapa: todas.slice(0, 98) }));
+  assert.equal(sinMx.estado, 'ok', JSON.stringify(sinMx));
+  assert.match(sinMx.error, /1 activas fuera del listado siguen en el sitemap/);
+  assert.equal(estadoDe(b, 'iqvia:R2000').activa, 1);
 });
 
 // Phenom con el Worker completo (GSK y Fortrea): `filas`: [[requisición, título], …], todas en España.

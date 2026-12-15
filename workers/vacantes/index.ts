@@ -446,12 +446,14 @@ async function leerFuente(env: Env, f: Fuente, ahora: string, opt: Opciones): Pr
       }
     }
     if (fichasFallidas && !res.error) res.error = `${fichasFallidas} fichas nuevas sin leer; se piden de nuevo en la siguiente lectura`;
+    const retenidas = activasEnD1.filter((r) => !vistos.has(r.id) && listado.publicadas?.has(r.id)).length;
+    if (retenidas && !res.error) res.error = `${retenidas} activas fuera del listado siguen en el sitemap: no se cierran`;
     // País con vacantes activas en D1 que hoy el portal muestra en 0 (TalentBrew, Novartis): puede ser un cambio del
     // portal, no un cierre real. Ese día la lectura queda parcial; si otro día se repite (o con &aceptar=1), se acepta.
     // Solo cuentan las que no se vieron hoy: una vacante de varios países puede seguir en la página de otro.
     if (listado.totalesPais && res.estado === 'ok' && !opt.aceptar) {
       const aCero = PAISES_OBJETIVO.filter((p) => listado.totalesPais![p] === 0)
-        .map((p) => ({ p, n: activasEnD1.filter((r) => (r.paises ?? '').split(',').includes(p) && !vistos.has(r.id) && !resueltas.has(r.id)).length }))
+        .map((p) => ({ p, n: activasEnD1.filter((r) => (r.paises ?? '').split(',').includes(p) && !vistos.has(r.id) && !resueltas.has(r.id) && !listado.publicadas?.has(r.id)).length }))
         .filter((x) => x.n > 0);
       if (aCero.length) {
         const previa = await env.DB.prepare('SELECT error FROM vacantes_corridas WHERE fuente = ? AND ts < ? ORDER BY ts DESC LIMIT 1')
