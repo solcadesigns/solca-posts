@@ -7,7 +7,8 @@ import { FUENTES, esSemanal, tocaLeer, type Fuente } from '../../src/lib/vacante
 
 /** Deben coincidir con el texto exacto de `triggers.crons` en wrangler.jsonc (lo revisa test-vacantes-ritmo.mjs). */
 export const CRON_DIARIO = '0 11 * * *';
-export const CRON_WORKDAY = '20 11-23 * * 1';
+// MON y no 1: en Cloudflare los días van de 1 = domingo a 7 = sábado. Con `* * 1` el cron no corrió el lunes 14 dic 2026.
+export const CRON_WORKDAY = '20 11-23 * * MON';
 
 /**
  * Fuentes Workday que tocan hoy y aún no tienen una lectura buena hoy (ok o sospechosa: leída completa). Las que

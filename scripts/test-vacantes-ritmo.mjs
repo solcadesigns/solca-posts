@@ -130,6 +130,9 @@ const { readFileSync } = await import('node:fs');
 const wr = readFileSync(join(raiz, 'workers/vacantes/wrangler.jsonc'), 'utf8');
 const crons = JSON.parse(wr.match(/"crons":\s*(\[[^\]]*\])/)[1]);
 assert.deepEqual(crons, [m.CRON_DIARIO, m.CRON_WORKDAY]);
+// Cloudflare numera 1 = domingo: el día de la semana va con letras para que no corra un día antes.
+for (const c of crons) assert.doesNotMatch(c.split(' ')[4], /\d/);
+assert.equal(m.CRON_WORKDAY.split(' ')[4], 'MON');
 const manualTodo = await corrida('2026-12-09T18:00:00.000Z', manual(''));
 assert.deepEqual(manualTodo.registradas.sort(), ids(diarias));
 // Carga manual sin fuente un lunes: el calendario completo (diarias y Workday).
