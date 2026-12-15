@@ -23,11 +23,11 @@ rmSync(dir, { recursive: true, force: true });
 
 const semanales = m.FUENTES.filter(m.esSemanal);
 const diarias = m.FUENTES.filter((f) => !m.esSemanal(f));
-// 23 hasta el 14 dic 2026; ICON, Novartis, AstraZeneca, Sanofi y Roche pasaron a su portal propio el 14 dic, e IQVIA y
-// Fortrea el 15 dic (GSK, MSD y Almirall siguen en Workday).
-assert.equal(semanales.length, 16);
-for (const id of ['gsk', 'msd', 'almirall']) assert.ok(semanales.some((f) => f.id === id), id);
-for (const id of ['icon', 'novartis', 'astrazeneca', 'sanofi', 'roche', 'iqvia', 'fortrea']) assert.ok(diarias.some((f) => f.id === id), id);
+// 23 hasta el 14 dic 2026; ICON, Novartis, AstraZeneca, Sanofi y Roche pasaron a su portal propio el 14 dic, e IQVIA,
+// Fortrea y GSK el 15 dic (MSD y Almirall siguen en Workday).
+assert.equal(semanales.length, 15);
+for (const id of ['msd', 'almirall']) assert.ok(semanales.some((f) => f.id === id), id);
+for (const id of ['icon', 'novartis', 'astrazeneca', 'sanofi', 'roche', 'iqvia', 'fortrea', 'gsk']) assert.ok(diarias.some((f) => f.id === id), id);
 assert.ok(semanales.every((f) => f.host.endsWith('.myworkdayjobs.com')));
 assert.ok(diarias.every((f) => !('host' in f)));
 

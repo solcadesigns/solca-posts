@@ -161,11 +161,12 @@ export interface FuenteIqvia {
 export type Fuente = FuenteWorkday | FuentePhenom | FuenteJibe | FuenteJobvite | FuenteSuccessFactors | FuenteTalentBrew | FuenteNovartis | FuenteIqvia;
 
 export const FUENTES: Fuente[] = [
-  // 15 dic 2026: IQVIA y Fortrea pasan a su portal propio, con lectura diaria. Workday queda como respaldo manual: si el
+  // 15 dic 2026: IQVIA, Fortrea y GSK pasan a su portal propio, con lectura diaria. Workday queda como respaldo manual: si el
   // portal deja de servir varios días, se sustituye la línea por la de Workday (misma id y alta) y se despliega:
   //   { id: 'iqvia', alta: '2026-10-22', empresa: 'IQVIA', tipo: 'cro', host: 'iqvia.wd1.myworkdayjobs.com', tenant: 'iqvia', site: 'IQVIA' },
   //   { id: 'fortrea', alta: '2026-10-22', empresa: 'Fortrea', tipo: 'cro', host: 'fortrea.wd1.myworkdayjobs.com', tenant: 'fortrea', site: 'Fortrea' },
-  // Pasos en _docs/VACANTES_BUSCADOR.md, "IQVIA y Fortrea: portal propio y respaldo en Workday".
+  //   { id: 'gsk', alta: '2026-10-22', empresa: 'GSK', tipo: 'farma', host: 'gsk.wd5.myworkdayjobs.com', tenant: 'gsk', site: 'GSKCareers' },
+  // Pasos en _docs/VACANTES_BUSCADOR.md, "IQVIA, Fortrea y GSK: portal propio y respaldo en Workday".
   { plataforma: 'iqvia', id: 'iqvia', alta: '2026-10-22', empresa: 'IQVIA', tipo: 'cro', base: 'https://jobs.iqvia.com/es' },
   // 14 dic 2026: ICON, Novartis, AstraZeneca, Sanofi y Roche pasan de Workday (429) a su portal propio. Mismo id
   // de fuente, misma fecha de alta y mismo id de vacante (fuente:<requisición>): la historia sigue. Detalle y conteos en
@@ -184,9 +185,9 @@ export const FUENTES: Fuente[] = [
   { plataforma: 'talentbrew', id: 'sanofi', alta: '2026-10-22', empresa: 'Sanofi', tipo: 'farma', base: 'https://jobs.sanofi.com/en', org: '2649' },
   // Roche: Phenom; su jobId es la requisición de Workday (202611-129131).
   { plataforma: 'phenom', id: 'roche', alta: '2026-10-22', empresa: 'Roche', tipo: 'farma', base: 'https://careers.roche.com/global/en' },
-  // GSK sigue en Workday: su Phenom (jobs.gsk.com/gb/en) mostró 15 vacantes en los 7 países el 14 dic contra 36 activas
-  // de su Workday, que ese día respondió (lectura parcial). Ver _docs/VACANTES_BUSCADOR.md.
-  { id: 'gsk', alta: '2026-10-22', empresa: 'GSK', tipo: 'farma', host: 'gsk.wd5.myworkdayjobs.com', tenant: 'gsk', site: 'GSKCareers' },
+  // GSK: Phenom; su jobId es la requisición de Workday (452737). El 14 dic se descartó por mostrar menos que D1, pero el
+  // 15 dic Workday dio 12 y el portal las mismas 12 y una más: lo desactualizado era D1.
+  { plataforma: 'phenom', id: 'gsk', alta: '2026-10-22', empresa: 'GSK', tipo: 'farma', base: 'https://jobs.gsk.com/gb/en' },
   { id: 'amgen', alta: '2026-10-22', empresa: 'Amgen', tipo: 'farma', host: 'amgen.wd1.myworkdayjobs.com', tenant: 'amgen', site: 'Careers' },
   { id: 'viatris', alta: '2026-10-22', empresa: 'Viatris', tipo: 'farma', host: 'viatris.wd5.myworkdayjobs.com', tenant: 'viatris', site: 'External' },
   { id: 'bms', alta: '2026-10-22', empresa: 'Bristol Myers Squibb', tipo: 'farma', host: 'bristolmyerssquibb.wd5.myworkdayjobs.com', tenant: 'bristolmyerssquibb', site: 'BMS' },

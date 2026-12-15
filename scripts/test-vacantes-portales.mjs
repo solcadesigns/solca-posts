@@ -1,6 +1,6 @@
 /**
  * Pruebas offline de los portales propios que sustituyen a Workday (14 dic 2026): TalentBrew (AstraZeneca, Sanofi, ICON),
- * Novartis, Phenom (Roche, Fortrea) e IQVIA (15 dic 2026). Usan recortes de respuestas reales guardadas en scripts/fixtures/; no salen a internet.
+ * Novartis, Phenom (Roche, Fortrea, GSK) e IQVIA (15 dic 2026). Usan recortes de respuestas reales guardadas en scripts/fixtures/; no salen a internet.
  * Al final, el Worker completo contra una base SQLite en memoria con el esquema real (migrations/): cambio de plataforma,
  * fichas rotas, requisiciones repetidas y países que pasan a 0.
  * Uso: node scripts/test-vacantes-portales.mjs
@@ -45,8 +45,8 @@ const timeoutReal = globalThis.setTimeout;
 globalThis.setTimeout = (f, _ms, ...a) => timeoutReal(f, 0, ...a);
 
 // ── Configuración de las fuentes que dejaron Workday
-await prueba('las siete fuentes conservan id y fecha de alta, con su plataforma nueva', () => {
-  const esperado = { icon: 'talentbrew', astrazeneca: 'talentbrew', sanofi: 'talentbrew', novartis: 'novartis', roche: 'phenom', iqvia: 'iqvia', fortrea: 'phenom' };
+await prueba('las ocho fuentes conservan id y fecha de alta, con su plataforma nueva', () => {
+  const esperado = { icon: 'talentbrew', astrazeneca: 'talentbrew', sanofi: 'talentbrew', novartis: 'novartis', roche: 'phenom', iqvia: 'iqvia', fortrea: 'phenom', gsk: 'phenom' };
   for (const [id, plataforma] of Object.entries(esperado)) {
     const f = fuente(id);
     assert.equal(f.plataforma, plataforma, id);
@@ -538,6 +538,33 @@ await prueba('IQVIA: dentro del margen del 2 %, lo que sigue en el sitemap no se
   assert.match(r.error, /1 fichas nuevas sin leer/);
   assert.equal(estadoDe(b, 'iqvia:R2098').activa, 1);
   assert.equal(estadoDe(b, 'iqvia:R2099').activa, 0);
+});
+
+// Phenom con el Worker completo (GSK y Fortrea): `filas`: [[requisición, título], …], todas en España.
+function portalPhenom(filas) {
+  const pagina = (total, jobs) => new Response(`<script>phApp.ddo = {"eagerLoadRefineSearch":${JSON.stringify({ totalHits: total, data: { jobs } })}}</script>`);
+  return async (u) => {
+    if (u.endsWith('/search-results')) return pagina(9999, []);
+    if (u.includes('qcountry=Spain')) return pagina(filas.length, filas.map(([jobId, title]) => ({ jobId, title, country: 'Spain', location: 'Madrid, Spain' })));
+    if (u.includes('qcountry=')) return pagina(0, []);
+    return new Response(ld(u.split('/').at(-1)));
+  };
+}
+await prueba('GSK, cambio de plataforma tras una caída real: sospechosa sin cerrar; con aceptar=1 cierra las retiradas y el día siguiente sale ok', async () => {
+  const b = base();
+  const url = 'https://gsk.wd5.myworkdayjobs.com/GSKCareers/job/x';
+  const fila = (i) => [String(450000 + i), `Puesto ${i}`];
+  for (let i = 0; i < 42; i++) guardar(b, { id: `gsk:${450000 + i}`, titulo: `Puesto ${i}`, url, ultima: i < 12 ? '2026-12-15T14:14:00.000Z' : '2026-12-02T11:00:00.000Z' });
+  for (const d of ['11-30', '12-01', '12-02']) b.q("INSERT INTO vacantes_corridas (ts, fuente, estado, vistas, nuevas, cerradas) VALUES (?, 'gsk', 'ok', 34, 0, 0)", `2026-${d}T11:00:00.000Z`);
+  const portal = portalPhenom([...Array.from({ length: 12 }, (_, i) => fila(i)), ['450900', 'Nueva']]);
+  const d0 = await correr(b, 'gsk', '2026-12-15T22:00:00Z', portal);
+  assert.deepEqual([d0.estado, d0.vistas, d0.nuevas, d0.cerradas], ['sospechosa', 13, 1, 0], JSON.stringify(d0));
+  assert.equal(estadoDe(b, 'gsk:450003').url, 'https://jobs.gsk.com/gb/en/job/450003');
+  const d1 = await correr(b, 'gsk', '2026-12-15T22:05:00Z', portal, '&aceptar=1');
+  assert.deepEqual([d1.estado, d1.cerradas], ['ok', 30], JSON.stringify(d1));
+  assert.deepEqual(ciclos(b, 'gsk:450020'), ['cierre:cambio_plataforma']);
+  const d2 = await correr(b, 'gsk', '2026-12-16T11:00:00Z', portal);
+  assert.deepEqual([d2.estado, d2.vistas, d2.cerradas], ['ok', 13, 0], JSON.stringify(d2));
 });
 
 globalThis.setTimeout = timeoutReal;
