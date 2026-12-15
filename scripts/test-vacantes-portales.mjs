@@ -1,6 +1,6 @@
 /**
  * Pruebas offline de los portales propios que sustituyen a Workday (14 dic 2026): TalentBrew (AstraZeneca, Sanofi, ICON),
- * Novartis y Phenom (Roche). Usan recortes de respuestas reales guardadas en scripts/fixtures/; no salen a internet.
+ * Novartis, Phenom (Roche, Fortrea) e IQVIA (15 dic 2026). Usan recortes de respuestas reales guardadas en scripts/fixtures/; no salen a internet.
  * Al final, el Worker completo contra una base SQLite en memoria con el esquema real (migrations/): cambio de plataforma,
  * fichas rotas, requisiciones repetidas y países que pasan a 0.
  * Uso: node scripts/test-vacantes-portales.mjs
@@ -44,9 +44,9 @@ async function conPortal(rutas, fn) {
 const timeoutReal = globalThis.setTimeout;
 globalThis.setTimeout = (f, _ms, ...a) => timeoutReal(f, 0, ...a);
 
-// ── Configuración de las cinco fuentes
-await prueba('las cinco fuentes conservan id y fecha de alta, con su plataforma nueva', () => {
-  const esperado = { icon: 'talentbrew', astrazeneca: 'talentbrew', sanofi: 'talentbrew', novartis: 'novartis', roche: 'phenom' };
+// ── Configuración de las fuentes que dejaron Workday
+await prueba('las siete fuentes conservan id y fecha de alta, con su plataforma nueva', () => {
+  const esperado = { icon: 'talentbrew', astrazeneca: 'talentbrew', sanofi: 'talentbrew', novartis: 'novartis', roche: 'phenom', iqvia: 'iqvia', fortrea: 'phenom' };
   for (const [id, plataforma] of Object.entries(esperado)) {
     const f = fuente(id);
     assert.equal(f.plataforma, plataforma, id);
@@ -254,6 +254,70 @@ await prueba('Phenom Roche: el id del listado es roche:<requisición de Workday>
   });
 });
 
+// ── IQVIA (recorte del 15 dic 2026: 30 filas de 8 requisiciones, en trozos cortados a la mitad de un registro)
+const IQ = { lista: fx('iqvia/jobs.html'), mapa: fx('iqvia/sitemap.xml'), ficha: fx('iqvia/ficha.html') };
+await prueba('IQVIA: robots del portal permite las rutas que pide el lector, y ninguna lleva parámetros (Disallow: /*?)', async () => {
+  const { origen, rutas } = m.rutasDe(fuente('iqvia'));
+  assert.ok(rutas.every((x) => !x.includes('?')));
+  const robots = 'User-Agent: *\nAllow: /_next/static/\nAllow: /_next/image\nDisallow: /_next/\nDisallow: /campaign/\nDisallow: /*?\n';
+  await conPortal({ 'robots.txt': robots }, async () => assert.equal((await m.robotsPermite(origen, rutas)).ok, true));
+  await conPortal({ 'robots.txt': `${robots}Disallow: /es/jobs\n` }, async () => assert.equal((await m.robotsPermite(origen, rutas)).ok, false));
+});
+await prueba('IQVIA: une los trozos y lee todas las filas; sin el arreglo o con la página cortada da null', () => {
+  assert.equal(m.filasIQ(IQ.lista).length, 30);
+  assert.equal(m.filasIQ('<html>mantenimiento</html>'), null);
+  assert.equal(m.filasIQ(IQ.lista.slice(0, IQ.lista.length * 0.6)), null);
+  assert.equal(m.filasIQ(IQ.lista.replaceAll('jobs', 'vacantes')), null);
+  assert.equal(m.instanciasSitemapIQ(IQ.mapa).size, 30);
+  // Un título con comillas, llaves y diagonales no rompe la lectura.
+  const raro = [{ instance_id: 'R1-0', job_title: 'A "b" ]} \\\\ c', job_req_id: 'R1' }];
+  const html = `<script>self.__next_f.push([1,${JSON.stringify(`1:{"jobs":${JSON.stringify(raro)},"z":1}`)}])</script>`;
+  assert.deepEqual(m.filasIQ(html), raro);
+});
+await prueba('listar IQVIA: una vacante por requisición, solo los 7 países, dos peticiones', async () => {
+  await conPortal({ '/es/jobs': IQ.lista, '/es/sitemap.xml': IQ.mapa }, async (pedidas) => {
+    const l = await m.listar(fuente('iqvia'));
+    assert.equal(l.completo, true);
+    assert.deepEqual(pedidas, ['https://jobs.iqvia.com/es/jobs', 'https://jobs.iqvia.com/es/sitemap.xml']);
+    // R1580696 (solo China) queda fuera.
+    assert.deepEqual(l.items.map((x) => x.id).sort(), ['R1526313', 'R1553982', 'R1567249', 'R1571994', 'R1575495', 'R1580301'].map((x) => `iqvia:${x}`));
+    const x = l.items.find((y) => y.id === 'iqvia:R1571994');
+    assert.equal(x.url, 'https://jobs.iqvia.com/es/jobs/R1571994-0');
+    assert.ok(!x.porFicha && x.llave === 'req');
+    assert.deepEqual(l.totalesPais, { mx: 1, br: 1, ar: 1, co: 1, cl: 1, pe: 1, es: 3 });
+  });
+});
+await prueba('listar IQVIA: si el sitemap falla o trae fichas que la página no, parcial; si la página cambia, error', async () => {
+  await conPortal({ '/es/jobs': IQ.lista }, async () => assert.equal((await m.listar(fuente('iqvia'))).completo, false));
+  const mas = IQ.mapa.replace('</urlset>', '<url><loc>https://jobs.iqvia.com/es/jobs/R99-0</loc></url></urlset>');
+  await conPortal({ '/es/jobs': IQ.lista, '/es/sitemap.xml': mas }, async () => assert.equal((await m.listar(fuente('iqvia'))).completo, false));
+  await conPortal({ '/es/jobs': '<html></html>', '/es/sitemap.xml': IQ.mapa }, async () => assert.rejects(m.listar(fuente('iqvia')), /plantilla desconocida/));
+  await conPortal({ '/es/jobs': IQ.lista.replaceAll('country', 'pais'), '/es/sitemap.xml': IQ.mapa }, async () => assert.rejects(m.listar(fuente('iqvia')), /ilegibles/));
+});
+await prueba('IQVIA: un 429 detiene la fuente sin insistir', async () => {
+  const original = globalThis.fetch;
+  let pedidas = 0;
+  globalThis.fetch = async () => { pedidas++; return new Response('x', { status: 429 }); };
+  try { await assert.rejects(m.listar(fuente('iqvia')), /429/); } finally { globalThis.fetch = original; m.sfReiniciarLimites(); }
+  assert.equal(pedidas, 1);
+});
+await prueba('detalle IQVIA: sedes, país principal, modalidad, fecha y descripción sin HTML', async () => {
+  await conPortal({ '/es/jobs/R': IQ.ficha, '/es/jobs': IQ.lista, '/es/sitemap.xml': IQ.mapa }, async () => {
+    const l = await m.listar(fuente('iqvia'));
+    const d = await m.detalle(fuente('iqvia'), l.items.find((x) => x.id === 'iqvia:R1571994').ref);
+    assert.deepEqual([d.principalIso, d.paises, d.ubicacion, d.nUbicaciones, d.fecha], ['mx', ['mx', 'co', 'ar', 'br'], 'Mexico City, Mexico', 4, '2026-10-02']);
+    assert.equal(d.llave, 'R1579687'); // la requisición es la de la ficha del recorte
+    assert.ok(d.descripcion.length > 1000 && !/<\/?\w+>|\\u003c/.test(d.descripcion));
+    // Sede principal en el Reino Unido y sedes en España: el país principal no es objetivo.
+    const uk = await m.detalle(fuente('iqvia'), l.items.find((x) => x.id === 'iqvia:R1567249').ref);
+    assert.deepEqual([uk.principalIso, uk.paises], ['gb', ['es']]);
+    const ref = { instancia: 'R1-0', titulo: 'X', sedes: [{ ciudad: '', pais: 'Chile' }], empleo: 'Full time; Home-based', fecha: null };
+    const casa = await m.detalle(fuente('iqvia'), ref);
+    assert.deepEqual([casa.modalidad, casa.ubicacion, casa.fecha], ['Full time; Remote', 'Chile', '2026-12-11']);
+  });
+  await conPortal({ '/es/jobs/R': '<html></html>' }, async () => assert.rejects(m.detalle(fuente('iqvia'), { instancia: 'R1-0', titulo: 'X', sedes: [{ ciudad: '', pais: 'Chile' }], empleo: '', fecha: null }), /sin JobPosting/));
+});
+
 // ── El Worker completo contra una base SQLite con el esquema real (migraciones de vacantes)
 const { DatabaseSync } = await import('node:sqlite');
 const { readdirSync } = await import('node:fs');
@@ -279,16 +343,9 @@ function guardar(b, { id, titulo = 'Otra', url, paises = 'es', activa = 1, ultim
 const RealDate = Date;
 /** Carga manual de una fuente en la fecha dada. `paginas`: { pais: [[alias, título], …] }; `ficha(alias)`: HTML o número de estado. */
 async function leer(b, id, iso, paginas, ficha, extra = '') {
-  const t0 = RealDate.parse(iso);
   const f = fuente(id);
   const pedidas = [];
-  const original = globalThis.fetch;
-  const [log, err] = [console.log, console.error];
-  globalThis.Date = class extends RealDate { constructor(...a) { super(...(a.length ? a : [t0])); } static now() { return t0; } };
-  console.log = () => {}; console.error = () => {};
-  globalThis.fetch = async (url) => {
-    const u = String(url);
-    if (u.endsWith('/robots.txt')) return new Response('', { status: 404 });
+  const res = await correr(b, id, iso, async (u) => {
     const pais = { spain: 'es', mexico: 'mx', brazil: 'br', argentina: 'ar', colombia: 'co', chile: 'cl', peru: 'pe' }[u.match(/\/location\/(\w+)-jobs/)?.[1]];
     if (pais) {
       const filas = paginas[pais] ?? [];
@@ -298,10 +355,23 @@ async function leer(b, id, iso, paginas, ficha, extra = '') {
     pedidas.push(alias);
     const r = ficha(alias);
     return typeof r === 'number' ? new Response('x', { status: r }) : new Response(r);
+  }, extra);
+  return { res, pedidas };
+}
+/** /run de una fuente en la fecha dada, con el portal simulado por `portal(url)`; devuelve la fila de la bitácora. */
+async function correr(b, id, iso, portal, extra = '') {
+  const t0 = RealDate.parse(iso);
+  const original = globalThis.fetch;
+  const [log, err] = [console.log, console.error];
+  globalThis.Date = class extends RealDate { constructor(...a) { super(...(a.length ? a : [t0])); } static now() { return t0; } };
+  console.log = () => {}; console.error = () => {};
+  globalThis.fetch = async (url) => {
+    const u = String(url);
+    return u.endsWith('/robots.txt') ? new Response('', { status: 404 }) : portal(u);
   };
   try {
     const r = await m.worker.fetch(new Request(`https://x/run?key=k&fuente=${id}${extra}`), { DB: b.DB, RUN_KEY: 'k' });
-    return { res: (await r.json())[0], pedidas };
+    return (await r.json())[0];
   } finally { globalThis.fetch = original; globalThis.Date = RealDate; console.log = log; console.error = err; }
 }
 const ld = (req, pais = 'ES') => `<script type="application/ld+json">${JSON.stringify({ '@type': 'JobPosting', title: 'T', ...(req ? { identifier: { value: req } } : {}), datePosted: '2026-12-10', description: 'Texto de la vacante', jobLocation: { address: { addressCountry: pais } } })}</script>`;
@@ -404,6 +474,70 @@ await prueba('país con activas que pasa a 0: parcial ese día; al día siguient
   assert.equal(d2.res.estado, 'ok', JSON.stringify(d2.res));
   assert.equal(d2.res.cerradas, 1);
   assert.equal((await leer(b, 'sanofi', '2026-12-19T11:00:00Z', { es: lista(60) }, ficha)).res.estado, 'ok');
+});
+
+// IQVIA con el Worker completo. `filas`: [[requisición, título, país], …]; `falla`: ruta que responde 503.
+function portalIQ(filas, { falla, pedidas = [], mapa = filas, rotas = [] } = {}) {
+  const jobs = filas.map(([r, t, c]) => ({ instance_id: `${r}-0`, job_title: t, job_req_id: r, job_location: { address: { city: 'X', region: 'X', country: c } }, employment_type: 'Full time; Hybrid', date_posted: '2026-12-01' }));
+  return async (u) => {
+    if (falla && u.endsWith(falla)) return new Response('x', { status: 503 });
+    if (u.endsWith('/es/jobs')) return new Response(`<script>self.__next_f.push([1,${JSON.stringify(`1:{"jobs":${JSON.stringify(jobs)}}`)}])</script>`);
+    if (u.endsWith('/sitemap.xml')) return new Response(mapa.map(([r]) => `<loc>https://jobs.iqvia.com/es/jobs/${r}-0</loc>`).join(''));
+    pedidas.push(u.split('/').at(-1));
+    if (rotas.some((r) => u.endsWith(`/${r}-0`))) return new Response('x', { status: 410 });
+    return new Response(ld(u.split('/').at(-1).split('-')[0]));
+  };
+}
+const WD = 'https://iqvia.wd1.myworkdayjobs.com/IQVIA/job/x';
+const iqFilas = (n) => Array.from({ length: n }, (_, i) => [`R${2000 + i}`, `Puesto ${i}`, i === 0 ? 'Mexico' : 'Spain']);
+await prueba('IQVIA, cambio de plataforma: conserva ids y primera vez, cambia la URL, no duplica y cierra a las 30 h las retiradas del portal', async () => {
+  const b = base();
+  for (let i = 0; i < 18; i++) guardar(b, { id: `iqvia:R${2000 + i}`, titulo: `Puesto ${i}`, url: `${WD}/R${2000 + i}`, paises: i === 0 ? 'mx' : 'es', ultima: '2026-12-15T14:00:00.000Z' });
+  for (const x of ['R1', 'R2', 'R3']) guardar(b, { id: `iqvia:${x}`, titulo: `Vieja ${x}`, url: `${WD}/${x}`, ultima: '2026-12-15T14:00:00.000Z' });
+  const pedidas = [];
+  const d1 = await correr(b, 'iqvia', '2026-12-15T20:00:00Z', portalIQ(iqFilas(20), { pedidas }));
+  assert.deepEqual([d1.estado, d1.vistas, d1.nuevas, d1.cerradas], ['ok', 20, 2, 0], JSON.stringify(d1));
+  assert.deepEqual(pedidas, ['R2018-0', 'R2019-0'], 'solo pide las fichas nuevas');
+  assert.equal(b.q('SELECT COUNT(*) n FROM vacantes')[0].n, 23);
+  assert.equal(estadoDe(b, 'iqvia:R2005').url, 'https://jobs.iqvia.com/es/jobs/R2005-0');
+  assert.deepEqual(ciclos(b, 'iqvia:R2005'), [`cambio_plataforma:${WD}/R2005`]);
+  assert.equal(b.q("SELECT primera_vez p FROM vacantes WHERE id = 'iqvia:R2005'")[0].p, '2026-12-15T14:00:00.000Z');
+  assert.equal(b.q("SELECT modalidad p FROM vacantes WHERE id = 'iqvia:R2018'")[0].p, 'hibrido');
+  const d3 = await correr(b, 'iqvia', '2026-12-17T11:00:00Z', portalIQ(iqFilas(20)));
+  assert.deepEqual([d3.estado, d3.nuevas, d3.cerradas], ['ok', 0, 3], JSON.stringify(d3));
+  assert.deepEqual(ciclos(b, 'iqvia:R1'), ['cierre:cambio_plataforma']);
+});
+await prueba('IQVIA: portal caído, sitemap sin respuesta o listado recortado no cierran nada y quedan en la bitácora', async () => {
+  const b = base();
+  for (const d of ['13', '14', '15']) await correr(b, 'iqvia', `2026-12-${d}T11:00:00Z`, portalIQ(iqFilas(20)));
+  const activas = () => b.q('SELECT COUNT(*) n FROM vacantes WHERE activa = 1')[0].n;
+  assert.equal(activas(), 20);
+  const caido = await correr(b, 'iqvia', '2026-12-17T11:00:00Z', async () => new Response('x', { status: 503 }));
+  assert.equal(caido.estado, 'error');
+  assert.match(caido.error, /503/);
+  const sinMapa = await correr(b, 'iqvia', '2026-12-18T11:00:00Z', portalIQ(iqFilas(15), { falla: '/sitemap.xml' }));
+  assert.equal(sinMapa.estado, 'parcial');
+  assert.match(sinMapa.error, /sitemap no disponible.*503/);
+  const paginado = await correr(b, 'iqvia', '2026-12-18T16:00:00Z', portalIQ(iqFilas(15), { mapa: iqFilas(20) }));
+  assert.equal(paginado.estado, 'parcial');
+  assert.match(paginado.error, /le faltan 5 de las 20 del sitemap/);
+  const corto = await correr(b, 'iqvia', '2026-12-19T11:00:00Z', portalIQ(iqFilas(5)));
+  assert.equal(corto.estado, 'sospechosa');
+  assert.equal(activas(), 20);
+  assert.deepEqual(b.q("SELECT estado FROM vacantes_corridas WHERE ts > '2026-12-16' ORDER BY ts").map((x) => x.estado), ['error', 'parcial', 'parcial', 'sospechosa']);
+});
+
+await prueba('IQVIA: dentro del margen del 2 %, lo que sigue en el sitemap no se cierra; una ficha nueva rota queda anotada', async () => {
+  const b = base();
+  await correr(b, 'iqvia', '2026-12-13T11:00:00Z', portalIQ(iqFilas(100)));
+  const todas = iqFilas(100);
+  // R2098 falta en la página pero sigue en el sitemap; R2099 ya no está en ninguna de las dos; R3000 es nueva y su ficha da 410.
+  const pagina = [...todas.slice(0, 98), ['R3000', 'Nueva', 'Spain']];
+  const r = await correr(b, 'iqvia', '2026-12-15T11:00:00Z', portalIQ(pagina, { mapa: [...pagina, todas[98]], rotas: ['R3000'] }));
+  assert.deepEqual([r.estado, r.cerradas], ['ok', 1], JSON.stringify(r));
+  assert.match(r.error, /1 fichas nuevas sin leer/);
+  assert.equal(estadoDe(b, 'iqvia:R2098').activa, 1);
+  assert.equal(estadoDe(b, 'iqvia:R2099').activa, 0);
 });
 
 globalThis.setTimeout = timeoutReal;

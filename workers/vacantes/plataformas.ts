@@ -13,6 +13,7 @@
  * - TalentBrew (Radancy: AstraZeneca, Sanofi, ICON; 14 dic 2026): páginas de localidad por país y ficha con JSON-LD.
  *   La requisición sale de la ficha: ver `porFicha` en ItemListado y la resolución en index.ts.
  * - Novartis (portal propio, 14 dic 2026): tabla /careers/career-search filtrada por país y ficha con JSON-LD.
+ * - IQVIA (portal propio, 15 dic 2026): /jobs con todas las vacantes embebidas, sitemap como control y ficha con JSON-LD.
  *
  * Workday (14 dic 2026): ante 429 o 5xx se reintenta con espera (Retry-After si viene; si no, 30 s, 90 s y 180 s con
  * ±20 % de azar), una petición a la vez con pausa de 1 s, y nunca más allá del reloj del cron. Ver pedirWorkday.
@@ -30,6 +31,7 @@ import {
   type FuenteSuccessFactors,
   type FuenteTalentBrew,
   type FuenteNovartis,
+  type FuenteIqvia,
   type PaisObjetivo,
 } from '../../src/lib/vacantes-fuentes';
 
@@ -47,7 +49,7 @@ export interface ItemListado {
   // (fuente:<requisición>) sale de la ficha (Detalle.llave). index.ts reconoce las ya guardadas por su URL (aliasDe).
   alias?: string;
   porFicha?: boolean;
-  // URL pública de la ficha, si el listado la conoce (Phenom, TalentBrew, Novartis). index.ts la usa para cambiar la URL
+  // URL pública de la ficha, si el listado la conoce (Phenom, TalentBrew, Novartis, IQVIA). index.ts la usa para cambiar la URL
   // guardada cuando la fuente cambia de plataforma (14 dic 2026: las URL de Workday pasan a la del portal).
   url?: string;
 }
@@ -55,9 +57,12 @@ export interface ItemListado {
 export interface Listado {
   items: ItemListado[];
   completo: boolean;     // false si no se pudieron leer todas las páginas
-  // Total que anuncia el portal en cada país objetivo (TalentBrew y Novartis, que leen país por país). index.ts deja la
+  // Total del portal en cada país objetivo (TalentBrew y Novartis lo anuncian país por país; en IQVIA se cuenta). index.ts deja la
   // lectura parcial un día si un país con vacantes activas en D1 pasa a 0 (puede ser un cambio del portal).
   totalesPais?: Partial<Record<PaisObjetivo, number>>;
+  motivo?: string;       // por qué no está completo, para la bitácora (vacantes_corridas.error)
+  // Ids que otra página del portal (el sitemap de IQVIA) da por publicados aunque no salgan en el listado: no se cierran.
+  publicadas?: Set<string>;
 }
 
 export interface Detalle {
@@ -330,6 +335,10 @@ export function rutasDe(f: Fuente): { origen: string; rutas: string[] } {
   if (f.plataforma === 'novartis') {
     return { origen: new URL(f.base).origin, rutas: [`${NV_RUTA_LISTA}LOC_MX${NV_ORDEN}&page=0`, `${NV_RUTA_LISTA}LOC_MX${NV_ORDEN_INVERSO}&page=0`, '/careers/career-search/job/details/req-1-x'] };
   }
+  if (f.plataforma === 'iqvia') {
+    const u = new URL(f.base);
+    return { origen: u.origin, rutas: [`${u.pathname}/jobs`, `${u.pathname}/sitemap.xml`, `${u.pathname}/jobs/R1-0`] };
+  }
   const sitios = [f.site, ...(f.sitiosExtra ?? [])];
   return { origen: `https://${f.host}`, rutas: sitios.flatMap((s) => [`/wday/cxs/${f.tenant}/${s}/jobs`, `/wday/cxs/${f.tenant}/${s}/job/x`]) };
 }
@@ -492,6 +501,10 @@ const ISO_POR_NOMBRE: Record<string, string> = {
   'united states': 'us', 'united states of america': 'us', 'united kingdom': 'gb', germany: 'de', france: 'fr',
   italy: 'it', portugal: 'pt', switzerland: 'ch', ireland: 'ie', belgium: 'be', netherlands: 'nl', poland: 'pl',
   india: 'in', china: 'cn', canada: 'ca', 'puerto rico': 'pr', bulgaria: 'bg', hungary: 'hu', 'czech republic': 'cz',
+  // 15 dic 2026: sedes europeas y de la región que comparten vacante con los 7 países en el portal de IQVIA.
+  greece: 'gr', romania: 'ro', serbia: 'rs', croatia: 'hr', slovakia: 'sk', slovenia: 'si', austria: 'at', denmark: 'dk',
+  sweden: 'se', finland: 'fi', norway: 'no', latvia: 'lv', lithuania: 'lt', estonia: 'ee', ukraine: 'ua', turkey: 'tr',
+  israel: 'il', 'south africa': 'za', kenya: 'ke', egypt: 'eg', 'costa rica': 'cr', guatemala: 'gt', panama: 'pa', ecuador: 'ec',
 };
 
 interface JobPhenom {
@@ -762,7 +775,7 @@ export const SF_RUTA_BUSQUEDA = '/search/?q=&sortColumn=referencedate&sortDirect
  * Orígenes que respondieron 429 en esta ejecución del worker. Tras el primero no se pide nada más a ese portal:
  * las fichas que faltan fallan sin salir a la red y la fuente se corta (FALLAS_SEGUIDAS_MAX en index.ts).
  * No se reintenta un 429 ni se cambia nada para pasarlo. Solo afecta a la fuente de ese origen.
- * Vale para SuccessFactors, TalentBrew y Novartis (getTextoLento); Workday tiene su propia política (pedirWorkday).
+ * Vale para SuccessFactors, TalentBrew, Novartis e IQVIA (getTextoLento); Workday tiene su propia política (pedirWorkday).
  */
 const limitados = new Set<string>();
 
@@ -772,7 +785,7 @@ export function sfReiniciarLimites(): void {
 }
 
 /**
- * HTML de un portal lento (SuccessFactors, TalentBrew, Novartis): pausa previa (SF_RITMO), tiempo máximo, un reintento
+ * HTML de un portal lento (SuccessFactors, TalentBrew, Novartis, IQVIA): pausa previa (SF_RITMO), tiempo máximo, un reintento
  * solo ante 5xx o falla de red. 429 = alto.
  */
 async function getTextoSF(url: string): Promise<string> {
@@ -1402,6 +1415,163 @@ async function detalleNV(f: FuenteNovartis, ref: unknown): Promise<Detalle | nul
   };
 }
 
+// ──────────────────────────────── IQVIA (portal propio; 15 dic 2026)
+
+/** Fila del listado embebido: una por sede. `instance_id` = <requisición>-<n>; la 0 es la sede principal. */
+interface FilaIQ {
+  instance_id?: string;
+  job_title?: string;
+  job_req_id?: string;
+  job_location?: { address?: { city?: string; region?: string; country?: string } };
+  employment_type?: string | null;   // "Full time; Home-based"
+  date_posted?: string | null;       // YYYY-MM-DD
+}
+
+interface JobIQ {
+  instancia: string;                 // R1579687-0
+  titulo: string;
+  sedes: Array<{ ciudad: string; pais: string }>; // la primera es la principal
+  empleo: string;
+  fecha: string | null;
+}
+
+/**
+ * Filas embebidas en /jobs. Next.js manda los datos en trozos: self.__next_f.push([1,"…"]), cada uno una cadena JSON que
+ * puede cortarse a la mitad de un registro. Se decodifican, se unen y se lee el arreglo que sigue a "jobs".
+ * null si la página no trae el arreglo (plantilla distinta).
+ */
+export function filasIQ(html: string): FilaIQ[] | null {
+  let datos = '';
+  const abre = 'self.__next_f.push([1,"';
+  for (let i = html.indexOf(abre); i >= 0; i = html.indexOf(abre, i)) {
+    const ini = i + abre.length - 1; // en la comilla
+    let k = ini + 1;
+    while (k < html.length && html[k] !== '"') k += html[k] === '\\' ? 2 : 1;
+    try {
+      datos += JSON.parse(html.slice(ini, k + 1)) as string;
+    } catch {
+      return null; // página cortada a la mitad de un trozo
+    }
+    i = k;
+  }
+  const clave = datos.search(/"jobs":\[(\{"instance_id"|\])/);
+  if (clave < 0) return null;
+  const ini = clave + '"jobs":'.length;
+  let prof = 0;
+  let enCadena = false;
+  for (let k = ini; k < datos.length; k++) {
+    const c = datos[k];
+    if (enCadena) {
+      if (c === '\\') k++;
+      else if (c === '"') enCadena = false;
+    } else if (c === '"') enCadena = true;
+    else if (c === '[' || c === '{') prof++;
+    else if ((c === ']' || c === '}') && --prof === 0) {
+      try {
+        return JSON.parse(datos.slice(ini, k + 1)) as FilaIQ[];
+      } catch {
+        return null;
+      }
+    }
+  }
+  return null;
+}
+
+/** Fichas del sitemap (R1579687-0…). */
+export function instanciasSitemapIQ(xml: string): Set<string> {
+  return new Set([...xml.matchAll(/<loc>[^<]*\/jobs\/([A-Za-z]+\d+-\d+)<\/loc>/g)].map((m) => m[1]));
+}
+
+/**
+ * Parte del sitemap que puede faltar en el listado sin que la lectura deje de ser completa. El 15 dic 2026 coincidían las
+ * 3,671 fichas; el margen cubre que una de las dos páginas se actualice antes que la otra. Las que falten no se cierran
+ * (`publicadas`): el margen es mundial y podrían ser todas de los 7 países.
+ */
+const IQ_FALTAN_MAX = 0.02;
+
+/**
+ * Listado de IQVIA: dos peticiones (todas las vacantes del mundo y el sitemap). Una vacante por requisición, con todas sus
+ * sedes. Completo solo si el sitemap confirma que no falta más de IQ_FALTAN_MAX; si el portal pasa a paginar la página o
+ * el sitemap no responde, la lectura queda parcial y no cierra nada.
+ */
+async function listarIQ(f: FuenteIqvia): Promise<Listado> {
+  limitados.delete(new URL(f.base).origin);
+  const filas = filasIQ(await getTextoLento(`${f.base}/jobs`));
+  if (!filas) throw new Error('listado de IQVIA sin datos embebidos (plantilla desconocida)');
+  if (!filas.length) throw new Error('listado de IQVIA vacío');
+  const porReq = new Map<string, Array<{ n: number; fila: FilaIQ }>>();
+  const instancias = new Set<string>();
+  let ilegibles = 0;
+  for (const x of filas) {
+    const n = x?.instance_id?.match(/^[A-Za-z]+\d+-(\d+)$/)?.[1];
+    if (n === undefined || !x.job_title || !/^[A-Za-z]+\d+$/.test(x.job_req_id ?? '') || !x.job_location?.address?.country) {
+      ilegibles++;
+      continue;
+    }
+    instancias.add(x.instance_id!);
+    const lista = porReq.get(x.job_req_id!) ?? [];
+    lista.push({ n: Number(n), fila: x });
+    porReq.set(x.job_req_id!, lista);
+  }
+  if (ilegibles > filas.length * IQ_FALTAN_MAX) throw new Error(`listado de IQVIA con ${ilegibles} de ${filas.length} filas ilegibles (plantilla desconocida)`);
+
+  const items: ItemListado[] = [];
+  const totalesPais = Object.fromEntries(PAISES_OBJETIVO.map((p) => [p, 0])) as Record<PaisObjetivo, number>;
+  for (const [req, lista] of porReq) {
+    lista.sort((a, b) => a.n - b.n);
+    const primera = lista[0].fila;
+    const sedes = lista.map(({ fila }) => ({ ciudad: (fila.job_location!.address!.city ?? '').trim(), pais: fila.job_location!.address!.country!.trim() }));
+    const paises = paisesIQ(sedes);
+    const titulo = primera.job_title!.trim();
+    if (!paises.length || RX_PRUEBA.test(titulo)) continue;
+    for (const p of paises) totalesPais[p]++;
+    items.push({
+      id: `${f.id}:${req}`, titulo, llave: 'req', url: `${f.base}/jobs/${primera.instance_id}`,
+      ref: { instancia: primera.instance_id!, titulo, sedes, empleo: primera.employment_type ?? '', fecha: primera.date_posted?.slice(0, 10) || null } satisfies JobIQ,
+    });
+  }
+
+  let completo = false;
+  let motivo: string | undefined;
+  const publicadas = new Set<string>();
+  try {
+    const mapa = instanciasSitemapIQ(await getTextoLento(`${f.base}/sitemap.xml`));
+    const faltan = [...mapa].filter((x) => !instancias.has(x));
+    for (const x of faltan) publicadas.add(`${f.id}:${x.replace(/-\d+$/, '')}`);
+    completo = mapa.size > 0 && faltan.length <= mapa.size * IQ_FALTAN_MAX;
+    if (!completo) motivo = mapa.size ? `al listado (${instancias.size} fichas) le faltan ${faltan.length} de las ${mapa.size} del sitemap` : 'sitemap sin fichas';
+  } catch (err) {
+    motivo = `sitemap no disponible (${String(err).slice(0, 120)})`;
+  }
+  return { items, completo, totalesPais, motivo, publicadas };
+}
+
+/** Países objetivo de las sedes, en el orden en que aparecen. El portal da el nombre del país en inglés. */
+function paisesIQ(sedes: JobIQ['sedes']): PaisObjetivo[] {
+  return [...new Set(sedes.map((s) => isoDe(s.pais) ?? paisesEnTexto(s.pais)[0] ?? null).filter((x): x is PaisObjetivo => Boolean(x) && (PAISES_OBJETIVO as readonly string[]).includes(x!)))];
+}
+
+async function detalleIQ(f: FuenteIqvia, ref: unknown): Promise<Detalle | null> {
+  const j = ref as JobIQ;
+  const url = `${f.base}/jobs/${j.instancia}`;
+  const jp = jobPostingLd(await getTextoLento(url));
+  if (!jp) throw new Error(`ficha sin JobPosting ${url}`);
+  const principal = j.sedes[0];
+  return {
+    titulo: j.titulo,
+    url,
+    principalIso: isoDe(principal.pais) ?? paisesEnTexto(principal.pais)[0] ?? null,
+    paises: paisesIQ(j.sedes),
+    ubicacion: [principal.ciudad, principal.pais].filter(Boolean).join(', ').slice(0, 300),
+    nUbicaciones: j.sedes.length,
+    // "Home-based" es trabajo desde casa: se nombra como remoto para clasificarModalidad. "Field-based" no dice modalidad.
+    modalidad: j.empleo.replace(/home[- ]based/i, 'Remote') || null,
+    fecha: j.fecha ?? (typeof jp.datePosted === 'string' ? jp.datePosted.slice(0, 10) : null),
+    descripcion: typeof jp.description === 'string' ? textoPlano(decodificarEntidades(jp.description)) : null,
+    llave: requisicionLd(jp),
+  };
+}
+
 // ──────────────────────────────── despacho
 
 /**
@@ -1428,6 +1598,7 @@ export function listar(f: Fuente, limite = Number.POSITIVE_INFINITY): Promise<Li
     case 'successfactors': return listarSF(f, limite);
     case 'talentbrew': return listarTB(f, limite);
     case 'novartis': return listarNV(f, limite);
+    case 'iqvia': return listarIQ(f);
     default: return listarWorkday(f, limite);
   }
 }
@@ -1440,6 +1611,7 @@ export function detalle(f: Fuente, ref: unknown, limite = Number.POSITIVE_INFINI
     case 'successfactors': return detalleSF(f, ref);
     case 'talentbrew': return detalleTB(f, ref);
     case 'novartis': return detalleNV(f, ref);
+    case 'iqvia': return detalleIQ(f, ref);
     default: return detalleWorkday(f, ref, limite);
   }
 }

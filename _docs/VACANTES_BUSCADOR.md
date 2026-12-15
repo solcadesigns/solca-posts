@@ -33,7 +33,7 @@ Lista tomada de la herramienta de referencia. Para cada empresa se revisó si su
 
 | Empresa | Plataforma | Estado | Vacantes en los 7 países (23 oct) |
 |---|---|---|---|
-| IQVIA, ICON, Fortrea, Pfizer, MSD, Novartis, AstraZeneca, Sanofi, Roche, GSK, Amgen, Viatris, BMS, Almirall, Medtronic | Workday | Activas desde el 22 oct | Ver `vacantes_diario` |
+| IQVIA, ICON, Fortrea, Pfizer, MSD, Novartis, AstraZeneca, Sanofi, Roche, GSK, Amgen, Viatris, BMS, Almirall, Medtronic | Workday (ICON, Novartis, AstraZeneca, Sanofi y Roche, en su portal propio desde el 14 dic; IQVIA y Fortrea, desde el 15 dic) | Activas desde el 22 oct | Ver `vacantes_diario` |
 | Eli Lilly | Workday (detrás de su portal Phenom) | Agregada | 19 |
 | Merck KGaA (EMD) | Phenom | Agregada | 54 |
 | Thermo Fisher (PPD) | Phenom | Agregada. Su sitio Workday prohíbe la lectura en `robots.txt`; su portal público la permite. | ~360 en el listado |
@@ -233,6 +233,7 @@ Textos públicos: con las 5 nuevas, `FUENTES.length` = 34 empresas distintas (fa
   2. `cd workers/vacantes && npx wrangler dev --local` debe llegar a `Ready on http://localhost:…`. Las pruebas corren en Node y no detectan un módulo que workerd rechaza (pasó el 14 dic 2026 con una constante exportada en `index.ts`). Usa la D1 local; no llames `/run` ni el cron: leerían los portales. Cierra con Ctrl+C.
 - **Llave para la carga manual** (una vez): `npx wrangler secret put RUN_KEY`
 - **Carga manual** (primera carga o pruebas): `https://solca-vacantes.<subdominio>.workers.dev/run?key=<RUN_KEY>[&fuente=iqvia]`
+- **Tras el despliegue de IQVIA y Fortrea (15 dic 2026):** primera carga a mano de `iqvia` y `fortrea`, una a la vez. Ver "IQVIA y Fortrea: portal propio y respaldo en Workday".
 - **Tras el despliegue de los portales propios (14 dic 2026):** primera carga a mano de `icon`, `astrazeneca`, `sanofi`, `novartis` y `roche`, una a la vez y antes del siguiente cron diario (11:00 UTC, 5:00 CDMX): `/run?key=<RUN_KEY>&fuente=icon`, etc. Espera a que cada una responda antes de lanzar la siguiente.
 - **Fallas:** `SELECT * FROM vacantes_corridas WHERE estado != 'ok' ORDER BY ts DESC`
 - **Workday sin vacantes en los 7 países (23 nov 2026):** Workday solo lista en la faceta de país los países con vacantes. Si la faceta de país existe (3 o más valores, al menos uno legible en inglés, como "United States") y ninguno es objetivo, el listado sale vacío y completo, y se cierran las vacantes que quedaban. Antes lanzaba "sin facetas de país objetivo" y dejaba abiertas vacantes ya cerradas (BMS, 19 al 23 nov: 2 vacantes de BR y CO). Si falta la faceta de país o viene en otro idioma o formato, sigue siendo error (así no se cierra todo por un cambio del portal).
@@ -242,8 +243,8 @@ Textos públicos: con las 5 nuevas, `FUENTES.length` = 34 empresas distintas (fa
 
 ### Ritmo de lectura (decisión de Oscar, 7 dic 2026; ajustado el 14 dic 2026)
 
-- **Workday (23 fuentes; 18 desde el 14 dic 2026, ver "Portales propios en lugar de Workday"):** en pausa hasta el lunes 14 dic 2026; desde entonces, una lectura por semana, los lunes. Sin reintento entre semana. No está comprobado que la frecuencia cause el 429; es una prueba. Desde el 14 dic 2026 los lunes se leen en un cron propio, cada hora (ver abajo).
-- **Las demás (11 fuentes; 16 desde el 14 dic 2026):** a diario, en el cron de las 11:00 UTC (5:00 CDMX).
+- **Workday (23 fuentes; 18 desde el 14 dic 2026 y 16 desde el 15 dic, ver "Portales propios en lugar de Workday"):** en pausa hasta el lunes 14 dic 2026; desde entonces, una lectura por semana, los lunes. Sin reintento entre semana. No está comprobado que la frecuencia cause el 429; es una prueba. Desde el 14 dic 2026 los lunes se leen en un cron propio, cada hora (ver abajo).
+- **Las demás (11 fuentes; 16 desde el 14 dic 2026 y 18 desde el 15 dic):** a diario, en el cron de las 11:00 UTC (5:00 CDMX).
 - Reglas en `src/lib/vacantes-fuentes.ts` (`LECTURA_SEMANAL_DESDE`, `esSemanal`, `tocaLeer`, `topeCierre`). Prueba: `node scripts/test-vacantes-ritmo.mjs`.
 - La carga manual sin `&fuente` respeta el calendario (un lunes incluye las Workday). Con `&fuente=<id>` lee esa fuente aunque no le toque.
 - Si la lectura del 14 dic falla, el hueco llega a 20 días y alguna fuente chica (Viatris, Regeneron) puede pasar el tope de 60 % y quedar `sospechosa` cada lunes: revisa su portal y usa `&aceptar=1`.
@@ -369,6 +370,27 @@ Cinco empresas que Workday bloqueaba con 429 se leen desde el 14 dic 2026 en su 
 - **Pruebas:** `node scripts/test-vacantes-portales.mjs` (paginación, filas, fichas, `aliasDe`, y el worker completo contra una base SQLite en memoria con el esquema de `migrations/`: cambio de plataforma, fichas rotas, requisiciones repetidas, país a 0).
 - **Criterio de `/search-jobs/`:** resuelto por Oscar el 14 dic 2026 (ver la decisión al inicio): Sanofi e ICON se leen por páginas de localidad.
 - **Análisis de largo plazo:** estas cinco pasan de semanales a diarias desde el 14 dic. En el panel semanal no cambia nada (cuentan si tienen lectura `ok` el lunes); en duración y cierres, su intervalo pasa de unos 7 días a 1.
+
+### IQVIA y Fortrea: portal propio y respaldo en Workday (15 dic 2026)
+
+Decisión de Oscar (15 dic 2026): el portal propio es la fuente principal, con lectura diaria, y Workday queda como respaldo manual. GSK, MSD y Almirall siguen en Workday los lunes. Conservan id de fuente, fecha de alta e id de cada vacante.
+
+| Empresa | Plataforma nueva | robots.txt (leído el 15 dic 2026) | Vacantes en los 7 países | Workday el mismo día | En común |
+|---|---|---|---|---|---|
+| IQVIA | Portal propio (`jobs.iqvia.com/es`, Next.js) | Prohíbe `/_next/` (salvo estáticos e imágenes), `/campaign/` y toda URL con parámetros (`/*?`); el lector no usa ninguna | 227 | 268 | 226 |
+| Fortrea | Phenom (`careers.fortrea.com/us/en`), el lector que ya usan Roche y PPD | Permite el listado y las fichas | 46 | 47 | 46 |
+
+- **Las 42 de IQVIA que solo están en Workday:** 41 ya no aparecen en el portal y la otra (R1579721) aparece con sede en Filipinas. Se abrieron siete fichas en el portal: seis responden 410 (retirada) y la de R1579721 responde 200. La mayoría tiene fecha de publicación de 2020 a 2025: Workday las seguía mostrando. Al cerrarse, las activas de IQVIA bajan cerca de 42 sin que haya cambiado el mercado; sus cierres llevan `valor = 'cambio_plataforma'`. Las cifras de IQVIA anteriores al 15 dic incluyen esas vacantes antiguas: tómalo en cuenta al comparar periodos.
+- **Cómo lee el listado de IQVIA:** `/es/jobs` trae embebidas todas las vacantes del mundo (3,671 filas, una por sede; 1,651 requisiciones). El lector une las sedes por requisición y toma los 7 países. La sede 0 es la principal.
+- **Control de que está completo:** el sitemap del idioma lista las mismas fichas (3,671 de 3,671 el 15 dic). Si al listado le falta más del 2 % del sitemap, o el sitemap no responde, la lectura queda `parcial`, con el motivo en `error`, y no cierra nada. Dentro de ese margen, una vacante que siga en el sitemap tampoco se cierra. Si la página cambia de formato, la lectura queda en `error`.
+- **Si el portal falla:** no se cierra ninguna vacante y el motivo queda en `vacantes_corridas`. No hay cambio automático a Workday: dos fuentes que se alternan mostrarían las 42 como reabiertas y cerradas.
+- **Cómo volver a Workday:** si `/api/weekly-report` muestra `iqvia` o `fortrea` varios días en `diarias_sin_lectura_buena_2d`, sustituye su línea en `src/lib/vacantes-fuentes.ts` por la de Workday (están en el comentario que las precede), corre las pruebas de `portales` y `ritmo` (fallarán donde esperan el portal propio: ajusta ahí la fuente), despliega el worker y el sitio (`weekly-report` usa la misma lista para saber qué fuentes son diarias) y haz una carga manual. La fuente vuelve a los lunes. Las URL guardadas del portal no se cambian solas. Las altas y reaperturas del regreso no llevan la marca `cambio_plataforma`: excluye ese día al medir mercado. Si Workday sigue en 429, el respaldo tampoco lee.
+- **Modalidad:** el portal de IQVIA la da en 185 de 227 vacantes ("Home-based" se guarda como remoto, "Hybrid" como híbrido, "Office-based" como presencial; "Field-based" queda sin modalidad). Workday casi nunca la daba. Solo se llena en las altas nuevas; su aumento desde el 15 dic es de la fuente.
+- **Países de una vacante ya guardada:** no se recalculan al cambiar de plataforma (igual que en las cinco anteriores). El 15 dic había 5 con países distintos entre Workday y el portal.
+- **Primera carga:** a mano tras el despliegue. IQVIA pide 3 peticiones y las fichas nuevas (1 el 15 dic); Fortrea, 14 y las suyas. Como Workday las leyó ese mismo día, no cierra nada hasta pasadas 30 h: los cierres salen en el cron del 17 dic.
+- **Ritmo:** IQVIA, 1 s de pausa, 25 s de tiempo máximo y un 429 en el listado o las fichas corta la lectura sin reintento (el robots.txt se repite una vez). Cada página pesa unos 2 MB. Fortrea, el ritmo de Phenom: 0.4 s y un solo reintento por página a los 2.5 s, también ante 429; tras 5 fichas fallidas seguidas se corta.
+- **Cómo se mide:** `SELECT substr(ts, 1, 10) AS dia, fuente, estado, vistas, nuevas, cerradas, error FROM vacantes_corridas WHERE fuente IN ('iqvia', 'fortrea') AND ts >= '2026-12-15' ORDER BY ts`. Indicador: días con lectura `ok` por semana (con Workday, ninguno del 2 al 14 dic).
+- **Pruebas:** `node scripts/test-vacantes-portales.mjs` (trozos cortados, plantilla distinta, sitemap, 429, cambio de plataforma y portal caído con el worker completo).
 
 ### Análisis de largo plazo con dos ritmos de lectura (desde el 7 dic 2026)
 

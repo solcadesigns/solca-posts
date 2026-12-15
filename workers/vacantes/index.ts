@@ -212,7 +212,7 @@ async function leerFuente(env: Env, f: Fuente, ahora: string, opt: Opciones): Pr
     const listado = await listar(f, opt.limite + 90 * 1000);
     if (!listado.completo) {
       res.estado = 'parcial';
-      res.error = 'listado incompleto: no se cierra nada';
+      res.error = `listado incompleto: no se cierra nada${listado.motivo ? ` (${listado.motivo})` : ''}`;
     }
     const vistos = new Map<string, ItemListado>(listado.items.map((x) => [x.id, x]));
     res.vistas = vistos.size;
@@ -327,6 +327,7 @@ async function leerFuente(env: Env, f: Fuente, ahora: string, opt: Opciones): Pr
     let insertadas = 0;
     let cortado = false;
     let fallasSeguidas = 0;
+    let fichasFallidas = 0; // con id definitivo: se vuelven a pedir en la siguiente lectura
     // Fichas con id provisional que no se pudieron resolver: no se sabe qué vacante son.
     const sinResolver: Array<{ id: string; titulo: string; motivo: string | null }> = [];
     const upsDesc = env.DB.prepare(
@@ -415,6 +416,7 @@ async function leerFuente(env: Env, f: Fuente, ahora: string, opt: Opciones): Pr
       } catch (err) {
         console.error('detalle falló', f.id, idListado, String(err));
         if (x.porFicha) sinResolver.push({ id: idListado, titulo: x.titulo, motivo: motivoFicha(err) });
+        else fichasFallidas++;
         if (++fallasSeguidas >= FALLAS_SEGUIDAS_MAX) cortado = true;
       }
     });
@@ -443,6 +445,7 @@ async function leerFuente(env: Env, f: Fuente, ahora: string, opt: Opciones): Pr
         res.error = `${sinResolver.length} fichas sin resolver (${toleradas ? 'toleradas' : 'no se cierra nada'}; la más persistente, ${masDias} días; descartadas hoy: ${descartadasHoy})`;
       }
     }
+    if (fichasFallidas && !res.error) res.error = `${fichasFallidas} fichas nuevas sin leer; se piden de nuevo en la siguiente lectura`;
     // País con vacantes activas en D1 que hoy el portal muestra en 0 (TalentBrew, Novartis): puede ser un cambio del
     // portal, no un cierre real. Ese día la lectura queda parcial; si otro día se repite (o con &aceptar=1), se acepta.
     // Solo cuentan las que no se vieron hoy: una vacante de varios países puede seguir en la página de otro.
@@ -472,7 +475,7 @@ async function leerFuente(env: Env, f: Fuente, ahora: string, opt: Opciones): Pr
         .all<{ id: string; ultima_vez: string; titulo: string; url: string | null }>();
       // Una ficha sin resolver puede ser una vacante guardada: la que tenga el mismo título no se cierra hoy.
       const cerrar = ((activas.results ?? []) as Array<{ id: string; ultima_vez: string; titulo: string; url: string | null }>)
-        .filter((r) => !vistos.has(r.id) && !resueltas.has(r.id) && !sinResolver.some((x) => mismoTitulo(x.titulo, r.titulo)));
+        .filter((r) => !vistos.has(r.id) && !resueltas.has(r.id) && !listado.publicadas?.has(r.id) && !sinResolver.some((x) => mismoTitulo(x.titulo, r.titulo)));
       const totalActivas = await env.DB.prepare('SELECT COUNT(*) AS n FROM vacantes WHERE fuente = ? AND activa = 1').bind(f.id).first<{ n: number }>();
       if (cerrar.length > 5 && cerrar.length > (totalActivas?.n ?? 0) * topeCierre(ultimaOk, ahora) && !opt.aceptar) {
         // Cerrar más que el tope (30 % en un día, 60 % tras varios días) no es normal: se deja para revisión.

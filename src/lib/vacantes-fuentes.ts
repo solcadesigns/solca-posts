@@ -143,17 +143,38 @@ export interface FuenteNovartis {
   base: string;
 }
 
-export type Fuente = FuenteWorkday | FuentePhenom | FuenteJibe | FuenteJobvite | FuenteSuccessFactors | FuenteTalentBrew | FuenteNovartis;
+/**
+ * Portal propio de IQVIA (15 dic 2026): jobs.iqvia.com, un sitio Next.js. La página /jobs trae embebidas todas las
+ * vacantes del mundo (una fila por sede, con requisición, ciudad, país, modalidad y fecha) y el sitemap del idioma las
+ * mismas fichas, que sirve para comprobar que el listado está completo. La ficha trae JSON-LD JobPosting. El id sigue
+ * siendo `iqvia:R…` como en Workday. `base`: origen e idioma, sin diagonal final (https://jobs.iqvia.com/es).
+ */
+export interface FuenteIqvia {
+  plataforma: 'iqvia';
+  id: string;
+  alta: string;
+  empresa: string;
+  tipo: TipoEmpresa;
+  base: string;
+}
+
+export type Fuente = FuenteWorkday | FuentePhenom | FuenteJibe | FuenteJobvite | FuenteSuccessFactors | FuenteTalentBrew | FuenteNovartis | FuenteIqvia;
 
 export const FUENTES: Fuente[] = [
-  { id: 'iqvia', alta: '2026-10-22', empresa: 'IQVIA', tipo: 'cro', host: 'iqvia.wd1.myworkdayjobs.com', tenant: 'iqvia', site: 'IQVIA' },
+  // 15 dic 2026: IQVIA y Fortrea pasan a su portal propio, con lectura diaria. Workday queda como respaldo manual: si el
+  // portal deja de servir varios días, se sustituye la línea por la de Workday (misma id y alta) y se despliega:
+  //   { id: 'iqvia', alta: '2026-10-22', empresa: 'IQVIA', tipo: 'cro', host: 'iqvia.wd1.myworkdayjobs.com', tenant: 'iqvia', site: 'IQVIA' },
+  //   { id: 'fortrea', alta: '2026-10-22', empresa: 'Fortrea', tipo: 'cro', host: 'fortrea.wd1.myworkdayjobs.com', tenant: 'fortrea', site: 'Fortrea' },
+  // Pasos en _docs/VACANTES_BUSCADOR.md, "IQVIA y Fortrea: portal propio y respaldo en Workday".
+  { plataforma: 'iqvia', id: 'iqvia', alta: '2026-10-22', empresa: 'IQVIA', tipo: 'cro', base: 'https://jobs.iqvia.com/es' },
   // 14 dic 2026: ICON, Novartis, AstraZeneca, Sanofi y Roche pasan de Workday (429) a su portal propio. Mismo id
   // de fuente, misma fecha de alta y mismo id de vacante (fuente:<requisición>): la historia sigue. Detalle y conteos en
   // _docs/VACANTES_BUSCADOR.md, "Portales propios en lugar de Workday". Sus Workday eran (host, tenant, site):
   // icon.wd3 icon broadbean_external · novartis.wd3 novartis Novartis_Careers · astrazeneca.wd3 astrazeneca Careers ·
   // sanofi.wd3 sanofi SanofiCareers · roche.wd3 roche roche-ext (todos .myworkdayjobs.com).
   { plataforma: 'talentbrew', id: 'icon', alta: '2026-10-22', empresa: 'ICON', tipo: 'cro', base: 'https://careers.iconplc.com', org: '3784' },
-  { id: 'fortrea', alta: '2026-10-22', empresa: 'Fortrea', tipo: 'cro', host: 'fortrea.wd1.myworkdayjobs.com', tenant: 'fortrea', site: 'Fortrea' },
+  // Fortrea: Phenom; su jobId es la requisición de Workday (264439).
+  { plataforma: 'phenom', id: 'fortrea', alta: '2026-10-22', empresa: 'Fortrea', tipo: 'cro', base: 'https://careers.fortrea.com/us/en' },
   { id: 'pfizer', alta: '2026-10-22', empresa: 'Pfizer', tipo: 'farma', host: 'pfizer.wd1.myworkdayjobs.com', tenant: 'pfizer', site: 'PfizerCareers' },
   { id: 'msd', alta: '2026-10-22', empresa: 'MSD', tipo: 'farma', host: 'msd.wd5.myworkdayjobs.com', tenant: 'msd', site: 'SearchJobs' },
   { plataforma: 'novartis', id: 'novartis', alta: '2026-10-22', empresa: 'Novartis', tipo: 'farma', base: 'https://www.novartis.com' },
